@@ -19,12 +19,18 @@ class SeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(6, Peran::count());
-        $this->assertSame(6, User::count());
+        $this->assertSame(48, User::count());
         $this->assertTrue(User::where('username', 'admin')->first()->isOperator());
+        $this->assertSame('Riki Basra, A.Md', User::where('username', 'admin')->first()->nama_lengkap);
+        $this->assertSame('Lusi Susanti', User::where('username', 'pimpinan')->first()->nama_lengkap);
+        $this->assertSame('Khairisman Fedra, S.Pt', User::where('username', 'kepala')->first()->nama_lengkap);
+        $this->assertSame('Ricky Akbar', User::where('username', 'pemohon')->first()->nama_lengkap);
+        $this->assertSame('Dr. Eng. Tati Erlina', User::where('username', 'tatierlina')->first()->nama_lengkap);
+        $this->assertSame('Dr. Wahyudi, S.T., M.T.', User::where('username', 'wahyudi')->first()->nama_lengkap);
 
-        // Akun contoh 'pemohon' memiliki dua peran, seperti pada desain.
+        // Akun Kepala Unit ('pemohon' / Ricky Akbar) memiliki dua peran: Kepala Unit dan Pegawai/Dosen.
         $this->assertSame(
-            ['Pemohon', 'Pegawai/Dosen'],
+            ['Kepala Unit', 'Pegawai/Dosen'],
             User::where('username', 'pemohon')->first()->namaSemuaPeran()
         );
     }

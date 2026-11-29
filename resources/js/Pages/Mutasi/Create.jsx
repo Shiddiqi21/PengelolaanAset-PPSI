@@ -647,7 +647,7 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                     </Card>
 
                     {/* Informasi Pengusul */}
-                    <Card judul="Informasi pemohon">
+                    <Card judul="Informasi kepala unit">
                         <IsiKartu className="space-y-3">
                             <InfoList
                                 item={[

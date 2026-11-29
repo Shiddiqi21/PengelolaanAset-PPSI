@@ -434,15 +434,15 @@ export default function Edit({
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                 {/* Kolom Kiri: Formulir Pengadaan (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* 1. Informasi Pemohon */}
+                    {/* 1. Informasi Kepala Unit */}
                     <Card
-                        judul="Informasi pemohon & unit pengusul"
-                        deskripsi="Data otomatis akun pemohon yang mengajukan usulan pengadaan."
+                        judul="Informasi kepala unit & unit pengusul"
+                        deskripsi="Data otomatis Kepala Unit yang menampung dan mengajukan usulan pengadaan."
                     >
                         <IsiKartu>
                             <InfoList
                                 item={[
-                                    { label: 'Nama pemohon', nilai: pemohon.nama_lengkap },
+                                    { label: 'Kepala Unit', nilai: pemohon.nama_lengkap },
                                     { label: 'NIP / Identitas', nilai: pemohon.nip || '-' },
                                     {
                                         label: 'Unit kerja',

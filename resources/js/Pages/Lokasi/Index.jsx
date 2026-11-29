@@ -2,10 +2,14 @@ import DangerButton from '@/Components/DangerButton';
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
+import TextInput from '@/Components/TextInput';
 import Alert from '@/Components/ui/Alert';
+import Badge from '@/Components/ui/Badge';
 import Card, { IsiKartu } from '@/Components/ui/Card';
+import ConfirmDialog from '@/Components/ui/ConfirmDialog';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
+import Field from '@/Components/ui/Field';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
 import SearchInput from '@/Components/ui/SearchInput';
@@ -55,13 +59,13 @@ function KotakSelect({ id, label, wajib = false, error, className = '', children
                     {label}
                     {wajib && <span className="text-ink-500"> *</span>}
                 </label>
-                <select
+                <SelectInput
                     id={id}
-                    className="mt-0.5 block w-full border-0 bg-transparent p-0 pr-6 text-sm font-medium text-ink-900 focus:ring-0"
+                    varian="minimal"
                     {...props}
                 >
                     {children}
-                </select>
+                </SelectInput>
             </div>
             {error && <p className="mt-1 text-xs text-bahaya-600">{error}</p>}
         </div>
@@ -84,8 +88,60 @@ export default function Index({
     const [unit, setUnit] = useState(filter.unit ?? '');
     const [modalRuangan, setModalRuangan] = useState(false);
     const [modeModal, setModeModal] = useState('create');
+    const [gedungEdit, setGedungEdit] = useState(null);
+    const [targetHapusGedung, setTargetHapusGedung] = useState(null);
+    const [memprosesHapusGedung, setMemprosesHapusGedung] = useState(false);
     const timerCari = useRef(null);
     const kartuPenetapanRef = useRef(null);
+    const kartuGedungRef = useRef(null);
+
+    const formGedung = useForm({
+        kode_gedung: '',
+        nama_gedung: '',
+    });
+
+    const mulaiEditGedung = (g) => {
+        setGedungEdit(g);
+        formGedung.clearErrors();
+        formGedung.setData({
+            kode_gedung: g.kode_gedung || '',
+            nama_gedung: g.nama_gedung || '',
+        });
+        kartuGedungRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    const batalEditGedung = () => {
+        setGedungEdit(null);
+        formGedung.reset();
+        formGedung.clearErrors();
+    };
+
+    const simpanGedung = (e) => {
+        e.preventDefault();
+        if (gedungEdit) {
+            formGedung.put(route('referensi.gedung.update', gedungEdit.id_gedung), {
+                preserveScroll: true,
+                onSuccess: () => batalEditGedung(),
+            });
+            return;
+        }
+        formGedung.post(route('referensi.gedung.store'), {
+            preserveScroll: true,
+            onSuccess: () => formGedung.reset(),
+        });
+    };
+
+    const konfirmasiHapusGedung = () => {
+        if (!targetHapusGedung) return;
+        setMemprosesHapusGedung(true);
+        router.delete(route('referensi.gedung.destroy', targetHapusGedung.id_gedung), {
+            preserveScroll: true,
+            onFinish: () => {
+                setMemprosesHapusGedung(false);
+                setTargetHapusGedung(null);
+            },
+        });
+    };
 
     const ruanganAwal =
         semuaRuangan.find((r) => Number(r.id_ruangan) === Number(idTerpilih)) ?? semuaRuangan[0] ?? null;
@@ -311,11 +367,21 @@ export default function Index({
             <PageHeader
                 breadcrumb={['FTI', 'Lokasi & penanggung jawab']}
                 judul="Lokasi dan penanggung jawab aset"
-                deskripsi="Kelola referensi ruangan dan penanggung jawab inventaris fakultas."
+                deskripsi="Kelola referensi gedung, ruangan, dan penanggung jawab inventaris fakultas."
             >
-                <PrimaryButton type="button" onClick={bukaModalTambah}>
-                    + Tambah lokasi
-                </PrimaryButton>
+                <div className="flex flex-wrap items-center gap-2">
+                    <SecondaryButton
+                        type="button"
+                        onClick={() =>
+                            kartuGedungRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }
+                    >
+                        Kelola gedung
+                    </SecondaryButton>
+                    <PrimaryButton type="button" onClick={bukaModalTambah}>
+                        + Tambah lokasi ruangan
+                    </PrimaryButton>
+                </div>
             </PageHeader>
 
             <StatGrid>
@@ -482,6 +548,132 @@ export default function Index({
                 </Card>
             </div>
 
+            {/* Bagian CRUD Referensi Gedung Fakultas */}
+            <div ref={kartuGedungRef} className="mt-6">
+                <Card
+                    judul="Referensi gedung lingkungan FTI"
+                    deskripsi="Kelola daftar gedung fisik tempat ruangan laboratorium, kelas, dan ruang administrasi berada."
+                >
+                    <IsiKartu className="border-b border-line">
+                        <form onSubmit={simpanGedung} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">
+                            <Field
+                                label="Kode gedung"
+                                htmlFor="kode_gedung"
+                                error={formGedung.errors.kode_gedung}
+                                className="md:col-span-3"
+                            >
+                                <TextInput
+                                    id="kode_gedung"
+                                    value={formGedung.data.kode_gedung}
+                                    onChange={(e) => formGedung.setData('kode_gedung', e.target.value)}
+                                    placeholder="Contoh: FTI-A"
+                                    className="block w-full font-mono uppercase"
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label={gedungEdit ? `Ubah gedung: ${gedungEdit.nama_gedung}` : 'Nama gedung'}
+                                htmlFor="nama_gedung"
+                                error={formGedung.errors.nama_gedung}
+                                className="md:col-span-7"
+                            >
+                                <TextInput
+                                    id="nama_gedung"
+                                    value={formGedung.data.nama_gedung}
+                                    onChange={(e) => formGedung.setData('nama_gedung', e.target.value)}
+                                    placeholder="Contoh: Gedung Utama Fakultas Teknologi Informasi"
+                                    className="block w-full"
+                                    required
+                                />
+                            </Field>
+
+                            <div className="mt-6 flex items-center gap-2 md:col-span-2">
+                                <PrimaryButton disabled={formGedung.processing}>
+                                    {gedungEdit ? 'Simpan' : '+ Tambah'}
+                                </PrimaryButton>
+                                {gedungEdit && (
+                                    <SecondaryButton type="button" onClick={batalEditGedung}>
+                                        Batal
+                                    </SecondaryButton>
+                                )}
+                            </div>
+                        </form>
+                    </IsiKartu>
+
+                    <DataTable
+                        kolom={[
+                            {
+                                judul: 'Kode gedung',
+                                render: (g) => (
+                                    <span className="font-mono text-xs font-bold text-brand-700">
+                                        {g.kode_gedung}
+                                    </span>
+                                ),
+                            },
+                            {
+                                judul: 'Nama gedung',
+                                render: (g) => <span className="font-semibold text-ink-900">{g.nama_gedung}</span>,
+                            },
+                            {
+                                judul: 'Ruangan terdaftar',
+                                render: (g) => (
+                                    <Badge nada={(g.ruangan_count ?? 0) > 0 ? 'sukses' : 'netral'}>
+                                        {g.ruangan_count ?? 0} ruangan
+                                    </Badge>
+                                ),
+                            },
+                            {
+                                judul: 'Aksi',
+                                className: 'text-right',
+                                render: (g) => {
+                                    const dipakai = (g.ruangan_count ?? 0) > 0;
+                                    return (
+                                        <div className="flex justify-end gap-4 text-xs font-semibold">
+                                            <button
+                                                type="button"
+                                                onClick={() => mulaiEditGedung(g)}
+                                                className="text-brand-600 hover:underline"
+                                            >
+                                                Ubah
+                                            </button>
+                                            {!dipakai && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setTargetHapusGedung(g)}
+                                                    className="text-bahaya-600 hover:underline"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            )}
+                                        </div>
+                                    );
+                                },
+                            },
+                        ]}
+                        baris={opsiGedung}
+                        kunciBaris="id_gedung"
+                        kosong={
+                            <EmptyState
+                                judul="Belum ada data gedung"
+                                deskripsi="Tambahkan gedung baru melalui formulir di atas."
+                            />
+                        }
+                    />
+                </Card>
+            </div>
+
+            <ConfirmDialog
+                show={targetHapusGedung !== null}
+                judul="Hapus gedung ini?"
+                pesan={`Gedung "${targetHapusGedung?.nama_gedung}" (${targetHapusGedung?.kode_gedung}) akan dihapus secara permanen dari referensi lokasi.`}
+                labelKonfirmasi="Ya, Hapus Gedung"
+                nada="bahaya"
+                memproses={memprosesHapusGedung}
+                onKonfirmasi={konfirmasiHapusGedung}
+                onTutup={() => setTargetHapusGedung(null)}
+            />
+
             <Modal show={modalRuangan} maxWidth="lg" onClose={() => setModalRuangan(false)}>
                 <form onSubmit={simpanRuangan} className="p-6">
                     <h2 className="text-lg font-semibold text-ink-900">
@@ -547,20 +739,18 @@ export default function Index({
 
                         <KotakSelect
                             id="modal_id_unit"
-                            label="Unit kerja"
+                            label="Unit kerja / Departemen"
                             wajib
                             value={ruanganForm.data.id_unit}
                             onChange={(e) => {
                                 const unitBaru = e.target.value;
-                                const subBaru =
-                                    opsiSubUnit.find((s) => String(s.id_unit) === String(unitBaru))?.id_sub_unit ?? '';
                                 ruanganForm.setData((prev) => ({
                                     ...prev,
                                     id_unit: unitBaru,
-                                    id_sub_unit: subBaru,
+                                    id_sub_unit: '',
                                 }));
                             }}
-                            error={ruanganForm.errors.id_unit}
+                            error={ruanganForm.errors.id_unit || ruanganForm.errors.id_sub_unit}
                             required
                         >
                             {opsiUnit.map((u) => (
@@ -571,28 +761,11 @@ export default function Index({
                         </KotakSelect>
 
                         <KotakSelect
-                            id="modal_id_sub_unit"
-                            label="Sub unit"
-                            wajib
-                            value={ruanganForm.data.id_sub_unit}
-                            onChange={(e) => ruanganForm.setData('id_sub_unit', e.target.value)}
-                            error={ruanganForm.errors.id_sub_unit}
-                            required
-                        >
-                            {subUnitTersedia.map((s) => (
-                                <option key={s.id_sub_unit} value={s.id_sub_unit}>
-                                    {s.nama_sub_unit}
-                                </option>
-                            ))}
-                        </KotakSelect>
-
-                        <KotakSelect
                             id="modal_id_pengguna_pj"
                             label="Penanggung jawab ruangan"
                             value={ruanganForm.data.id_pengguna_pj}
                             onChange={(e) => ruanganForm.setData('id_pengguna_pj', e.target.value)}
                             error={ruanganForm.errors.id_pengguna_pj}
-                            className="sm:col-span-2"
                         >
                             {opsiPengguna.map((u) => (
                                 <option key={u.id_pengguna} value={u.id_pengguna}>

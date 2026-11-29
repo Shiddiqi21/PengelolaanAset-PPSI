@@ -188,20 +188,31 @@ class DashboardController extends Controller
         $user = $request->user();
         $data = DataContohDashboard::pemohon();
 
+        $queryUnitDanSaya = function ($q) use ($user) {
+            $q->where('id_pemohon', $user->id_pengguna);
+            if ($user->id_unit) {
+                $q->orWhereHas('pemohon', function ($qp) use ($user) {
+                    $qp->where('id_unit', $user->id_unit)
+                        ->whereDoesntHave('semuaPeran', fn ($qr) => $qr->where('nama_peran', \App\Support\PeranNama::PEMOHON));
+                });
+            }
+        };
+
         $pengajuanSaya = Pengajuan::query()
-            ->where('id_pemohon', $user->id_pengguna)
+            ->with('pemohon')
+            ->where($queryUnitDanSaya)
             ->latest('tanggal_pengajuan')
             ->take(5)
             ->get();
 
         if ($pengajuanSaya->isNotEmpty()) {
-            $totalSaya = Pengajuan::query()->where('id_pemohon', $user->id_pengguna)->count();
+            $totalSaya = Pengajuan::query()->where($queryUnitDanSaya)->count();
             $diprosesSaya = Pengajuan::query()
-                ->where('id_pemohon', $user->id_pengguna)
+                ->where($queryUnitDanSaya)
                 ->whereIn('status', ['diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses'])
                 ->count();
             $selesaiSaya = Pengajuan::query()
-                ->where('id_pemohon', $user->id_pengguna)
+                ->where($queryUnitDanSaya)
                 ->where('status', 'selesai')
                 ->count();
 
@@ -212,37 +223,41 @@ class DashboardController extends Controller
 
             $data['kpi'] = [
                 ['label' => 'Aset unit', 'nilai' => (string) $asetUnitCount, 'keterangan' => $user->unit?->nama_unit ?? 'Unit Kerja FTI', 'nada' => 'sukses'],
-                ['label' => 'Pengajuan saya', 'nilai' => (string) $totalSaya, 'keterangan' => 'Total pengajuan tercatat', 'nada' => 'sukses'],
+                ['label' => 'Pengajuan unit', 'nilai' => (string) $totalSaya, 'keterangan' => 'Termasuk tampungan anggota unit', 'nada' => 'sukses'],
                 ['label' => 'Sedang diproses', 'nilai' => (string) $diprosesSaya, 'keterangan' => 'Menunggu pemeriksaan / persetujuan', 'nada' => 'peringatan'],
                 ['label' => 'Pengajuan selesai', 'nilai' => (string) $selesaiSaya, 'keterangan' => 'Telah ditindaklanjuti', 'nada' => 'sukses'],
             ];
 
             $data['pengajuan'] = [
                 'total' => $totalSaya,
-                'baris' => $pengajuanSaya->map(fn (Pengajuan $p) => [
-                    'nomor' => $p->nomor_pengajuan,
-                    'jenis' => ucfirst($p->jenis_pengajuan).' • '.($p->keterangan ?: 'Pengajuan unit'),
-                    'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
-                    'status' => ucfirst(str_replace('_', ' ', $p->status)),
-                    'nada' => match ($p->status) {
-                        'selesai', 'disetujui_pimpinan' => 'sukses',
-                        'ditolak' => 'bahaya',
-                        default => 'peringatan',
-                    },
-                    'aksi' => 'Lihat',
-                    'href' => route('pemohon.pengajuan.show', $p->id_pengajuan, false),
-                ])->all(),
+                'baris' => $pengajuanSaya->map(function (Pengajuan $p) use ($user) {
+                    $isTampungan = (int) $p->id_pemohon !== (int) $user->id_pengguna && $p->status === 'draft';
+
+                    return [
+                        'nomor' => $p->nomor_pengajuan,
+                        'jenis' => ucfirst($p->jenis_pengajuan).' • '.($isTampungan ? '[Usulan '.$p->pemohon?->nama_lengkap.'] ' : '').($p->keterangan ?: 'Pengajuan unit'),
+                        'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
+                        'status' => $isTampungan ? 'Tampungan Usulan Unit' : ucfirst(str_replace('_', ' ', $p->status)),
+                        'nada' => match ($p->status) {
+                            'selesai', 'disetujui_pimpinan' => 'sukses',
+                            'ditolak' => 'bahaya',
+                            default => 'peringatan',
+                        },
+                        'aksi' => $isTampungan ? 'Tindak Lanjuti' : 'Lihat',
+                        'href' => route('pemohon.pengajuan.show', $p->id_pengajuan, false),
+                    ];
+                })->all(),
             ];
         }
 
         // Akun dengan beberapa peran diberi penjelasan kenapa menunya terbagi per kelompok.
         $data['banner'] = $user->hasRole('pegawai')
-            ? ['nada' => 'info', 'teks' => 'Anda memiliki hak akses Pegawai/Dosen dan Pemohon. Menu aset pribadi tersedia di kelompok Pegawai/Dosen; pengajuan tersedia melalui peran Pemohon.']
+            ? ['nada' => 'info', 'teks' => 'Anda memiliki hak akses Pegawai/Dosen dan Kepala Unit. Menu aset pribadi tersedia di kelompok Pegawai/Dosen; penampungan usulan dan pengajuan resmi unit tersedia melalui peran Kepala Unit.']
             : null;
 
         return Inertia::render('Dashboard/Pemohon', [
-            'judul' => 'Dashboard pemohon',
-            'deskripsi' => $this->sapaan($user).' Pantau kebutuhan aset dan pengajuan unit Anda.',
+            'judul' => 'Dashboard kepala unit',
+            'deskripsi' => $this->sapaan($user).' Tampung usulan anggota unit dan kelola pengajuan aset unit Anda ke tingkat Fakultas.',
             ...$data,
         ]);
     }

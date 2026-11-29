@@ -4,6 +4,7 @@ import Badge from '@/Components/ui/Badge';
 import Card, { IsiKartu } from '@/Components/ui/Card';
 import InfoList from '@/Components/ui/InfoList';
 import PageHeader from '@/Components/ui/PageHeader';
+import SelectInput from '@/Components/ui/SelectInput';
 import Timeline from '@/Components/ui/Timeline';
 import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -77,13 +78,13 @@ function KotakSelect({ id, label, wajib = false, error, className = '', children
                     {label}
                     {wajib && <span className="text-ink-500"> *</span>}
                 </label>
-                <select
+                <SelectInput
                     id={id}
-                    className="mt-0.5 block w-full border-0 bg-transparent p-0 pr-6 text-sm font-medium text-ink-900 focus:ring-0"
+                    varian="minimal"
                     {...props}
                 >
                     {children}
-                </select>
+                </SelectInput>
             </div>
             {error && <p className="mt-1 text-xs text-bahaya-600">{error}</p>}
         </div>

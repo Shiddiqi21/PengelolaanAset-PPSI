@@ -32,6 +32,8 @@ class PenerimaanController extends Controller
      */
     public function index(Request $request): Response
     {
+        $ruanganByNomor = Ruangan::query()->pluck('id_ruangan', 'nomor_ruangan');
+
         $pengajuanList = Pengajuan::query()
             ->where('jenis_pengajuan', 'pengadaan')
             ->whereIn('status', ['disetujui_pimpinan', 'diproses'])
@@ -39,10 +41,11 @@ class PenerimaanController extends Controller
                 'pemohon.unit',
                 'itemPengadaan.kategori',
                 'penerimaanAset.itemPenerimaan',
+                'riwayatStatus.pengguna',
             ])
             ->orderByDesc('id_pengajuan')
             ->get()
-            ->map(function ($pengajuan) {
+            ->map(function ($pengajuan) use ($ruanganByNomor) {
                 $pengajuan->itemPengadaan->each(function ($item) {
                     $totalSesuai = ItemPenerimaan::query()
                         ->where('id_item_pengadaan', $item->id_item_pengadaan)
@@ -54,6 +57,42 @@ class PenerimaanController extends Controller
                 });
 
                 $pengajuan->total_sisa = $pengajuan->itemPengadaan->sum('sisa_jumlah');
+
+                // Ekstrak perihal, ruangan penempatan, dan penanggung jawab dari pengajuan
+                $perihal = $pengajuan->keterangan ?? '-';
+                if (preg_match('/^Perihal:\s*(.*)$/m', $pengajuan->keterangan ?? '', $mPerihal)) {
+                    $perihal = trim($mPerihal[1]);
+                }
+                $pengajuan->perihal = $perihal;
+
+                $idRuanganDefault = null;
+                $lokasiDefaultLabel = null;
+                if (preg_match('/^Lokasi Penempatan:\s*([^\s-]+)\s*-\s*(.*)$/m', $pengajuan->keterangan ?? '', $mRuang)) {
+                    $nomorRuang = trim($mRuang[1]);
+                    $idRuanganDefault = $ruanganByNomor[$nomorRuang] ?? null;
+                    $lokasiDefaultLabel = trim($mRuang[1]) . ' - ' . trim($mRuang[2]);
+                }
+                if (! $idRuanganDefault && $pengajuan->pemohon?->id_unit) {
+                    $ruangUnit = Ruangan::query()
+                        ->where('id_unit', $pengajuan->pemohon->id_unit)
+                        ->when($pengajuan->pemohon->id_sub_unit, fn ($q) => $q->where('id_sub_unit', $pengajuan->pemohon->id_sub_unit))
+                        ->first();
+                    if ($ruangUnit) {
+                        $idRuanganDefault = $ruangUnit->id_ruangan;
+                        $lokasiDefaultLabel = "{$ruangUnit->nomor_ruangan} - {$ruangUnit->nama_ruangan}";
+                    }
+                }
+
+                // Tentukan PJ default: jika ada pengusul awal (Pegawai/Dosen) di riwayat pertama, gunakan dia; jika tidak, gunakan Kepala Unit (id_pemohon)
+                $riwayatPertama = $pengajuan->riwayatStatus->sortBy('id_riwayat_status')->first();
+                $idPjDefault = $riwayatPertama?->id_pengguna ?? $pengajuan->id_pemohon;
+                $namaPjDefault = $riwayatPertama?->pengguna?->nama_lengkap ?? $pengajuan->pemohon?->nama_lengkap;
+
+                $pengajuan->id_ruangan_default = $idRuanganDefault;
+                $pengajuan->lokasi_default_label = $lokasiDefaultLabel;
+                $pengajuan->id_pengguna_pj_default = $idPjDefault;
+                $pengajuan->nama_pj_default = $namaPjDefault;
+
                 return $pengajuan;
             })
             ->filter(fn ($p) => $p->total_sisa > 0 || $p->status === 'diproses')
@@ -99,6 +138,7 @@ class PenerimaanController extends Controller
             ->withQueryString();
 
         $daftarVendor = Vendor::query()
+            ->withCount(['penerimaanAset', 'perbaikan', 'pemeliharaan'])
             ->orderBy('nama_vendor')
             ->get(['id_vendor', 'nama_vendor', 'kontak', 'alamat']);
 
@@ -167,6 +207,14 @@ class PenerimaanController extends Controller
             $registrasiAset = $request->boolean('registrasi_aset', true);
             $idRuangan = $request->id_ruangan;
             $idPenggunaPj = $request->id_pengguna_pj;
+
+            // Jika kolom ruangan/PJ tidak diubah manual, gunakan ruangan dan PJ sesuai informasi pada pengajuan
+            if (empty($idRuangan) && preg_match('/^Lokasi Penempatan:\s*([^\s-]+)/m', $pengajuan->keterangan ?? '', $mRuang)) {
+                $idRuangan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
+            }
+            if (empty($idPenggunaPj)) {
+                $idPenggunaPj = $pengajuan->id_pemohon;
+            }
 
             $tahunTerima = date('Y', strtotime($request->tanggal_terima));
             $prefix = "FTI-{$tahunTerima}-";

@@ -250,7 +250,7 @@ export default function Index({ unitInfo, kpi = [], aset, filter, opsiKategori =
             </section>
 
             <Alert nada="info" className="mt-6">
-                Pemohon dapat melihat aset unit dan mengajukan kebutuhan. Perubahan data inventaris hanya dilakukan oleh Operator Aset Fakultas.
+                Kepala Unit dapat melihat aset unit, menampung usulan anggota unit, dan mengajukan kebutuhan ke tingkat Fakultas. Perubahan data inventaris hanya dilakukan oleh Operator Aset Fakultas.
             </Alert>
         </AuthenticatedLayout>
     );

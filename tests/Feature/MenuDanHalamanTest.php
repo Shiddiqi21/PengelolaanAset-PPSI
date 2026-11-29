@@ -37,7 +37,7 @@ class MenuDanHalamanTest extends TestCase
                 'Daftar aset unit', 'Riwayat perpindahan',
                 'Daftar pengajuan', 'Pengajuan pengadaan', 'Pengajuan perbaikan', 'Pengajuan mutasi', 'Pengajuan penghapusan',
             ]],
-            'pegawai' => [PeranNama::PEGAWAI, '/pegawai', ['Dashboard', 'Aset tanggung jawab pribadi']],
+            'pegawai' => [PeranNama::PEGAWAI, '/pegawai', ['Dashboard', 'Aset tanggung jawab pribadi', 'Usulan aset ke unit', 'Riwayat pengajuan saya']],
             'teknisi' => [PeranNama::TEKNISI, '/teknisi', ['Dashboard', 'Tugas perbaikan', 'Riwayat pekerjaan']],
         ];
     }
@@ -114,7 +114,7 @@ class MenuDanHalamanTest extends TestCase
     {
         $operator = $this->akun(PeranNama::OPERATOR);
 
-        foreach (['/hak-akses', '/log-aktivitas', '/pengguna/create'] as $url) {
+        foreach (['/hak-akses', '/log-aktivitas', '/pengguna/create', '/referensi'] as $url) {
             $this->actingAs($operator)->get($url)
                 ->assertInertia(fn (Assert $page) => $page->where(
                     'menu',

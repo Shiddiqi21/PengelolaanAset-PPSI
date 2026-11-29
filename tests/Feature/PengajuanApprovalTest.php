@@ -1122,4 +1122,164 @@ class PengajuanApprovalTest extends TestCase
             ])
             ->assertSessionHasErrors(['lampiran']);
     }
+
+    public function test_pegawai_can_propose_to_kepala_unit_and_kepala_unit_submits_to_faculty(): void
+    {
+        $unit = Unit::query()->create([
+            'nama_unit' => 'Departemen Sistem Informasi',
+            'jenis_unit' => 'departemen',
+        ]);
+        $subUnit = SubUnit::query()->create([
+            'id_unit' => $unit->id_unit,
+            'nama_sub_unit' => 'Lab Enterprise',
+            'jenis_sub_unit' => 'laboratorium',
+        ]);
+
+        $pegawai = $this->akun(PeranNama::PEGAWAI, [
+            'id_unit' => $unit->id_unit,
+            'id_sub_unit' => $subUnit->id_sub_unit,
+            'nama_lengkap' => 'Dr. Maya Sari',
+        ]);
+
+        $kepalaUnit = $this->akun(PeranNama::PEMOHON, [
+            'id_unit' => $unit->id_unit,
+            'id_sub_unit' => $subUnit->id_sub_unit,
+            'nama_lengkap' => 'Dr. Andi Pratama',
+        ]);
+
+        $kategori = KategoriAset::query()->firstOrCreate(
+            ['kode_kategori' => 'KAT-UNIT'],
+            ['nama_kategori' => 'Peralatan Lab', 'masa_manfaat_tahun' => 5]
+        );
+
+        // 1. Pegawai membuka halaman usulan ke Kepala Unit
+        $this->actingAs($pegawai)
+            ->get(route('pegawai.usulan'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Pegawai/Usulan/Index')
+                ->where('kepalaUnit.nama_lengkap', 'Dr. Andi Pratama')
+            );
+
+        // 2. Pegawai menyampaikan usulan pengadaan -> tersimpan sebagai draft (Ditampung Kepala Unit)
+        $this->actingAs($pegawai)
+            ->post(route('pegawai.usulan.pengadaan.store'), [
+                'perihal' => 'Usulan Monitor Tambahan Ruang Dosen',
+                'alasan' => 'Kebutuhan pengajaran dan pembimbingan tugas akhir.',
+                'items' => [
+                    [
+                        'id_kategori' => $kategori->id_kategori,
+                        'nama_barang' => 'Monitor IPS 27 Inch',
+                        'spesifikasi' => 'Resolusi 2K QHD, HDMI',
+                        'jumlah' => 2,
+                        'harga_satuan' => 3500000,
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('pegawai.riwayat-pengajuan'));
+
+        $usulan = Pengajuan::query()->latest('id_pengajuan')->firstOrFail();
+        $this->assertEquals('draft', $usulan->status);
+        $this->assertEquals($pegawai->id_pengguna, $usulan->id_pemohon);
+
+        // 2b. Pegawai dapat membuka halaman terpisah Riwayat Pengajuan Saya & melihat Detail Pengajuan
+        $this->actingAs($pegawai)
+            ->get(route('pegawai.riwayat-pengajuan'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Pegawai/Usulan/Riwayat')
+                ->where('daftarPengajuan.data.0.id_pengajuan', $usulan->id_pengajuan)
+            );
+
+        $this->actingAs($pegawai)
+            ->get(route('pegawai.riwayat-pengajuan.show', $usulan->id_pengajuan))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Pengajuan/Show')
+                ->where('modePegawai', true)
+                ->where('pengajuan.id_pengajuan', $usulan->id_pengajuan)
+            );
+
+        // 3. Kepala Unit melihat usulan pegawai di Daftar Pengajuan dengan label "Tampungan Usulan Unit"
+        $this->actingAs($kepalaUnit)
+            ->get(route('pemohon.pengajuan'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('daftarPengajuan.data.0.id_pengajuan', $usulan->id_pengajuan)
+                ->where('daftarPengajuan.data.0.is_tampungan_pegawai', true)
+                ->where('daftarPengajuan.data.0.status_label', 'Tampungan Usulan Unit')
+            );
+
+        // 4. Kepala Unit melengkapi lampiran berkas & mengajukan resmi ke tingkat Fakultas
+        Storage::fake('public');
+        $this->actingAs($kepalaUnit)
+            ->put(route('pemohon.pengajuan.update', $usulan->id_pengajuan), [
+                'aksi' => 'diajukan',
+                'perihal' => 'Usulan Monitor Tambahan Ruang Dosen (Disetujui Kepala Unit)',
+                'sumber_dana' => 'RKAT FTI 2026',
+                'alasan' => 'Kebutuhan pengajaran dan pembimbingan tugas akhir.',
+                'items' => [
+                    [
+                        'id_kategori' => $kategori->id_kategori,
+                        'nama_barang' => 'Monitor IPS 27 Inch',
+                        'spesifikasi' => 'Resolusi 2K QHD, HDMI',
+                        'jumlah' => 2,
+                        'harga_satuan' => 3500000,
+                    ],
+                ],
+                'lampiran' => [
+                    UploadedFile::fake()->create('surat_pengantar_kepala_unit.pdf', 200, 'application/pdf'),
+                ],
+            ])
+            ->assertRedirect(route('pemohon.pengajuan.show', $usulan->id_pengajuan));
+
+        $usulan->refresh();
+        $this->assertEquals('diajukan', $usulan->status);
+        $this->assertEquals($kepalaUnit->id_pengguna, $usulan->id_pemohon);
+        $this->assertStringContainsString('Pengusul Awal (Pegawai/Dosen): Dr. Maya Sari', $usulan->keterangan);
+
+        // 5. Operator memeriksa berkas dan meneruskan ke Kepala Kantor
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
+        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+
+        $this->actingAs($operator)
+            ->post(route('pemeriksaan.proses', $usulan->id_pengajuan), [
+                'keputusan' => 'teruskan',
+                'catatan' => 'Berkas usulan unit lengkap dan spesifikasi sesuai.',
+            ])
+            ->assertRedirect(route('pemeriksaan.index'));
+
+        // 6. Kepala Kantor merekomendasikan ke Pimpinan
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $usulan->id_pengajuan), [
+                'keputusan' => 'rekomendasikan',
+                'catatan' => 'Layak direkomendasikan sesuai anggaran RKAT FTI.',
+            ])
+            ->assertRedirect(route('kepala-kantor.pengajuan'));
+
+        $usulan->refresh();
+        $this->assertEquals('disetujui_kadep', $usulan->status);
+
+        // 7. Pimpinan menyetujui pengajuan
+        $this->actingAs($pimpinan)
+            ->post(route('pimpinan.persetujuan.proses', $usulan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Disetujui untuk pengadaan.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'));
+
+        $usulan->refresh();
+        $this->assertEquals('disetujui_pimpinan', $usulan->status);
+
+        // 8. Pegawai pengusul awal tetap dapat melihat status terbaru ("Disetujui Pimpinan") di halaman /pegawai/usulan
+        $this->actingAs($pegawai)
+            ->get(route('pegawai.usulan'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('riwayatUsulan.0.id_pengajuan', $usulan->id_pengajuan)
+                ->where('riwayatUsulan.0.status', 'disetujui_pimpinan')
+                ->where('riwayatUsulan.0.status_label', 'Disetujui Pimpinan')
+            );
+    }
 }

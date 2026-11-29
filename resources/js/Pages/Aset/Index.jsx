@@ -1,7 +1,11 @@
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
+import TextInput from '@/Components/TextInput';
 import Alert from '@/Components/ui/Alert';
+import Badge from '@/Components/ui/Badge';
+import Card, { IsiKartu } from '@/Components/ui/Card';
+import ConfirmDialog from '@/Components/ui/ConfirmDialog';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
 import Field from '@/Components/ui/Field';
@@ -31,11 +35,65 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
     const [kondisi, setKondisi] = useState(filter.kondisi ?? '');
     const [lokasi, setLokasi] = useState(filter.lokasi ?? '');
     const [modalImpor, setModalImpor] = useState(false);
+    const [kategoriEdit, setKategoriEdit] = useState(null);
+    const [targetHapusKategori, setTargetHapusKategori] = useState(null);
+    const [memprosesHapusKategori, setMemprosesHapusKategori] = useState(false);
     const timerCari = useRef(null);
+    const kartuKategoriRef = useRef(null);
 
     const imporForm = useForm({
         berkas: null,
     });
+
+    const formKategori = useForm({
+        kode_kategori: '',
+        nama_kategori: '',
+        masa_manfaat_tahun: 5,
+    });
+
+    const mulaiEditKategori = (k) => {
+        setKategoriEdit(k);
+        formKategori.clearErrors();
+        formKategori.setData({
+            kode_kategori: k.kode_kategori || '',
+            nama_kategori: k.nama_kategori || '',
+            masa_manfaat_tahun: k.masa_manfaat_tahun ?? 5,
+        });
+        kartuKategoriRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    const batalEditKategori = () => {
+        setKategoriEdit(null);
+        formKategori.reset();
+        formKategori.clearErrors();
+    };
+
+    const simpanKategori = (e) => {
+        e.preventDefault();
+        if (kategoriEdit) {
+            formKategori.put(route('referensi.kategori.update', kategoriEdit.id_kategori), {
+                preserveScroll: true,
+                onSuccess: () => batalEditKategori(),
+            });
+            return;
+        }
+        formKategori.post(route('referensi.kategori.store'), {
+            preserveScroll: true,
+            onSuccess: () => formKategori.reset(),
+        });
+    };
+
+    const konfirmasiHapusKategori = () => {
+        if (!targetHapusKategori) return;
+        setMemprosesHapusKategori(true);
+        router.delete(route('referensi.kategori.destroy', targetHapusKategori.id_kategori), {
+            preserveScroll: true,
+            onFinish: () => {
+                setMemprosesHapusKategori(false);
+                setTargetHapusKategori(null);
+            },
+        });
+    };
 
     const adaFilter = q !== '' || status !== '' || kategori !== '' || kondisi !== '' || lokasi !== '';
 
@@ -144,9 +202,19 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
             <PageHeader
                 breadcrumb={['FTI', 'Master aset']}
                 judul="Master aset"
-                deskripsi="Sumber data inventaris tetap Fakultas Teknologi Informasi."
+                deskripsi="Sumber data inventaris tetap dan referensi kategori aset Fakultas Teknologi Informasi."
             >
-                <TombolLink href={route('aset.create')}>+ Tambah aset</TombolLink>
+                <div className="flex flex-wrap items-center gap-2">
+                    <SecondaryButton
+                        type="button"
+                        onClick={() =>
+                            kartuKategoriRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }
+                    >
+                        Kelola kategori aset
+                    </SecondaryButton>
+                    <TombolLink href={route('aset.create')}>+ Tambah aset</TombolLink>
+                </div>
             </PageHeader>
 
             <StatGrid>
@@ -296,6 +364,166 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
             <Alert nada="info" className="mt-6">
                 Gunakan kode inventaris unik. Riwayat perubahan, lokasi, dan penanggung jawab tetap tersimpan ketika data aset diperbarui.
             </Alert>
+
+            {/* Bagian CRUD Referensi Kategori Aset */}
+            <div ref={kartuKategoriRef} className="mt-6">
+                <Card
+                    judul="Referensi kategori aset"
+                    deskripsi="Kelola klasifikasi jenis aset tetap dan masa manfaat ekonomis (tahun) yang digunakan pada inventaris dan pengajuan pengadaan."
+                >
+                    <IsiKartu className="border-b border-line">
+                        <form onSubmit={simpanKategori} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">
+                            <Field
+                                label="Kode kategori"
+                                htmlFor="kode_kategori"
+                                error={formKategori.errors.kode_kategori}
+                                className="md:col-span-3"
+                            >
+                                <TextInput
+                                    id="kode_kategori"
+                                    value={formKategori.data.kode_kategori}
+                                    onChange={(e) => formKategori.setData('kode_kategori', e.target.value)}
+                                    placeholder="Contoh: KOM"
+                                    className="block w-full font-mono uppercase"
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label={
+                                    kategoriEdit
+                                        ? `Ubah kategori: ${kategoriEdit.nama_kategori}`
+                                        : 'Nama kategori aset'
+                                }
+                                htmlFor="nama_kategori"
+                                error={formKategori.errors.nama_kategori}
+                                className="md:col-span-5"
+                            >
+                                <TextInput
+                                    id="nama_kategori"
+                                    value={formKategori.data.nama_kategori}
+                                    onChange={(e) => formKategori.setData('nama_kategori', e.target.value)}
+                                    placeholder="Contoh: Komputer & Perangkat Jaringan"
+                                    className="block w-full"
+                                    required
+                                />
+                            </Field>
+
+                            <Field
+                                label="Masa manfaat (tahun)"
+                                htmlFor="masa_manfaat_tahun"
+                                error={formKategori.errors.masa_manfaat_tahun}
+                                className="md:col-span-2"
+                            >
+                                <TextInput
+                                    id="masa_manfaat_tahun"
+                                    type="number"
+                                    min="1"
+                                    max="50"
+                                    value={formKategori.data.masa_manfaat_tahun}
+                                    onChange={(e) => formKategori.setData('masa_manfaat_tahun', e.target.value)}
+                                    className="block w-full"
+                                    required
+                                />
+                            </Field>
+
+                            <div className="mt-6 flex items-center gap-2 md:col-span-2">
+                                <PrimaryButton disabled={formKategori.processing}>
+                                    {kategoriEdit ? 'Simpan' : '+ Tambah'}
+                                </PrimaryButton>
+                                {kategoriEdit && (
+                                    <SecondaryButton type="button" onClick={batalEditKategori}>
+                                        Batal
+                                    </SecondaryButton>
+                                )}
+                            </div>
+                        </form>
+                    </IsiKartu>
+
+                    <DataTable
+                        kolom={[
+                            {
+                                judul: 'Kode',
+                                render: (k) => (
+                                    <span className="font-mono text-xs font-bold text-brand-700">
+                                        {k.kode_kategori}
+                                    </span>
+                                ),
+                            },
+                            {
+                                judul: 'Nama kategori aset',
+                                render: (k) => <span className="font-semibold text-ink-900">{k.nama_kategori}</span>,
+                            },
+                            {
+                                judul: 'Masa manfaat',
+                                render: (k) => (
+                                    <span className="text-ink-600">{k.masa_manfaat_tahun ?? 5} tahun</span>
+                                ),
+                            },
+                            {
+                                judul: 'Digunakan pada',
+                                render: (k) => (
+                                    <Badge
+                                        nada={
+                                            (k.aset_count ?? 0) + (k.item_pengadaan_count ?? 0) > 0
+                                                ? 'info'
+                                                : 'netral'
+                                        }
+                                    >
+                                        {k.aset_count ?? 0} aset · {k.item_pengadaan_count ?? 0} pengadaan
+                                    </Badge>
+                                ),
+                            },
+                            {
+                                judul: 'Aksi',
+                                className: 'text-right',
+                                render: (k) => {
+                                    const dipakai = (k.aset_count ?? 0) + (k.item_pengadaan_count ?? 0) > 0;
+                                    return (
+                                        <div className="flex justify-end gap-4 text-xs font-semibold">
+                                            <button
+                                                type="button"
+                                                onClick={() => mulaiEditKategori(k)}
+                                                className="text-brand-600 hover:underline"
+                                            >
+                                                Ubah
+                                            </button>
+                                            {!dipakai && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setTargetHapusKategori(k)}
+                                                    className="text-bahaya-600 hover:underline"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            )}
+                                        </div>
+                                    );
+                                },
+                            },
+                        ]}
+                        baris={opsiKategori}
+                        kunciBaris="id_kategori"
+                        kosong={
+                            <EmptyState
+                                judul="Belum ada kategori aset"
+                                deskripsi="Tambahkan kategori aset menggunakan formulir di atas."
+                            />
+                        }
+                    />
+                </Card>
+            </div>
+
+            <ConfirmDialog
+                show={targetHapusKategori !== null}
+                judul="Hapus kategori aset ini?"
+                pesan={`Kategori "${targetHapusKategori?.nama_kategori}" (${targetHapusKategori?.kode_kategori}) akan dihapus secara permanen dari sistem.`}
+                labelKonfirmasi="Ya, Hapus Kategori"
+                nada="bahaya"
+                memproses={memprosesHapusKategori}
+                onKonfirmasi={konfirmasiHapusKategori}
+                onTutup={() => setTargetHapusKategori(null)}
+            />
 
             <Modal show={modalImpor} maxWidth="md" onClose={() => setModalImpor(false)}>
                 <form onSubmit={kirimImpor} className="p-6">

@@ -139,7 +139,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
         },
         {
             kunci: 'pemohon_nama',
-            judul: 'Pemohon',
+            judul: 'Kepala Unit',
             render: (b) => (
                 <div>
                     <p className="font-medium text-ink-900">{b.pemohon_nama}</p>
@@ -627,7 +627,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                                 />
                                                 <div>
                                                     <p className="text-sm font-semibold text-ink-900">
-                                                        Kembalikan ke Pemohon
+                                                        Kembalikan ke Kepala Unit
                                                     </p>
                                                     <p className="mt-0.5 text-xs text-ink-500">
                                                         Berkas belum lengkap atau memerlukan perbaikan.

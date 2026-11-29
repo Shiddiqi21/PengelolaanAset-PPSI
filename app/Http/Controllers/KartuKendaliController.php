@@ -70,7 +70,7 @@ class KartuKendaliController extends Controller
         $pjUser = $penempatan->first()?->penanggungJawab
             ?? User::where('username', 'pemohon')->first();
 
-        $namaPj = $pjUser?->nama_lengkap ?? 'Dr. Andi Pratama';
+        $namaPj = $pjUser?->nama_lengkap ?? 'Ricky Akbar';
 
         // Tanggal posisi: default tanggal hari ini (posisi aset terkini saat dokumen dicetak/dilihat)
         // Mendukung parameter ?tanggal=YYYY-MM-DD jika ingin melihat arsip posisi tanggal tertentu
@@ -129,7 +129,7 @@ class KartuKendaliController extends Controller
         })->values();
 
         // Nama operator yang sedang login
-        $operatorNama = auth()->user()?->nama_lengkap ?? 'Nadia Putri';
+        $operatorNama = auth()->user()?->nama_lengkap ?? 'Riki Basra, A.Md';
 
         return Inertia::render('KartuKendali/Index', [
             'daftarRuangan' => $daftarRuangan,

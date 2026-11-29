@@ -85,7 +85,10 @@ class LokasiController extends Controller
                 'gedung' => isset($filter['gedung']) ? (string) $filter['gedung'] : '',
                 'unit' => isset($filter['unit']) ? (string) $filter['unit'] : '',
             ],
-            'opsiGedung' => Gedung::query()->orderBy('nama_gedung')->get(['id_gedung', 'kode_gedung', 'nama_gedung']),
+            'opsiGedung' => Gedung::query()
+                ->withCount('ruangan')
+                ->orderBy('kode_gedung')
+                ->get(['id_gedung', 'kode_gedung', 'nama_gedung']),
             'opsiUnit' => Unit::query()->orderBy('nama_unit')->get(['id_unit', 'nama_unit']),
             'opsiSubUnit' => SubUnit::query()->orderBy('nama_sub_unit')->get(['id_sub_unit', 'id_unit', 'nama_sub_unit']),
             'opsiPengguna' => User::query()
@@ -97,6 +100,19 @@ class LokasiController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->filled('id_unit') && ! $request->filled('id_sub_unit')) {
+            $unit = Unit::query()->find((int) $request->input('id_unit'));
+            if ($unit) {
+                $subUnit = SubUnit::query()->where('id_unit', $unit->id_unit)->orderBy('id_sub_unit')->first()
+                    ?? SubUnit::query()->create([
+                        'id_unit' => $unit->id_unit,
+                        'nama_sub_unit' => 'Umum - '.$unit->nama_unit,
+                        'jenis_sub_unit' => 'administrasi',
+                    ]);
+                $request->merge(['id_sub_unit' => $subUnit->id_sub_unit]);
+            }
+        }
+
         $data = $request->validate([
             'id_gedung' => ['required', 'integer', Rule::exists('gedung', 'id_gedung')],
             'id_unit' => ['required', 'integer', Rule::exists('unit', 'id_unit')],
@@ -168,6 +184,19 @@ class LokasiController extends Controller
 
     public function update(Request $request, Ruangan $ruangan): RedirectResponse
     {
+        if ($request->filled('id_unit') && ! $request->filled('id_sub_unit')) {
+            $unit = Unit::query()->find((int) $request->input('id_unit'));
+            if ($unit) {
+                $subUnit = SubUnit::query()->where('id_unit', $unit->id_unit)->orderBy('id_sub_unit')->first()
+                    ?? SubUnit::query()->create([
+                        'id_unit' => $unit->id_unit,
+                        'nama_sub_unit' => 'Umum - '.$unit->nama_unit,
+                        'jenis_sub_unit' => 'administrasi',
+                    ]);
+                $request->merge(['id_sub_unit' => $subUnit->id_sub_unit]);
+            }
+        }
+
         $data = $request->validate([
             'id_gedung' => ['required', 'integer', Rule::exists('gedung', 'id_gedung')],
             'id_unit' => ['required', 'integer', Rule::exists('unit', 'id_unit')],

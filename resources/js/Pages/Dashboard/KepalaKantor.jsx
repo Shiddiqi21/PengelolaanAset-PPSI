@@ -15,7 +15,7 @@ export default function KepalaKantor({ judul, deskripsi, kpi, banner, pemeriksaa
     const kolom = [
         { kunci: 'nomor', judul: 'Nomor pengajuan', className: 'font-semibold' },
         { kunci: 'jenis', judul: 'Jenis / perihal' },
-        { kunci: 'pemohon', judul: 'Pemohon' },
+        { kunci: 'pemohon', judul: 'Kepala Unit' },
         { kunci: 'tanggal', judul: 'Tanggal' },
         { judul: 'Status', render: (b) => <StatusText nada={b.nada}>{b.status}</StatusText> },
         { judul: 'Aksi', render: (b) => <TautanAksi href={b.href}>{b.aksi}</TautanAksi> },

@@ -76,8 +76,9 @@ class AsetController extends Controller
                 'lokasi' => isset($filter['lokasi']) ? (string) $filter['lokasi'] : '',
             ],
             'opsiKategori' => KategoriAset::query()
-                ->orderBy('nama_kategori')
-                ->get(['id_kategori', 'kode_kategori', 'nama_kategori']),
+                ->withCount(['aset', 'itemPengadaan'])
+                ->orderBy('kode_kategori')
+                ->get(['id_kategori', 'kode_kategori', 'nama_kategori', 'masa_manfaat_tahun']),
             'opsiLokasi' => Ruangan::query()
                 ->orderBy('nama_ruangan')
                 ->get(['id_ruangan', 'nomor_ruangan', 'nama_ruangan']),
@@ -194,8 +195,9 @@ class AsetController extends Controller
                 'lokasi' => isset($filter['lokasi']) ? (string) $filter['lokasi'] : '',
             ],
             'opsiKategori' => KategoriAset::query()
-                ->orderBy('nama_kategori')
-                ->get(['id_kategori', 'kode_kategori', 'nama_kategori']),
+                ->withCount(['aset', 'itemPengadaan'])
+                ->orderBy('kode_kategori')
+                ->get(['id_kategori', 'kode_kategori', 'nama_kategori', 'masa_manfaat_tahun']),
             'opsiLokasi' => $opsiLokasi,
         ]);
     }
@@ -439,8 +441,9 @@ class AsetController extends Controller
                 'kondisi' => $filter['kondisi'] ?? '',
             ],
             'opsiKategori' => KategoriAset::query()
-                ->orderBy('nama_kategori')
-                ->get(['id_kategori', 'kode_kategori', 'nama_kategori']),
+                ->withCount(['aset', 'itemPengadaan'])
+                ->orderBy('kode_kategori')
+                ->get(['id_kategori', 'kode_kategori', 'nama_kategori', 'masa_manfaat_tahun']),
         ]);
     }
 
@@ -1343,7 +1346,7 @@ class AsetController extends Controller
                 $item[] = [
                     'ikon' => 'selesai',
                     'judul' => 'Kondisi diperbarui',
-                    'detail' => 'Baik → '.self::labelKondisi($aset->kondisi).' • Nadia Putri',
+                    'detail' => 'Baik → '.self::labelKondisi($aset->kondisi).' • Riki Basra, A.Md',
                     'waktu' => '18 Okt 2026, 14.15 WIB',
                 ];
             }
@@ -1381,7 +1384,7 @@ class AsetController extends Controller
                 'tanggal' => $tanggal,
                 'kegiatan' => 'Penugasan perbaikan '.strtolower($aset->nama_barang),
                 'referensi' => $nomor,
-                'pelaksana' => 'Nadia Putri',
+                'pelaksana' => 'Riki Basra, A.Md',
                 'pelaksana_tujuan' => $teknisi,
             ];
         }
@@ -1407,7 +1410,7 @@ class AsetController extends Controller
                 'tanggal' => $log->waktu?->locale('id')->translatedFormat('j M Y') ?? '-',
                 'kegiatan' => (string) ($decoded['kegiatan'] ?? $decoded['judul'] ?? 'Pembaruan data aset'),
                 'referensi' => (string) ($decoded['referensi'] ?? $aset->kode_aset),
-                'pelaksana' => (string) ($decoded['pelaksana'] ?? $log->pengguna?->nama_lengkap ?? 'Nadia Putri'),
+                'pelaksana' => (string) ($decoded['pelaksana'] ?? $log->pengguna?->nama_lengkap ?? 'Riki Basra, A.Md'),
                 'pelaksana_tujuan' => null,
             ];
         }
@@ -1419,7 +1422,7 @@ class AsetController extends Controller
                 'tanggal' => $meta['tanggal_perolehan'],
                 'kegiatan' => 'Pencatatan dan penempatan awal inventaris',
                 'referensi' => $meta['nomor_dokumen_sumber'],
-                'pelaksana' => 'Nadia Putri',
+                'pelaksana' => 'Riki Basra, A.Md',
                 'pelaksana_tujuan' => null,
             ];
         }

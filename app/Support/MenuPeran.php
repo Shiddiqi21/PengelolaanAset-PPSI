@@ -43,7 +43,7 @@ final class MenuPeran
             ['grup' => 'Dokumen & Laporan', 'label' => 'Arsip BAST', 'route' => 'bast.index', 'cocok' => ['bast.*']],
             ['grup' => 'Dokumen & Laporan', 'label' => 'Laporan & rekonsiliasi', 'route' => 'laporan.index', 'cocok' => ['laporan.*']],
 
-            ['grup' => 'Administrasi', 'label' => 'Pengguna & hak akses', 'route' => 'pengguna.index', 'cocok' => ['pengguna.*', 'unit.*', 'hak-akses.*', 'log-aktivitas.*']],
+            ['grup' => 'Administrasi', 'label' => 'Pengguna & hak akses', 'route' => 'pengguna.index', 'cocok' => ['pengguna.*', 'unit.*', 'referensi.*', 'hak-akses.*', 'log-aktivitas.*']],
         ],
         'pimpinan' => [
             ['label' => 'Dashboard', 'route' => 'pimpinan.dashboard', 'cocok' => ['pimpinan.dashboard']],
@@ -70,6 +70,8 @@ final class MenuPeran
         'pegawai' => [
             ['label' => 'Dashboard', 'labelGanda' => 'Dashboard pribadi', 'route' => 'pegawai.dashboard', 'cocok' => ['pegawai.dashboard']],
             ['label' => 'Aset tanggung jawab pribadi', 'route' => 'pegawai.aset', 'cocok' => ['pegawai.aset', 'pegawai.aset.*']],
+            ['label' => 'Usulan aset ke unit', 'route' => 'pegawai.usulan', 'cocok' => ['pegawai.usulan', 'pegawai.usulan.pengadaan.*', 'pegawai.usulan.perbaikan.*'], 'sembunyikanJikaPeran' => ['pemohon']],
+            ['label' => 'Riwayat pengajuan saya', 'route' => 'pegawai.riwayat-pengajuan', 'cocok' => ['pegawai.riwayat-pengajuan', 'pegawai.riwayat-pengajuan.*'], 'sembunyikanJikaPeran' => ['pemohon']],
         ],
         'teknisi' => [
             ['label' => 'Dashboard', 'route' => 'teknisi.dashboard', 'cocok' => ['teknisi.dashboard']],
@@ -90,6 +92,11 @@ final class MenuPeran
         $kelompok = [];
 
         foreach ($namaPeran as $nama) {
+            $daftarMenu = array_values(array_filter(
+                self::itemTersedia($nama),
+                fn (array $menu) => empty($menu['sembunyikanJikaPeran']) || ! $user->hasAnyRole(...$menu['sembunyikanJikaPeran'])
+            ));
+
             $item = array_map(
                 fn (array $menu) => [
                     'label' => $ganda ? ($menu['labelGanda'] ?? $menu['label']) : $menu['label'],
@@ -97,7 +104,7 @@ final class MenuPeran
                     'aktif' => $request->routeIs(...$menu['cocok']),
                     'grup' => $menu['grup'] ?? null,
                 ],
-                self::itemTersedia($nama)
+                $daftarMenu
             );
 
             if ($item === []) {

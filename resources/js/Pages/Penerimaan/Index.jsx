@@ -5,6 +5,7 @@ import TextInput from '@/Components/TextInput';
 import Alert from '@/Components/ui/Alert';
 import Badge from '@/Components/ui/Badge';
 import Card, { IsiKartu } from '@/Components/ui/Card';
+import ConfirmDialog from '@/Components/ui/ConfirmDialog';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
 import Field from '@/Components/ui/Field';
@@ -15,7 +16,7 @@ import SearchInput from '@/Components/ui/SearchInput';
 import SelectInput from '@/Components/ui/SelectInput';
 import StatCard, { StatGrid } from '@/Components/ui/StatCard';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 function formatTanggal(tanggalString) {
@@ -54,6 +55,63 @@ export default function PenerimaanIndex({
 
     // Alert peringatan formulir
     const [formPeringatan, setFormPeringatan] = useState(null);
+    const [konfirmasiSimpanBuka, setKonfirmasiSimpanBuka] = useState(false);
+
+    // State CRUD Vendor Pemasok
+    const [vendorEdit, setVendorEdit] = useState(null);
+    const [targetHapusVendor, setTargetHapusVendor] = useState(null);
+    const [memprosesHapusVendor, setMemprosesHapusVendor] = useState(false);
+    const kartuVendorRef = useRef(null);
+
+    const formVendor = useForm({
+        nama_vendor: '',
+        kontak: '',
+        alamat: '',
+    });
+
+    const mulaiEditVendor = (v) => {
+        setVendorEdit(v);
+        formVendor.clearErrors();
+        formVendor.setData({
+            nama_vendor: v.nama_vendor || '',
+            kontak: v.kontak || '',
+            alamat: v.alamat || '',
+        });
+        kartuVendorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+
+    const batalEditVendor = () => {
+        setVendorEdit(null);
+        formVendor.reset();
+        formVendor.clearErrors();
+    };
+
+    const simpanVendor = (e) => {
+        e.preventDefault();
+        if (vendorEdit) {
+            formVendor.put(route('referensi.vendor.update', vendorEdit.id_vendor), {
+                preserveScroll: true,
+                onSuccess: () => batalEditVendor(),
+            });
+            return;
+        }
+        formVendor.post(route('referensi.vendor.store'), {
+            preserveScroll: true,
+            onSuccess: () => formVendor.reset(),
+        });
+    };
+
+    const konfirmasiHapusVendor = () => {
+        if (!targetHapusVendor) return;
+        setMemprosesHapusVendor(true);
+        router.delete(route('referensi.vendor.destroy', targetHapusVendor.id_vendor), {
+            preserveScroll: true,
+            onFinish: () => {
+                setMemprosesHapusVendor(false);
+                setTargetHapusVendor(null);
+            },
+        });
+    };
 
     // Form Inertia
     const form = useForm({
@@ -123,6 +181,8 @@ export default function PenerimaanIndex({
         form.setData({
             ...form.data,
             id_pengajuan: id,
+            id_ruangan: selected?.id_ruangan_default ? String(selected.id_ruangan_default) : '',
+            id_pengguna_pj: selected?.id_pengguna_pj_default ? String(selected.id_pengguna_pj_default) : '',
             items: itemBaru,
         });
         setFormPeringatan(null);
@@ -188,14 +248,20 @@ export default function PenerimaanIndex({
             }
         }
 
+        setKonfirmasiSimpanBuka(true);
+    };
+
+    const eksekusiSimpanVerifikasi = () => {
         form.post(route('penerimaan.store'), {
             preserveScroll: true,
             onSuccess: () => {
+                setKonfirmasiSimpanBuka(false);
                 form.reset();
                 form.setData('items', []);
                 setFormPeringatan(null);
             },
             onError: (errs) => {
+                setKonfirmasiSimpanBuka(false);
                 const pesan = Object.values(errs);
                 if (pesan.length > 0) {
                     setFormPeringatan(pesan[0]);
@@ -322,7 +388,16 @@ export default function PenerimaanIndex({
                 breadcrumb={['FTI', 'Penerimaan aset']}
                 judul="Verifikasi penerimaan aset"
                 deskripsi="Pencatatan kedatangan fisik barang dari vendor serta verifikasi kesesuaian jumlah dan spesifikasi sebelum didaftarkan ke master aset."
-            />
+            >
+                <SecondaryButton
+                    type="button"
+                    onClick={() =>
+                        kartuVendorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                >
+                    Kelola vendor pemasok
+                </SecondaryButton>
+            </PageHeader>
 
             <div className="space-y-6">
                 {/* Notifikasi Flash Sukses */}
@@ -537,6 +612,23 @@ export default function PenerimaanIndex({
                                     label="Vendor pemasok"
                                     htmlFor="id_vendor"
                                     error={form.errors.id_vendor}
+                                    petunjuk={
+                                        <span>
+                                            Vendor belum terdaftar?{' '}
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    kartuVendorRef.current?.scrollIntoView({
+                                                        behavior: 'smooth',
+                                                        block: 'center',
+                                                    })
+                                                }
+                                                className="font-semibold text-brand-700 hover:underline"
+                                            >
+                                                + Tambah / kelola vendor di bawah
+                                            </button>
+                                        </span>
+                                    }
                                 >
                                     <SelectInput
                                         id="id_vendor"
@@ -614,11 +706,25 @@ export default function PenerimaanIndex({
                                 </label>
 
                                 {form.data.registrasi_aset && (
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 pt-2 border-t border-line/70">
+                                    <div className="space-y-3 pt-2 border-t border-line/70">
+                                        {pengajuanTerpilih && (
+                                            <div className="rounded-lg border border-brand-200 bg-brand-50/70 px-3.5 py-2.5 text-xs text-brand-900">
+                                                <strong>Otomatis Sesuai Data Pengajuan:</strong> Ruangan penempatan (
+                                                <span className="font-semibold">
+                                                    {pengajuanTerpilih.lokasi_default_label || 'Sesuai Unit Pengusul'}
+                                                </span>
+                                                ) dan Penanggung Jawab (
+                                                <span className="font-semibold">
+                                                    {pengajuanTerpilih.nama_pj_default || pengajuanTerpilih.pemohon?.nama_lengkap}
+                                                </span>
+                                                ) telah diisi otomatis mengikuti informasi pada pengajuan. Anda tetap dapat menyesuaikannya bila diperlukan.
+                                            </div>
+                                        )}
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         <Field
-                                            label="Ruangan penempatan awal (opsional)"
+                                            label="Ruangan penempatan awal (sesuai pengajuan)"
                                             htmlFor="id_ruangan"
-                                            petunjuk="Pilih ruangan jika aset langsung ditempatkan."
+                                            petunjuk="Otomatis terisi sesuai lokasi tujuan pada pengajuan."
                                             error={form.errors.id_ruangan}
                                         >
                                             <SelectInput
@@ -637,9 +743,9 @@ export default function PenerimaanIndex({
                                         </Field>
 
                                         <Field
-                                            label="Penanggung jawab awal (opsional)"
+                                            label="Penanggung jawab awal (sesuai pengajuan)"
                                             htmlFor="id_pengguna_pj"
-                                            petunjuk="Pegawai / dosen yang bertanggung jawab atas aset baru."
+                                            petunjuk="Otomatis terisi sesuai pengusul / Kepala Unit pada pengajuan."
                                             error={form.errors.id_pengguna_pj}
                                         >
                                             <SelectInput
@@ -656,6 +762,7 @@ export default function PenerimaanIndex({
                                                 ))}
                                             </SelectInput>
                                         </Field>
+                                        </div>
                                     </div>
                                 )}
                             </div>
@@ -725,7 +832,162 @@ export default function PenerimaanIndex({
                         )}
                     </IsiKartu>
                 </Card>
+
+                {/* Bagian CRUD Referensi Vendor Pemasok */}
+                <div ref={kartuVendorRef}>
+                    <Card
+                        judul="Referensi vendor & pemasok pengadaan"
+                        deskripsi="Kelola daftar mitra rekanan penyedia barang yang dipilih saat verifikasi penerimaan aset baru."
+                    >
+                        <IsiKartu className="border-b border-line">
+                            <form onSubmit={simpanVendor} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">
+                                <Field
+                                    label={
+                                        vendorEdit
+                                            ? `Ubah vendor: ${vendorEdit.nama_vendor}`
+                                            : 'Nama vendor / perusahaan'
+                                    }
+                                    htmlFor="nama_vendor"
+                                    error={formVendor.errors.nama_vendor}
+                                    className="md:col-span-4"
+                                >
+                                    <TextInput
+                                        id="nama_vendor"
+                                        value={formVendor.data.nama_vendor}
+                                        onChange={(e) => formVendor.setData('nama_vendor', e.target.value)}
+                                        placeholder="Contoh: PT Solusi Teknologi Andalas"
+                                        className="block w-full"
+                                        required
+                                    />
+                                </Field>
+
+                                <Field
+                                    label="Kontak / Telepon"
+                                    htmlFor="kontak_vendor"
+                                    error={formVendor.errors.kontak}
+                                    className="md:col-span-3"
+                                >
+                                    <TextInput
+                                        id="kontak_vendor"
+                                        value={formVendor.data.kontak}
+                                        onChange={(e) => formVendor.setData('kontak', e.target.value)}
+                                        placeholder="Contoh: 0751-72499 / 0812..."
+                                        className="block w-full"
+                                        required
+                                    />
+                                </Field>
+
+                                <Field
+                                    label="Alamat vendor"
+                                    htmlFor="alamat_vendor"
+                                    error={formVendor.errors.alamat}
+                                    className="md:col-span-3"
+                                >
+                                    <TextInput
+                                        id="alamat_vendor"
+                                        value={formVendor.data.alamat}
+                                        onChange={(e) => formVendor.setData('alamat', e.target.value)}
+                                        placeholder="Contoh: Jl. Khatib Sulaiman No. 45 Padang"
+                                        className="block w-full"
+                                        required
+                                    />
+                                </Field>
+
+                                <div className="mt-6 flex items-center gap-2 md:col-span-2">
+                                    <PrimaryButton disabled={formVendor.processing}>
+                                        {vendorEdit ? 'Simpan' : '+ Tambah'}
+                                    </PrimaryButton>
+                                    {vendorEdit && (
+                                        <SecondaryButton type="button" onClick={batalEditVendor}>
+                                            Batal
+                                        </SecondaryButton>
+                                    )}
+                                </div>
+                            </form>
+                        </IsiKartu>
+
+                        <DataTable
+                            kolom={[
+                                {
+                                    judul: 'Nama vendor / pemasok',
+                                    render: (v) => (
+                                        <span className="font-semibold text-ink-900">{v.nama_vendor}</span>
+                                    ),
+                                },
+                                {
+                                    judul: 'Kontak',
+                                    render: (v) => <span className="text-ink-600">{v.kontak || '—'}</span>,
+                                },
+                                {
+                                    judul: 'Alamat',
+                                    render: (v) => <span className="text-ink-600">{v.alamat || '—'}</span>,
+                                },
+                                {
+                                    judul: 'Penerimaan terkait',
+                                    render: (v) => {
+                                        const jml = v.penerimaan_aset_count ?? 0;
+                                        return (
+                                            <Badge nada={jml > 0 ? 'info' : 'netral'}>
+                                                {jml} penerimaan
+                                            </Badge>
+                                        );
+                                    },
+                                },
+                                {
+                                    judul: 'Aksi',
+                                    className: 'text-right',
+                                    render: (v) => {
+                                        const dipakai =
+                                            (v.penerimaan_aset_count ?? 0) +
+                                                (v.perbaikan_count ?? 0) +
+                                                (v.pemeliharaan_count ?? 0) >
+                                            0;
+                                        return (
+                                            <div className="flex justify-end gap-4 text-xs font-semibold">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => mulaiEditVendor(v)}
+                                                    className="text-brand-600 hover:underline"
+                                                >
+                                                    Ubah
+                                                </button>
+                                                {!dipakai && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setTargetHapusVendor(v)}
+                                                        className="text-bahaya-600 hover:underline"
+                                                    >
+                                                        Hapus
+                                                    </button>
+                                                )}
+                                            </div>
+                                        );
+                                    },
+                                },
+                            ]}
+                            baris={daftarVendor}
+                            kunciBaris="id_vendor"
+                            kosong={
+                                <EmptyState
+                                    judul="Belum ada data vendor"
+                                    deskripsi="Tambahkan vendor pemasok melalui formulir di atas."
+                                />
+                            }
+                        />
+                    </Card>
+                </div>
             </div>
+
+            <ConfirmDialog
+                show={targetHapusVendor !== null}
+                judul="Hapus vendor pemasok ini?"
+                pesan={`Vendor "${targetHapusVendor?.nama_vendor}" akan dihapus secara permanen dari daftar pemasok sistem.`}
+                labelKonfirmasi="Ya, Hapus Vendor"
+                nada="bahaya"
+                memproses={memprosesHapusVendor}
+                onKonfirmasi={konfirmasiHapusVendor}
+                onTutup={() => setTargetHapusVendor(null)}
+            />
 
             {/* Modal Detail Verifikasi Penerimaan */}
             <Modal
@@ -856,6 +1118,42 @@ export default function PenerimaanIndex({
                     </div>
                 </div>
             </Modal>
+
+            <ConfirmDialog
+                show={konfirmasiSimpanBuka}
+                judul="Simpan verifikasi penerimaan & registrasi aset?"
+                pesan="Data kedatangan barang dari vendor akan dicatat dan unit yang sesuai akan otomatis teregistrasi ke dalam Master Aset FTI."
+                rincian={
+                    pengajuanTerpilih ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Pengajuan:</strong> {pengajuanTerpilih.nomor_pengajuan} — {pengajuanTerpilih.perihal}
+                            </p>
+                            <p>
+                                <strong>Nota / Surat Jalan:</strong> {form.data.nomor_nota || '-'}
+                            </p>
+                            <p>
+                                <strong>Ruangan Penempatan:</strong>{' '}
+                                {daftarRuangan.find((r) => String(r.id_ruangan) === String(form.data.id_ruangan))
+                                    ?.nama_ruangan ||
+                                    pengajuanTerpilih.lokasi_default_label ||
+                                    'Gudang / Penyimpanan'}
+                            </p>
+                            <p>
+                                <strong>Penanggung Jawab:</strong>{' '}
+                                {daftarPengguna.find((u) => String(u.id_pengguna) === String(form.data.id_pengguna_pj))
+                                    ?.nama_lengkap ||
+                                    pengajuanTerpilih.nama_pj_default ||
+                                    '-'}
+                            </p>
+                        </div>
+                    ) : null
+                }
+                labelKonfirmasi="Ya, Simpan & Daftarkan Aset"
+                memproses={form.processing}
+                onKonfirmasi={eksekusiSimpanVerifikasi}
+                onTutup={() => setKonfirmasiSimpanBuka(false)}
+            />
         </AuthenticatedLayout>
     );
 }

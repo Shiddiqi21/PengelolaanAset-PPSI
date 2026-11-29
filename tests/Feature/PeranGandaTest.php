@@ -33,7 +33,7 @@ class PeranGandaTest extends TestCase
                     && $menu[1]['item'][0]['label'] === 'Dashboard pribadi'
                     && $menu[1]['item'][1]['label'] === 'Aset tanggung jawab pribadi';
             })
-                ->where('auth.user.peran_label', 'Pegawai/Dosen + Pemohon')
+                ->where('auth.user.peran_label', 'Kepala Unit + Pegawai/Dosen')
                 ->where('peranAktif', PeranNama::PEMOHON));
     }
 

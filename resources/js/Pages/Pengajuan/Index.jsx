@@ -1,5 +1,6 @@
 import Badge from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
+import ConfirmDialog from '@/Components/ui/ConfirmDialog';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
 import PageHeader from '@/Components/ui/PageHeader';
@@ -30,11 +31,33 @@ const JENIS_META = {
     penghapusan:{ label: 'Penghapusan',nada: 'bahaya' },
 };
 
-export default function Index({ daftarPengajuan, filters }) {
+export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, filters }) {
     const [q, setQ] = useState(filters.q || '');
     const [jenis, setJenis] = useState(filters.jenis || '');
     const [status, setStatus] = useState(filters.status || '');
+    const [memprosesId, setMemprosesId] = useState(null);
+    const [targetAjukan, setTargetAjukan] = useState(null);
     const isFirstRender = useRef(true);
+
+    const handleAjukanKeFakultas = (baris) => {
+        setTargetAjukan(baris);
+    };
+
+    const eksekusiAjukanKeFakultas = () => {
+        if (!targetAjukan) return;
+        setMemprosesId(targetAjukan.id_pengajuan);
+        router.post(
+            route('pemohon.pengajuan.kirim', targetAjukan.id_pengajuan),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setMemprosesId(null);
+                    setTargetAjukan(null);
+                },
+            }
+        );
+    };
 
     const terapkanFilter = (pencarian, filterJenis, filterStatus) => {
         router.get(
@@ -103,8 +126,17 @@ export default function Index({ daftarPengajuan, filters }) {
         },
         {
             kunci: 'keterangan_singkat',
-            judul: 'Perihal',
-            className: 'max-w-xs truncate text-sm text-ink-700',
+            judul: 'Perihal & Pengusul',
+            render: (b) => (
+                <div className="max-w-xs">
+                    <p className="truncate text-sm font-medium text-ink-800">{b.keterangan_singkat}</p>
+                    {b.is_tampungan_pegawai && (
+                        <p className="mt-0.5 text-[11px] font-semibold text-brand-700">
+                            Usulan dari: {b.pengusul_nama} (Pegawai/Dosen)
+                        </p>
+                    )}
+                </div>
+            ),
         },
         {
             judul: 'Estimasi Nilai',
@@ -131,15 +163,41 @@ export default function Index({ daftarPengajuan, filters }) {
             },
         },
         {
-            judul: 'Aksi',
+            judul: 'Aksi Tindak Lanjut',
             className: 'text-right whitespace-nowrap',
-            render: (b) => (
-                <div className="flex items-center justify-end">
-                    <TautanAksi href={route('pemohon.pengajuan.show', b.id_pengajuan)}>
-                        Detail &rarr;
-                    </TautanAksi>
-                </div>
-            ),
+            render: (b) => {
+                const isDraft = b.status === 'draft';
+                const perluDokumen = ['pengadaan', 'mutasi', 'penghapusan'].includes(b.jenis_pengajuan);
+                const punyaDokumen = (b.jumlah_dokumen ?? 0) > 0;
+
+                return (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                        {isDraft && b.jenis_pengajuan !== 'perbaikan' && (
+                            <TombolLink
+                                href={route('pemohon.pengajuan.edit', b.id_pengajuan)}
+                                varian="sekunder"
+                            >
+                                {b.is_tampungan_pegawai ? 'Tindak Lanjuti / Edit' : 'Edit Draf'}
+                            </TombolLink>
+                        )}
+                        {isDraft && (!perluDokumen || punyaDokumen) && (
+                            <button
+                                type="button"
+                                disabled={memprosesId === b.id_pengajuan}
+                                onClick={() => handleAjukanKeFakultas(b)}
+                                className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50"
+                            >
+                                {memprosesId === b.id_pengajuan ? 'Mengirim...' : 'Ajukan ke Fakultas'}
+                            </button>
+                        )}
+                        <TautanAksi href={route('pemohon.pengajuan.show', b.id_pengajuan)}>
+                            {isDraft && b.is_tampungan_pegawai && perluDokumen && !punyaDokumen
+                                ? 'Buka & Ajukan \u2192'
+                                : 'Detail \u2192'}
+                        </TautanAksi>
+                    </div>
+                );
+            },
         },
     ];
 
@@ -163,6 +221,27 @@ export default function Index({ daftarPengajuan, filters }) {
             </PageHeader>
 
             <div className="space-y-4">
+                {/* Banner Usulan Anggota Unit yang Menunggu Tindak Lanjut Kepala Unit */}
+                {jumlahTampunganMenunggu > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-kartu border border-brand-300 bg-brand-50 px-4 py-3.5">
+                        <div>
+                            <p className="text-sm font-bold text-brand-900">
+                                Terdapat {jumlahTampunganMenunggu} Usulan Anggota Unit (Pegawai/Dosen) yang Menunggu Tindak Lanjut Anda
+                            </p>
+                            <p className="mt-0.5 text-xs text-brand-800">
+                                Sebagai Kepala Unit, silakan klik tombol <strong>Tindak Lanjuti / Edit</strong> (untuk memeriksa spesifikasi & melampirkan berkas RAB/surat pengantar unit) atau klik <strong>Ajukan ke Fakultas</strong> untuk meneruskan usulan ke Operator Aset Fakultas.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setStatus('draft')}
+                            className="rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
+                        >
+                            Tampilkan Usulan Tampungan ({jumlahTampunganMenunggu})
+                        </button>
+                    </div>
+                )}
+
                 {/* Legenda Status */}
                 <div className="flex flex-wrap gap-2 rounded-lg border border-line bg-surface/50 px-4 py-3">
                     <span className="text-xs font-semibold text-ink-500 mr-1">Keterangan status:</span>
@@ -259,6 +338,33 @@ export default function Index({ daftarPengajuan, filters }) {
                     />
                 </Card>
             </div>
+
+            <ConfirmDialog
+                show={targetAjukan !== null}
+                judul="Ajukan resmi usulan ini ke tingkat Fakultas?"
+                pesan="Setelah diajukan, usulan akan masuk ke antrean pemeriksaan Operator Aset Fakultas untuk diverifikasi dan diteruskan ke Kepala Kantor serta Pimpinan Fakultas."
+                rincian={
+                    targetAjukan ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Nomor & Jenis:</strong> {targetAjukan.nomor_pengajuan} ({targetAjukan.jenis_label})
+                            </p>
+                            <p>
+                                <strong>Perihal:</strong> {targetAjukan.keterangan_singkat}
+                            </p>
+                            {targetAjukan.is_tampungan_pegawai && (
+                                <p>
+                                    <strong>Pengusul Awal:</strong> {targetAjukan.pengusul_nama} (Pegawai/Dosen)
+                                </p>
+                            )}
+                        </div>
+                    ) : null
+                }
+                labelKonfirmasi="Ya, Ajukan ke Fakultas"
+                memproses={memprosesId !== null}
+                onKonfirmasi={eksekusiAjukanKeFakultas}
+                onTutup={() => setTargetAjukan(null)}
+            />
         </AuthenticatedLayout>
     );
 }

@@ -215,7 +215,7 @@ function StatusPerbaikanBadge({ status }) {
     return <Badge nada={meta.nada}>{meta.label}</Badge>;
 }
 
-export default function Show({ pengajuan }) {
+export default function Show({ pengajuan, modePegawai = false }) {
     const { errors } = usePage().props;
     const [dialogKirim, setDialogKirim] = useState(false);
     const [memproses, setMemproses] = useState(false);
@@ -292,13 +292,20 @@ export default function Show({ pengajuan }) {
             <Head title={`Pengajuan ${pengajuan.nomor_pengajuan}`} />
 
             <PageHeader
-                breadcrumb={['FTI', 'Daftar pengajuan', pengajuan.nomor_pengajuan]}
+                breadcrumb={
+                    modePegawai
+                        ? ['FTI', 'Riwayat pengajuan saya', pengajuan.nomor_pengajuan]
+                        : ['FTI', 'Daftar pengajuan', pengajuan.nomor_pengajuan]
+                }
                 judul={pengajuan.nomor_pengajuan}
                 deskripsi={`Usulan ${pengajuan.jenis_label} • Diajukan pada ${pengajuan.tanggal_pengajuan}`}
             >
                 <div className="flex items-center gap-2">
                     <Badge nada={pengajuan.status_nada}>{pengajuan.status_label}</Badge>
-                    <TombolLink href={route('pemohon.pengajuan')} varian="sekunder">
+                    <TombolLink
+                        href={modePegawai ? route('pegawai.riwayat-pengajuan') : route('pemohon.pengajuan')}
+                        varian="sekunder"
+                    >
                         Kembali ke daftar
                     </TombolLink>
                 </div>
@@ -321,7 +328,18 @@ export default function Show({ pengajuan }) {
                 </div>
             )}
 
-            {pengajuan.status === 'draft' && (
+            {pengajuan.status === 'draft' && modePegawai && (
+                <div className="mb-6 rounded-kartu border border-info-200 bg-info-50 p-4">
+                    <p className="font-semibold text-info-900">
+                        Usulan Anda Sedang Ditampung oleh Kepala Unit / Departemen
+                    </p>
+                    <p className="mt-1 text-xs text-info-800">
+                        Usulan ini telah masuk ke meja Kepala Unit untuk ditinjau, dilengkapi berkas RAB/surat pengantar unit, dan diajukan secara resmi ke tingkat Fakultas.
+                    </p>
+                </div>
+            )}
+
+            {pengajuan.status === 'draft' && !modePegawai && (
                 <div className="mb-6 rounded-kartu border border-warn-700/20 bg-warn-50 p-4">
                     {pengajuan.is_revisi ? (
                         <div className="space-y-3">
@@ -373,25 +391,29 @@ export default function Show({ pengajuan }) {
                         <div className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-4">
                                 <div>
-                                    <p className="font-semibold text-warn-700">Pengajuan ini masih berupa draf</p>
+                                    <p className="font-semibold text-warn-700">
+                                        Ditampung Kepala Unit (Draf Pengajuan Unit)
+                                    </p>
                                     <p className="text-xs text-ink-600">
-                                        Usulan belum masuk ke antrean verifikasi Operator Aset Fakultas.
+                                        Usulan ini sedang ditampung di tingkat Unit/Departemen. Sebagai Kepala Unit, Anda dapat mengedit rincian atau melengkapi dokumen sebelum mengajukannya secara resmi ke tingkat Fakultas.
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <TombolLink
-                                        href={route('pemohon.pengajuan.edit', pengajuan.id_pengajuan)}
-                                        varian="sekunder"
-                                    >
-                                        Edit pengajuan
-                                    </TombolLink>
+                                    {pengajuan.jenis_pengajuan !== 'perbaikan' && (
+                                        <TombolLink
+                                            href={route('pemohon.pengajuan.edit', pengajuan.id_pengajuan)}
+                                            varian="sekunder"
+                                        >
+                                            Edit pengajuan
+                                        </TombolLink>
+                                    )}
                                     <PrimaryButton
                                         type="button"
                                         disabled={belumAdaDokumen}
                                         onClick={() => setDialogKirim(true)}
                                         title={belumAdaDokumen ? 'Unggah berkas dokumen lampiran terlebih dahulu melalui Edit pengajuan' : undefined}
                                     >
-                                        Kirim pengajuan sekarang
+                                        Ajukan resmi ke Fakultas
                                     </PrimaryButton>
                                 </div>
                             </div>
@@ -429,7 +451,7 @@ export default function Show({ pengajuan }) {
                         <IsiKartu className="space-y-4">
                             <InfoList
                                 item={[
-                                    { label: 'Pemohon', nilai: pengajuan.pemohon.nama_lengkap },
+                                    { label: 'Kepala Unit / Pengusul', nilai: pengajuan.pemohon.nama_lengkap },
                                     { label: 'NIP', nilai: pengajuan.pemohon.nip || '-' },
                                     {
                                         label: 'Unit kerja',

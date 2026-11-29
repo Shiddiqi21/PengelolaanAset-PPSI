@@ -154,14 +154,37 @@ class PengadaanController extends Controller
     }
 
     /**
+     * Cek apakah Kepala Unit berhak mengedit pengajuan ini (milik sendiri atau usulan pegawai di unitnya).
+     */
+    private function berhakEditKepalaUnit(\App\Models\User $user, Pengajuan $pengajuan): bool
+    {
+        if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
+            return true;
+        }
+
+        if (! $user->id_unit) {
+            return false;
+        }
+
+        $pengajuan->loadMissing('pemohon.peran', 'pemohon.semuaPeran');
+        $pembuat = $pengajuan->pemohon;
+
+        if (! $pembuat || (int) $pembuat->id_unit !== (int) $user->id_unit) {
+            return false;
+        }
+
+        return ! $pembuat->hasRole('pemohon');
+    }
+
+    /**
      * Tampilkan formulir edit pengajuan pengadaan (untuk status 'draft' / perlu revisi).
      */
     public function edit(Request $request, Pengajuan $pengajuan): Response
     {
         $user = $request->user();
 
-        // Pastikan hanya pemohon pemilik pengajuan yang dapat mengedit
-        if ($pengajuan->id_pemohon !== $user->id_pengguna) {
+        // Pastikan hanya Kepala Unit pemilik atau penampung unit yang dapat mengedit
+        if (! $this->berhakEditKepalaUnit($user, $pengajuan)) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah pengajuan ini.');
         }
 
@@ -292,7 +315,7 @@ class PengadaanController extends Controller
     {
         $user = $request->user();
 
-        if ($pengajuan->id_pemohon !== $user->id_pengguna) {
+        if (! $this->berhakEditKepalaUnit($user, $pengajuan)) {
             abort(403, 'Anda tidak memiliki hak akses untuk memperbarui pengajuan ini.');
         }
 
@@ -325,8 +348,13 @@ class PengadaanController extends Controller
             $keteranganParts = [
                 "Perihal: {$request->input('perihal')}",
                 "Unit Pengusul: {$unitPengusul}",
-                "Sumber Dana: {$request->input('sumber_dana')}",
             ];
+
+            if (preg_match('/^Pengusul Awal \(Pegawai\/Dosen\):\s*(.*)$/m', $pengajuan->keterangan ?? '', $mPengusul)) {
+                $keteranganParts[] = 'Pengusul Awal (Pegawai/Dosen): ' . trim($mPengusul[1]);
+            }
+
+            $keteranganParts[] = "Sumber Dana: {$request->input('sumber_dana')}";
 
             if ($request->filled('id_ruangan')) {
                 $ruangan = Ruangan::find($request->input('id_ruangan'));
@@ -338,12 +366,16 @@ class PengadaanController extends Controller
             $keteranganParts[] = "Alasan & Manfaat: {$request->input('alasan')}";
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Perbarui tabel pengajuan
-            $pengajuan->update([
+            // 1. Perbarui tabel pengajuan (ambil alih atas nama Kepala Unit jika sedang diajukan resmi dari tampungan pegawai)
+            $dataUpdatePengajuan = [
                 'keterangan' => $keterangan,
                 'status' => $statusAksi,
                 'tanggal_pengajuan' => now(),
-            ]);
+            ];
+            if ($statusAksi === 'diajukan' && (int) $pengajuan->id_pemohon !== (int) $user->id_pengguna) {
+                $dataUpdatePengajuan['id_pemohon'] = $user->id_pengguna;
+            }
+            $pengajuan->update($dataUpdatePengajuan);
 
             // 2. Perbarui rincian item pengadaan
             ItemPengadaan::query()->where('id_pengajuan', $pengajuan->id_pengajuan)->delete();
@@ -367,7 +399,9 @@ class PengadaanController extends Controller
             if ($statusAksi === 'diajukan') {
                 $catatanRiwayat = $isRevisiSebelumnya
                     ? 'Pengajuan pengadaan hasil perbaikan dikirim ulang oleh pemohon'
-                    : 'Pengajuan pengadaan dikirim oleh pemohon';
+                    : (isset($mPengusul[1])
+                        ? 'Usulan dari ' . trim($mPengusul[1]) . ' telah ditampung, disetujui Kepala Unit (' . $user->nama_lengkap . '), dan diajukan resmi ke Fakultas'
+                        : 'Pengajuan pengadaan dikirim oleh pemohon');
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,

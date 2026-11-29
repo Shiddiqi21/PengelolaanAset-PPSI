@@ -287,7 +287,7 @@ class LaporanController extends Controller
                 'akumulasi_penyusutan' => $akumulasiPenyusutan,
                 'nilai_buku' => $nilaiBuku,
                 'lokasi' => $lokasi,
-                'penanggung_jawab' => $penempatan?->penanggungJawab?->nama_lengkap ?? 'Dr. Andi Pratama',
+                'penanggung_jawab' => $penempatan?->penanggungJawab?->nama_lengkap ?? 'Ricky Akbar',
                 'kondisi' => $kondisiLabel,
                 'punya_selisih' => isset($idAsetBermasalah[$aset->id_aset]),
                 'status' => isset($idAsetBermasalah[$aset->id_aset]) ? 'Ada catatan' : 'Cocok',
@@ -337,8 +337,8 @@ class LaporanController extends Controller
                 'nilai_buku' => $totalNilaiBuku,
             ],
             'penandatangan' => [
-                'operator' => auth()->user()?->nama_lengkap ?? 'Nadia Putri',
-                'pimpinan' => 'Dr. Eng. Budi Raharjo, M.T.',
+                'operator' => auth()->user()?->nama_lengkap ?? 'Riki Basra, A.Md',
+                'pimpinan' => 'Lusi Susanti',
             ],
         ];
     }

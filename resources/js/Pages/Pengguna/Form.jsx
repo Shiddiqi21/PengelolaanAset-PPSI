@@ -162,7 +162,12 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                             </SelectInput>
                         </Field>
 
-                        <Field label="Unit" htmlFor="id_unit" error={errors.id_unit}>
+                        <Field
+                            label="Unit / Departemen"
+                            htmlFor="id_unit"
+                            error={errors.id_unit || errors.id_sub_unit}
+                            className="sm:col-span-2"
+                        >
                             <SelectInput
                                 id="id_unit"
                                 className="block w-full"
@@ -170,33 +175,10 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                                 onChange={(e) => ubahUnit(e.target.value)}
                                 required
                             >
-                                <option value="">Pilih unit</option>
+                                <option value="">Pilih unit / departemen</option>
                                 {unit.map((u) => (
                                     <option key={u.id_unit} value={u.id_unit}>
                                         {u.nama_unit}
-                                    </option>
-                                ))}
-                            </SelectInput>
-                        </Field>
-
-                        <Field
-                            label="Sub unit"
-                            htmlFor="id_sub_unit"
-                            error={errors.id_sub_unit}
-                            petunjuk={data.id_unit ? undefined : 'Pilih unit terlebih dahulu.'}
-                        >
-                            <SelectInput
-                                id="id_sub_unit"
-                                className="block w-full"
-                                value={data.id_sub_unit}
-                                onChange={(e) => setData('id_sub_unit', e.target.value)}
-                                disabled={!data.id_unit}
-                                required
-                            >
-                                <option value="">Pilih sub unit</option>
-                                {subUnitTersedia.map((s) => (
-                                    <option key={s.id_sub_unit} value={s.id_sub_unit}>
-                                        {s.nama_sub_unit}
                                     </option>
                                 ))}
                             </SelectInput>

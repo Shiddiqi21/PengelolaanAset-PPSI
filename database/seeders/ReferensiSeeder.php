@@ -11,8 +11,7 @@ use App\Models\Vendor;
 use Illuminate\Database\Seeder;
 
 /**
- * Data referensi contoh untuk pengembangan. Nilai (kode, masa manfaat, nama vendor,
- * ruangan) hanya contoh; sesuaikan dengan data resmi FTI sebelum dipakai sungguhan.
+ * Data referensi awal Fakultas Teknologi Informasi Universitas Andalas.
  */
 class ReferensiSeeder extends Seeder
 {
@@ -49,43 +48,49 @@ class ReferensiSeeder extends Seeder
             );
         }
 
-        $fakultas = Unit::query()->where('nama_unit', 'Fakultas Teknologi Informasi')->first();
-        $departemen = Unit::query()->where('nama_unit', 'Departemen Teknik Informatika')->first();
+        $deptSI = Unit::query()->where('nama_unit', 'Departemen Sistem Informasi')->first();
 
-        $tataUsaha = $fakultas
-            ? SubUnit::query()->where('id_unit', $fakultas->id_unit)->where('nama_sub_unit', 'Tata Usaha Fakultas')->first()
-            : null;
-        $lab = $departemen
-            ? SubUnit::query()->where('id_unit', $departemen->id_unit)->where('nama_sub_unit', 'Lab Jaringan')->first()
-            : null;
-
-        $ruangan = [];
-
-        if ($fakultas && $tataUsaha) {
-            $ruangan[] = [$fakultas, $tataUsaha, 1, '101', 'Ruang Administrasi'];
-            $ruangan[] = [$fakultas, $tataUsaha, 1, '104', 'Ruang Tata Usaha'];
-            $ruangan[] = [$fakultas, $tataUsaha, 1, '105', 'Gudang Aset'];
-            $ruangan[] = [$fakultas, $tataUsaha, 2, '204', 'Ruang Pimpinan'];
-        }
-
-        if ($departemen && $lab) {
-            $ruangan[] = [$departemen, $lab, 2, '201', 'Lab. Sistem Informasi'];
-            $ruangan[] = [$departemen, $lab, 2, '202', 'Lab. Jaringan'];
-            $ruangan[] = [$departemen, $lab, 2, '203', 'Lab. Multimedia'];
-            $ruangan[] = [$departemen, $lab, 1, '102', 'Ruang Dosen SI'];
-            $ruangan[] = [$departemen, $lab, 1, '103', 'Ruang Kuliah 1'];
-        }
-
-        foreach ($ruangan as [$unit, $subUnit, $lantai, $nomor, $nama]) {
-            Ruangan::query()->updateOrCreate(
-                ['id_gedung' => $gedung->id_gedung, 'nomor_ruangan' => $nomor],
-                [
-                    'id_unit' => $unit->id_unit,
-                    'id_sub_unit' => $subUnit->id_sub_unit,
-                    'lantai' => $lantai,
-                    'nama_ruangan' => $nama,
-                ]
+        if ($deptSI) {
+            $subSeminar = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $deptSI->id_unit, 'nama_sub_unit' => 'Ruang Seminar Sistem Informasi'],
+                ['jenis_sub_unit' => 'administrasi']
             );
+            $subEnterprise = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $deptSI->id_unit, 'nama_sub_unit' => 'Lab System Enterprise'],
+                ['jenis_sub_unit' => 'laboratorium']
+            );
+            $subDevelopment = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $deptSI->id_unit, 'nama_sub_unit' => 'Lab System Development'],
+                ['jenis_sub_unit' => 'laboratorium']
+            );
+            $subRekayasaData = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $deptSI->id_unit, 'nama_sub_unit' => 'Lab Rekayasa Data dan Business Intelligence'],
+                ['jenis_sub_unit' => 'laboratorium']
+            );
+            $subTataKelola = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $deptSI->id_unit, 'nama_sub_unit' => 'Lab Tata Kelola dan Infrastruktur Teknologi Informasi'],
+                ['jenis_sub_unit' => 'laboratorium']
+            );
+
+            $ruanganSI = [
+                [$deptSI, $subSeminar, 2, 'SI-201', 'Ruang Seminar'],
+                [$deptSI, $subEnterprise, 2, 'SI-202', 'Lab System Enterprise'],
+                [$deptSI, $subDevelopment, 2, 'SI-203', 'Lab System Development'],
+                [$deptSI, $subRekayasaData, 2, 'SI-204', 'Lab Rekayasa Data dan Business Intelligence'],
+                [$deptSI, $subTataKelola, 2, 'SI-205', 'Lab Tata Kelola dan Infrastruktur Teknologi Informasi'],
+            ];
+
+            foreach ($ruanganSI as [$unit, $subUnit, $lantai, $nomor, $nama]) {
+                Ruangan::query()->updateOrCreate(
+                    ['id_gedung' => $gedung->id_gedung, 'nomor_ruangan' => $nomor],
+                    [
+                        'id_unit' => $unit->id_unit,
+                        'id_sub_unit' => $subUnit->id_sub_unit,
+                        'lantai' => $lantai,
+                        'nama_ruangan' => $nama,
+                    ]
+                );
+            }
         }
     }
 }

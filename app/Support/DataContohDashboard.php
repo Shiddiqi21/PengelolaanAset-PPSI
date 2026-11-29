@@ -31,11 +31,11 @@ final class DataContohDashboard
             ],
             'kondisi' => self::kondisi(),
             'aktivitas' => [
-                ['ikon' => 'selesai', 'judul' => 'PRB-2026-0031 ditugaskan ke teknisi', 'detail' => 'Budi Saputra • Proyektor Epson EB-X500', 'waktu' => '20 Okt 2026, 09.00 WIB'],
+                ['ikon' => 'selesai', 'judul' => 'PRB-2026-0031 ditugaskan ke teknisi', 'detail' => 'Khalifatul Amin, A.Md • Proyektor Epson EB-X500', 'waktu' => '20 Okt 2026, 09.00 WIB'],
                 ['ikon' => 'selesai', 'judul' => 'PGD-2026-0087 diteruskan', 'detail' => 'Kepala Kantor telah memberi rekomendasi', 'waktu' => '20 Okt 2026, 14.30 WIB'],
             ],
             'jadwal' => [
-                ['ikon' => 'jadwal', 'judul' => 'Pemeliharaan AC Lab. Jaringan', 'detail' => 'FTI-2022-0018 • Budi Saputra', 'waktu' => '23 Okt 2026, 09.00 WIB'],
+                ['ikon' => 'jadwal', 'judul' => 'Pemeliharaan AC Lab. Jaringan', 'detail' => 'FTI-2022-0018 • Khalifatul Amin, A.Md', 'waktu' => '23 Okt 2026, 09.00 WIB'],
                 ['ikon' => 'jadwal', 'judul' => 'Pemeriksaan inventaris ruangan', 'detail' => 'FTI-201 • Lab. Sistem Informasi', 'waktu' => '24 Okt 2026, 10.00 WIB'],
             ],
         ];
@@ -69,9 +69,9 @@ final class DataContohDashboard
             ],
             'kondisi' => self::kondisi(),
             'persetujuan' => [
-                ['nomor' => 'PGD-2026-0087', 'jenis' => 'Pengadaan • 10 PC laboratorium', 'pemohon' => 'Andi Pratama', 'tanggal' => '19 Okt 2026', 'status' => 'Menunggu persetujuan', 'nada' => 'peringatan', 'aksi' => 'Lihat', 'href' => route('pimpinan.persetujuan', absolute: false)],
-                ['nomor' => 'PGD-2026-0084', 'jenis' => 'Pengadaan • 2 AC', 'pemohon' => 'Siti Rahma', 'tanggal' => '15 Okt 2026', 'status' => 'Menunggu persetujuan', 'nada' => 'peringatan', 'aksi' => 'Lihat', 'href' => route('pimpinan.persetujuan', absolute: false)],
-                ['nomor' => 'PRB-2026-0030', 'jenis' => 'Perbaikan • Server NAS', 'pemohon' => 'Dedi Putra', 'tanggal' => '14 Okt 2026', 'status' => 'Menunggu persetujuan', 'nada' => 'peringatan', 'aksi' => 'Lihat', 'href' => route('pimpinan.persetujuan', absolute: false)],
+                ['nomor' => 'PGD-2026-0087', 'jenis' => 'Pengadaan • 10 PC laboratorium', 'pemohon' => 'Ricky Akbar', 'tanggal' => '19 Okt 2026', 'status' => 'Menunggu persetujuan', 'nada' => 'peringatan', 'aksi' => 'Lihat', 'href' => route('pimpinan.persetujuan', absolute: false)],
+                ['nomor' => 'PGD-2026-0084', 'jenis' => 'Pengadaan • 2 AC', 'pemohon' => 'Ricky Akbar', 'tanggal' => '15 Okt 2026', 'status' => 'Menunggu persetujuan', 'nada' => 'peringatan', 'aksi' => 'Lihat', 'href' => route('pimpinan.persetujuan', absolute: false)],
+                ['nomor' => 'PRB-2026-0030', 'jenis' => 'Perbaikan • Server NAS', 'pemohon' => 'Ricky Akbar', 'tanggal' => '14 Okt 2026', 'status' => 'Menunggu persetujuan', 'nada' => 'peringatan', 'aksi' => 'Lihat', 'href' => route('pimpinan.persetujuan', absolute: false)],
             ],
         ];
     }
@@ -94,9 +94,9 @@ final class DataContohDashboard
             'pemeriksaan' => [
                 'total' => 6,
                 'baris' => [
-                    ['nomor' => 'PGD-2026-0088', 'jenis' => 'Pengadaan • 2 switch jaringan', 'pemohon' => 'Dedi Putra', 'tanggal' => '20 Okt 2026', 'status' => 'Menunggu pemeriksaan', 'nada' => 'peringatan', 'aksi' => 'Periksa', 'href' => $href],
-                    ['nomor' => 'HPS-2026-0006', 'jenis' => 'Penghapusan • HP ProDesk', 'pemohon' => 'Andi Pratama', 'tanggal' => '16 Okt 2026', 'status' => 'Perlu pemeriksaan', 'nada' => 'peringatan', 'aksi' => 'Periksa', 'href' => $href],
-                    ['nomor' => 'MTS-2026-0015', 'jenis' => 'Mutasi • 4 meja kerja', 'pemohon' => 'Yulia Putri', 'tanggal' => '20 Okt 2026', 'status' => 'Menunggu pemeriksaan', 'nada' => 'peringatan', 'aksi' => 'Periksa', 'href' => $href],
+                    ['nomor' => 'PGD-2026-0088', 'jenis' => 'Pengadaan • 2 switch jaringan', 'pemohon' => 'Ricky Akbar', 'tanggal' => '20 Okt 2026', 'status' => 'Menunggu pemeriksaan', 'nada' => 'peringatan', 'aksi' => 'Periksa', 'href' => $href],
+                    ['nomor' => 'HPS-2026-0006', 'jenis' => 'Penghapusan • HP ProDesk', 'pemohon' => 'Ricky Akbar', 'tanggal' => '16 Okt 2026', 'status' => 'Perlu pemeriksaan', 'nada' => 'peringatan', 'aksi' => 'Periksa', 'href' => $href],
+                    ['nomor' => 'MTS-2026-0015', 'jenis' => 'Mutasi • 4 meja kerja', 'pemohon' => 'Ricky Akbar', 'tanggal' => '20 Okt 2026', 'status' => 'Menunggu pemeriksaan', 'nada' => 'peringatan', 'aksi' => 'Periksa', 'href' => $href],
                 ],
             ],
             'aktivitas' => [
@@ -135,7 +135,7 @@ final class DataContohDashboard
             ],
             'perkembangan' => [
                 ['ikon' => 'selesai', 'judul' => 'Pengadaan PC menunggu Pimpinan', 'detail' => 'PGD-2026-0087 • Kepala Kantor merekomendasikan', 'waktu' => '20 Okt 2026, 14.30 WIB'],
-                ['ikon' => 'selesai', 'judul' => 'Proyektor sedang diperbaiki', 'detail' => 'PRB-2026-0031 • Teknisi Budi Saputra', 'waktu' => '21 Okt 2026, 09.30 WIB'],
+                ['ikon' => 'selesai', 'judul' => 'Proyektor sedang diperbaiki', 'detail' => 'PRB-2026-0031 • Teknisi Khalifatul Amin, A.Md', 'waktu' => '21 Okt 2026, 09.30 WIB'],
             ],
             'aksiCepat' => [
                 ['label' => 'Pengadaan', 'href' => route('pemohon.pengadaan', absolute: false)],
@@ -170,11 +170,11 @@ final class DataContohDashboard
                 ],
             ],
             'aktivitas' => [
-                ['ikon' => 'selesai', 'judul' => 'Pemeriksaan fisik selesai', 'detail' => '4 aset sesuai catatan dan kondisi baik', 'waktu' => '12 Okt 2026 • Nadia Putri'],
+                ['ikon' => 'selesai', 'judul' => 'Pemeriksaan fisik selesai', 'detail' => '4 aset sesuai catatan dan kondisi baik', 'waktu' => '12 Okt 2026 • Riki Basra, A.Md'],
                 ['ikon' => 'selesai', 'judul' => 'Penetapan tanggung jawab laptop', 'detail' => 'FTI-2024-0001 • BAST-2024-0001', 'waktu' => '15 Feb 2024'],
             ],
             'layanan' => [
-                ['label' => 'Operator aset', 'nilai' => 'Nadia Putri'],
+                ['label' => 'Operator aset', 'nilai' => 'Riki Basra, A.Md'],
                 ['label' => 'Unit layanan', 'nilai' => 'Kantor FTI • Ruang Administrasi'],
                 ['label' => 'Jam layanan', 'nilai' => 'Senin–Jumat, 08.00–16.00 WIB'],
             ],

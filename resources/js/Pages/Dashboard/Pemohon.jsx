@@ -24,10 +24,10 @@ export default function Pemohon({ judul, deskripsi, banner, kpi, pengajuan, perk
 
     return (
         <AuthenticatedLayout>
-            <Head title="Dashboard pemohon" />
+            <Head title="Dashboard kepala unit" />
 
             <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi}>
-                <TombolLink href={route('pemohon.pengadaan')}>+ Buat pengajuan</TombolLink>
+                <TombolLink href={route('pemohon.pengadaan')}>+ Buat pengajuan unit</TombolLink>
             </PageHeader>
 
             {banner && <Alert nada={banner.nada} className="mb-6">{banner.teks}</Alert>}

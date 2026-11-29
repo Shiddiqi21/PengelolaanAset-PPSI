@@ -10,7 +10,7 @@ final class PeranNama
 
     public const KEPALA_KANTOR = 'Kepala Kantor';
 
-    public const PEMOHON = 'Pemohon';
+    public const PEMOHON = 'Kepala Unit';
 
     public const PEGAWAI = 'Pegawai/Dosen';
 

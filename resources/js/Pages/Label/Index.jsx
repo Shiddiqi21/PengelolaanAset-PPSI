@@ -6,13 +6,31 @@ import Card from '@/Components/ui/Card';
 import QrCode from '@/Components/ui/QrCode';
 import SearchInput from '@/Components/ui/SearchInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const OPSI_UKURAN_LABEL = [
     '90 × 40 mm • Kertas A4',
     '100 × 50 mm • Kertas Stiker',
     '70 × 35 mm • Kertas Label',
+];
+
+const OPSI_MODE_QR = [
+    {
+        id: 'url',
+        label: 'Tautan Halaman Riwayat & Status Perbaikan (URL)',
+        badge: 'Tautan Riwayat + QR',
+    },
+    {
+        id: 'ringkasan',
+        label: 'Kartu Ringkasan, Status Perbaikan & Tautan (Offline + Online)',
+        badge: 'Ringkasan Riwayat + QR',
+    },
+    {
+        id: 'kode',
+        label: 'Kode Inventaris Saja (Barcode / USB Scanner)',
+        badge: 'Kode Inventaris + QR',
+    },
 ];
 
 export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [], filter = {} }) {
@@ -35,12 +53,28 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
 
     const [ruanganTerpilih, setRuanganTerpilih] = useState('');
     const [ukuranLabel, setUkuranLabel] = useState(OPSI_UKURAN_LABEL[0]);
+    const [modeQr, setModeQr] = useState(OPSI_MODE_QR[0].id);
 
     // Custom Dropdowns
     const [bukaDropdownUkuran, setBukaDropdownUkuran] = useState(false);
     const [bukaDropdownRuanganModal, setBukaDropdownRuanganModal] = useState(false);
     const dropdownUkuranRef = useRef(null);
     const dropdownRuanganModalRef = useRef(null);
+
+    const infoModeQr = useMemo(
+        () => OPSI_MODE_QR.find((m) => m.id === modeQr) || OPSI_MODE_QR[0],
+        [modeQr]
+    );
+
+    const nilaiQrAset = (aset) => {
+        if (modeQr === 'ringkasan' && aset.qr_ringkasan) {
+            return aset.qr_ringkasan;
+        }
+        if (modeQr === 'kode') {
+            return aset.kode_aset;
+        }
+        return aset.url_scan || `${window.location.origin}/aset-qr/${aset.kode_aset}`;
+    };
 
     // State Modal Pilih Aset
     const [tampilModalPilih, setTampilModalPilih] = useState(false);
@@ -141,6 +175,9 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                     .kotak-label-cetak {
                         break-inside: avoid !important;
                         page-break-inside: avoid !important;
+                    }
+                    .tidak-cetak {
+                        display: none !important;
                     }
                 }
             `}</style>
@@ -277,6 +314,40 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </div>
                     </div>
 
+                    {/* Pilihan Mode Isi QR Code */}
+                    <div className="mt-4 rounded-xl border border-line bg-surface/50 p-3.5">
+                        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                            <div>
+                                <p className="text-xs font-semibold text-ink-900">Mode Data Hasil Pindai (Scan) QR Code</p>
+                                <p className="text-[11px] text-ink-500">
+                                    Pilih informasi yang ditampilkan ketika kode QR dipindai menggunakan kamera HP atau pemindai.
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                                {OPSI_MODE_QR.map((m) => {
+                                    const aktif = modeQr === m.id;
+                                    return (
+                                        <button
+                                            key={m.id}
+                                            type="button"
+                                            onClick={() => setModeQr(m.id)}
+                                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                                                aktif
+                                                    ? 'bg-brand-600 text-white shadow-2xs'
+                                                    : 'bg-white text-ink-600 border border-line hover:bg-surface hover:text-ink-900'
+                                            }`}
+                                        >
+                                            {m.badge}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        <p className="mt-2 text-[11px] font-medium text-brand-700">
+                            Mode aktif: {infoModeQr.label}
+                        </p>
+                    </div>
+
                     {/* Tabel Ringkasan Pengaturan */}
                     <div className="mt-5 overflow-x-auto rounded-lg border border-line">
                         <table className="min-w-full text-left text-xs">
@@ -297,7 +368,7 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                         {asetDipilih.length} label
                                     </td>
                                     <td className="px-4 py-3.5 whitespace-nowrap">
-                                        <Badge nada="netral">Kode Inventaris + QR</Badge>
+                                        <Badge nada="info">{infoModeQr.badge}</Badge>
                                     </td>
                                     <td className="px-4 py-3.5 whitespace-nowrap font-medium text-brand-700">
                                         <Badge nada="sukses">PDF siap cetak</Badge>
@@ -351,34 +422,51 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                 {asetDipilih.map((aset) => (
                                     <div
                                         key={aset.id_aset}
-                                        className="kotak-label-cetak flex items-center gap-4 rounded-xl border border-line bg-white p-4 shadow-xs transition hover:border-brand-400 hover:shadow-sm"
+                                        className="kotak-label-cetak flex flex-col justify-between rounded-xl border border-line bg-white p-4 shadow-xs transition hover:border-brand-400 hover:shadow-sm"
                                     >
-                                        {/* Kotak QR Code di Sisi Kiri */}
-                                        <div
-                                            className="flex-shrink-0 rounded-lg border border-line/80 bg-white p-1.5 flex items-center justify-center shadow-2xs"
-                                            style={{ width: '84px', height: '84px' }}
-                                        >
-                                            <QrCode value={aset.kode_aset} size={72} />
+                                        <div className="flex items-center gap-4">
+                                            {/* Kotak QR Code di Sisi Kiri */}
+                                            <div
+                                                className="flex-shrink-0 rounded-lg border border-line/80 bg-white p-1.5 flex items-center justify-center shadow-2xs"
+                                                style={{ width: '88px', height: '88px' }}
+                                            >
+                                                <QrCode value={nilaiQrAset(aset)} size={76} />
+                                            </div>
+
+                                            {/* Teks Identitas di Sisi Kanan Sesuai Desain */}
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                                <p className="text-[10px] font-bold tracking-wider text-brand-700 uppercase">
+                                                    UNIVERSITAS ANDALAS • FTI
+                                                </p>
+                                                <p className="font-mono text-base font-extrabold tracking-tight text-ink-900 leading-tight">
+                                                    {aset.kode_aset}
+                                                </p>
+                                                <p className="text-sm font-semibold text-ink-800 truncate" title={aset.nama_barang}>
+                                                    {aset.nama_barang}
+                                                </p>
+                                                <div className="flex items-center gap-1 text-xs text-ink-500">
+                                                    <svg className="h-3 w-3 text-ink-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                    </svg>
+                                                    <span className="truncate">{aset.lokasi || 'FTI-201 • Lab. Sistem Informasi'}</span>
+                                                </div>
+                                            </div>
                                         </div>
 
-                                        {/* Teks Identitas di Sisi Kanan Sesuai Desain */}
-                                        <div className="min-w-0 flex-1 space-y-1">
-                                            <p className="text-[10px] font-bold tracking-wider text-brand-700 uppercase">
-                                                UNIVERSITAS ANDALAS • FTI
-                                            </p>
-                                            <p className="font-mono text-base font-extrabold tracking-tight text-ink-900 leading-tight">
-                                                {aset.kode_aset}
-                                            </p>
-                                            <p className="text-sm font-semibold text-ink-800 truncate" title={aset.nama_barang}>
-                                                {aset.nama_barang}
-                                            </p>
-                                            <div className="flex items-center gap-1 text-xs text-ink-500">
-                                                <svg className="h-3 w-3 text-ink-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                                </svg>
-                                                <span className="truncate">{aset.lokasi || 'FTI-201 • Lab. Sistem Informasi'}</span>
-                                            </div>
+                                        {/* Baris Info Riwayat & Tombol Simulasi Scan QR (Hanya di Layar, Tidak Ikut Tercetak di Stiker) */}
+                                        <div className="tidak-cetak mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5 text-[11px]">
+                                            <span className="text-ink-500 truncate">
+                                                Kondisi: <strong className="text-ink-800">{aset.kondisi_label || aset.kondisi}</strong> • Perbaikan: <strong className="text-ink-800">{aset.perbaikan_terakhir || 'Tidak ada'}</strong>
+                                            </span>
+                                            {aset.url_scan && (
+                                                <Link
+                                                    href={aset.url_scan}
+                                                    className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:text-brand-800 hover:underline whitespace-nowrap"
+                                                >
+                                                    Lihat Hasil Scan &amp; Riwayat Aset ↗
+                                                </Link>
+                                            )}
                                         </div>
                                     </div>
                                 ))}
@@ -388,8 +476,8 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
 
                     {/* Footer Keterangan Sesuai Desain */}
                     <div className="border-t border-line pt-3 flex items-center justify-between">
-                        <p className="text-[11px] font-medium tracking-wider text-ink-400 uppercase">
-                            CONTOH DESAIN • Kode QR merupakan ilustrasi visual label.
+                        <p className="text-[11px] font-medium tracking-wider text-ink-500 uppercase">
+                            QR CODE AKTIF (ISO/IEC 18004) • Pindai kode QR untuk melihat identitas, status perbaikan, pemeliharaan, dan riwayat lokasi aset.
                         </p>
                         <button
                             type="button"

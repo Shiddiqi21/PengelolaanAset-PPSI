@@ -100,7 +100,7 @@ export default function KepalaKantorShow({ pengajuan }) {
                         <IsiKartu className="space-y-4">
                             <InfoList
                                 item={[
-                                    { label: 'Pemohon', nilai: pengajuan.pemohon.nama_lengkap },
+                                    { label: 'Kepala Unit', nilai: pengajuan.pemohon.nama_lengkap },
                                     { label: 'NIP', nilai: pengajuan.pemohon.nip || '-' },
                                     {
                                         label: 'Unit pengusul',

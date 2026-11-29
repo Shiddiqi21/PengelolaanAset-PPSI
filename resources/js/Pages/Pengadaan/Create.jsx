@@ -388,10 +388,7 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                                 <Field label="Unit kerja pengusul" htmlFor="unit_pengusul">
                                     <TextInput
                                         id="unit_pengusul"
-                                        value={
-                                            pemohon?.unit_nama +
-                                            (pemohon?.sub_unit_nama ? ` • ${pemohon.sub_unit_nama}` : '')
-                                        }
+                                        value={pemohon?.unit_nama ?? ''}
                                         disabled
                                         className="w-full cursor-not-allowed bg-surface text-ink-600"
                                     />
@@ -751,7 +748,7 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                         <IsiKartu className="space-y-4">
                             <InfoList
                                 item={[
-                                    { label: 'Pemohon', nilai: pemohon?.nama_lengkap ?? '-' },
+                                    { label: 'Kepala Unit', nilai: pemohon?.nama_lengkap ?? '-' },
                                     { label: 'Unit', nilai: pemohon?.unit_nama ?? '-' },
                                     { label: 'Jenis barang', nilai: `${data.items.length} jenis` },
                                     { label: 'Total kuantitas', nilai: `${totalUnit} unit` },
@@ -818,9 +815,9 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                             <ol className="relative space-y-4 border-l border-line pl-4 text-xs">
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600" />
-                                    <p className="font-semibold text-ink-900">1. Pengusulan (Pemohon)</p>
+                                    <p className="font-semibold text-ink-900">1. Penampungan & Pengajuan (Kepala Unit)</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Pemohon mengisi spesifikasi kebutuhan dan mengunggah berkas usulan.
+                                        Kepala Unit menampung kebutuhan anggota unit, mengisi spesifikasi, dan mengunggah berkas usulan unit.
                                     </p>
                                 </li>
                                 <li className="relative">

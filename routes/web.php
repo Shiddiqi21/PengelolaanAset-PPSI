@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\CetakLabelController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HakAksesController;
 use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\ModulBelumTersediaController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\ReferensiController;
 use App\Http\Controllers\UnitController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +16,9 @@ Route::get('/', function () {
         ? redirect()->route('dashboard')
         : redirect()->route('login');
 });
+
+// Halaman hasil pindai (scan) QR label inventaris aset: dapat dibuka langsung dari kamera HP maupun dari dalam aplikasi
+Route::get('/aset-qr/{kodeAset}', [CetakLabelController::class, 'scan'])->name('label.scan');
 
 Route::middleware(['auth', 'aktif'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
@@ -36,6 +41,16 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::post('/sub-unit', [UnitController::class, 'storeSubUnit'])->name('sub-unit.store');
         Route::put('/sub-unit/{subUnit}', [UnitController::class, 'updateSubUnit'])->name('sub-unit.update');
         Route::delete('/sub-unit/{subUnit}', [UnitController::class, 'destroySubUnit'])->name('sub-unit.destroy');
+        Route::get('/referensi', [ReferensiController::class, 'index'])->name('referensi.index');
+        Route::post('/referensi/vendor', [ReferensiController::class, 'storeVendor'])->name('referensi.vendor.store');
+        Route::put('/referensi/vendor/{vendor}', [ReferensiController::class, 'updateVendor'])->name('referensi.vendor.update');
+        Route::delete('/referensi/vendor/{vendor}', [ReferensiController::class, 'destroyVendor'])->name('referensi.vendor.destroy');
+        Route::post('/referensi/kategori', [ReferensiController::class, 'storeKategori'])->name('referensi.kategori.store');
+        Route::put('/referensi/kategori/{kategori}', [ReferensiController::class, 'updateKategori'])->name('referensi.kategori.update');
+        Route::delete('/referensi/kategori/{kategori}', [ReferensiController::class, 'destroyKategori'])->name('referensi.kategori.destroy');
+        Route::post('/referensi/gedung', [ReferensiController::class, 'storeGedung'])->name('referensi.gedung.store');
+        Route::put('/referensi/gedung/{gedung}', [ReferensiController::class, 'updateGedung'])->name('referensi.gedung.update');
+        Route::delete('/referensi/gedung/{gedung}', [ReferensiController::class, 'destroyGedung'])->name('referensi.gedung.destroy');
         Route::get('/hak-akses', [HakAksesController::class, 'index'])->name('hak-akses.index');
         Route::get('/log-aktivitas', [LogAktivitasController::class, 'index'])->name('log-aktivitas.index');
     });

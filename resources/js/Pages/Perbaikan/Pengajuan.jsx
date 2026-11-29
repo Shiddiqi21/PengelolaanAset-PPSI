@@ -170,7 +170,7 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                     <form onSubmit={kirimPengajuan} className="space-y-6 p-6">
                         {/* 1. Ringkasan Pengusul & Tanggal */}
                         <div>
-                            <h3 className="text-base font-semibold text-ink-900">1. Data Pemohon & Pengajuan</h3>
+                            <h3 className="text-base font-semibold text-ink-900">1. Data Kepala Unit & Pengajuan</h3>
                             <p className="mt-0.5 text-xs text-ink-500">
                                 Informasi pengusul diambil otomatis dari identitas akun Anda.
                             </p>

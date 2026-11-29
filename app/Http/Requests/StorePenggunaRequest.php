@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\SubUnit;
+use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -13,6 +15,29 @@ class StorePenggunaRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->can('create', User::class) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('id_unit') && ! $this->filled('id_sub_unit')) {
+            $unit = Unit::query()->find((int) $this->input('id_unit'));
+            if ($unit) {
+                $subUnit = SubUnit::query()
+                    ->where('id_unit', $unit->id_unit)
+                    ->orderBy('id_sub_unit')
+                    ->first();
+
+                if (! $subUnit) {
+                    $subUnit = SubUnit::query()->create([
+                        'id_unit' => $unit->id_unit,
+                        'nama_sub_unit' => 'Umum - '.$unit->nama_unit,
+                        'jenis_sub_unit' => 'administrasi',
+                    ]);
+                }
+
+                $this->merge(['id_sub_unit' => $subUnit->id_sub_unit]);
+            }
+        }
     }
 
     /**

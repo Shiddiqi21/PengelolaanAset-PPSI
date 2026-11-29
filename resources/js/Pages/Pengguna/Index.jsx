@@ -82,13 +82,8 @@ export default function Index({ pengguna, filter, opsiPeran }) {
             ),
         },
         {
-            judul: 'Unit',
-            render: (b) => (
-                <div>
-                    <p>{b.unit}</p>
-                    <p className="text-ink-600">{b.sub_unit}</p>
-                </div>
-            ),
+            judul: 'Unit / Departemen',
+            render: (b) => <span className="text-ink-900">{b.unit || '—'}</span>,
         },
         {
             judul: 'Status',

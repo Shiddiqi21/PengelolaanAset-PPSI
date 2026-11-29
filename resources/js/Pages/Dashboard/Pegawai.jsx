@@ -10,9 +10,11 @@ import StatusText from '@/Components/ui/StatusText';
 import TautanAksi from '@/Components/ui/TautanAksi';
 import Timeline from '@/Components/ui/Timeline';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 
 export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas, layanan }) {
+    const { auth } = usePage().props;
+    const isKepalaUnit = (auth?.user?.semua_peran ?? []).includes('Kepala Unit');
     const kolom = [
         { kunci: 'kode', judul: 'Kode aset', className: 'font-semibold' },
         { kunci: 'nama', judul: 'Nama aset' },
@@ -25,7 +27,9 @@ export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas
         <AuthenticatedLayout>
             <Head title="Dashboard pegawai / dosen" />
 
-            <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi} />
+            <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi}>
+                {!isKepalaUnit && <TautanAksi href={route('pegawai.usulan')}>+ Usulkan aset ke Kepala Unit</TautanAksi>}
+            </PageHeader>
 
             {banner && <Alert nada={banner.nada} className="mb-6">{banner.teks}</Alert>}
 

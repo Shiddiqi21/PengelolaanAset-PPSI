@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests;
 
+use App\Models\SubUnit;
+use App\Models\Unit;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -13,6 +15,29 @@ class UpdatePenggunaRequest extends FormRequest
         $target = $this->route('user');
 
         return $target && ($this->user()?->can('update', $target) ?? false);
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('id_unit') && ! $this->filled('id_sub_unit')) {
+            $unit = Unit::query()->find((int) $this->input('id_unit'));
+            if ($unit) {
+                $subUnit = SubUnit::query()
+                    ->where('id_unit', $unit->id_unit)
+                    ->orderBy('id_sub_unit')
+                    ->first();
+
+                if (! $subUnit) {
+                    $subUnit = SubUnit::query()->create([
+                        'id_unit' => $unit->id_unit,
+                        'nama_sub_unit' => 'Umum - '.$unit->nama_unit,
+                        'jenis_sub_unit' => 'administrasi',
+                    ]);
+                }
+
+                $this->merge(['id_sub_unit' => $subUnit->id_sub_unit]);
+            }
+        }
     }
 
     /**

@@ -81,7 +81,7 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters 
         },
         {
             kunci: 'pemohon_nama',
-            judul: 'Pemohon & Unit',
+            judul: 'Kepala Unit & Unit',
             render: (b) => (
                 <div>
                     <p className="font-medium text-ink-900">{b.pemohon_nama}</p>
