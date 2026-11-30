@@ -679,8 +679,8 @@ export default function BastIndex({
                                 <p className="font-bold text-ink-900">Wakil Dekan II Bidang Umum dan Keuangan</p>
                                 <p className="text-[11px] text-ink-600">Fakultas Teknologi Informasi Universitas Andalas</p>
                                 <div className="h-14"></div>
-                                <p className="font-bold text-ink-900 underline">Dr. Eng. Ir. Derisma, M.T.</p>
-                                <p className="text-[11px] text-ink-500">NIP. 197412152000032001</p>
+                                <p className="font-bold text-ink-900 underline">Husnil Kamil, M.T.</p>
+                                <p className="text-[11px] text-ink-500">NIP. 198201182008121002</p>
                             </div>
                         </div>
                     </Card>

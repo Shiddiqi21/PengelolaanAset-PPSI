@@ -15,9 +15,9 @@ export default function QrCode({ value = '', size = 80, className = '' }) {
         QRCode.toDataURL(
             teks,
             {
-                errorCorrectionLevel: 'M',
+                errorCorrectionLevel: 'L',
                 margin: 1,
-                width: Math.max(size * 2, 200), // Resolusi tajam 2x untuk layar & cetak printer
+                width: Math.max(size * 3, 280), // Resolusi tajam 3x untuk layar & cetak printer
                 color: {
                     dark: '#0f172a',
                     light: '#ffffff',

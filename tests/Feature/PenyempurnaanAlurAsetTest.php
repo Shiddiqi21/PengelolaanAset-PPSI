@@ -330,6 +330,7 @@ class PenyempurnaanAlurAsetTest extends TestCase
 
         $pemohonA = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unitA->id_unit]);
         $operator = $this->akun(PeranNama::OPERATOR);
+        $teknisi = $this->akun(PeranNama::TEKNISI);
         $vendor = Vendor::query()->create([
             'nama_vendor' => 'CV Servis Profesional',
             'alamat' => 'Padang',
@@ -366,11 +367,11 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $itemPerbaikan->update(['status_perbaikan' => 'disetujui']);
         $itemPerbaikan->pengajuan->update(['status' => 'disetujui_pimpinan']);
 
-        // 4. Operator menugaskan Vendor Eksternal
+        // 4. Operator menugaskan Vendor Eksternal beserta Teknisi Penanggung Jawab
         $this->actingAs($operator)->post(route('perbaikan.tugaskan', $itemPerbaikan->id_item_perbaikan), [
             'jenis_pelaksana' => 'vendor',
             'id_vendor' => $vendor->id_vendor,
-            'harga_penawaran' => 1250000,
+            'id_teknisi' => $teknisi->id_pengguna,
             'catatan' => 'Butuh penggantian panel resmi vendor',
         ])->assertRedirect(route('perbaikan.index'));
 
@@ -378,16 +379,18 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $asetA->refresh();
         $this->assertTrue($itemPerbaikan->perlu_vendor);
         $this->assertEquals($vendor->id_vendor, $itemPerbaikan->id_vendor);
-        $this->assertNull($itemPerbaikan->id_teknisi);
+        $this->assertEquals($teknisi->id_pengguna, $itemPerbaikan->id_teknisi);
         $this->assertEquals('dalam_perbaikan', $itemPerbaikan->status_perbaikan);
         $this->assertEquals('dalam_perbaikan', $asetA->status_aset);
 
-        // 5. Operator mencatat penyelesaian vendor dengan kondisi akhir 'baik'
-        $this->actingAs($operator)->post(route('perbaikan.selesai-vendor', $itemPerbaikan->id_item_perbaikan), [
+        // 5. Teknisi Penanggung Jawab menginputkan hasil perbaikan vendor di halaman teknisi
+        $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $itemPerbaikan->id_item_perbaikan), [
+            'status_perbaikan' => 'selesai',
+            'hasil_pemeriksaan' => 'Panel LCD pecah bagian dalam',
             'hasil_perbaikan' => 'Panel layar telah diganti unit baru oleh vendor',
             'biaya_aktual' => 1200000,
             'kondisi_akhir' => 'baik',
-        ])->assertRedirect(route('perbaikan.index', ['tab' => 'selesai']));
+        ])->assertRedirect(route('teknisi.tugas', ['tab' => 'perbaikan']));
 
         $itemPerbaikan->refresh();
         $asetA->refresh();

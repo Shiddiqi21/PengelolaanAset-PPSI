@@ -137,9 +137,10 @@ class PerbaikanController extends Controller
             $asetCek = Aset::query()->find($item['id_aset']);
 
             if (! $asetCek || $asetCek->status_aset !== 'aktif') {
-                return back()->withErrors([
+                return back()->withErrors(array_filter([
                     "items.{$idx}.id_aset" => 'Hanya aset berstatus aktif yang dapat diajukan perbaikannya.',
-                ])->withInput();
+                    'id_aset' => $idx === 0 ? 'Hanya aset berstatus aktif yang dapat diajukan perbaikannya.' : null,
+                ]))->withInput();
             }
 
             $masihAktif = ItemPerbaikan::query()
@@ -148,9 +149,10 @@ class PerbaikanController extends Controller
                 ->exists();
 
             if ($masihAktif) {
-                return back()->withErrors([
+                return back()->withErrors(array_filter([
                     "items.{$idx}.id_aset" => "Aset '{$asetCek->nama_barang}' masih memiliki pengajuan atau proses perbaikan yang sedang berjalan.",
-                ])->withInput();
+                    'id_aset' => $idx === 0 ? "Aset '{$asetCek->nama_barang}' masih memiliki pengajuan atau proses perbaikan yang sedang berjalan." : null,
+                ]))->withInput();
             }
 
             if (! empty($user->id_unit)) {
@@ -160,9 +162,10 @@ class PerbaikanController extends Controller
                     ->exists();
 
                 if (! $diUnitPemohon) {
-                    return back()->withErrors([
+                    return back()->withErrors(array_filter([
                         "items.{$idx}.id_aset" => "Aset '{$asetCek->nama_barang}' bukan milik unit kerja Anda.",
-                    ])->withInput();
+                        'id_aset' => $idx === 0 ? "Aset '{$asetCek->nama_barang}' bukan milik unit kerja Anda." : null,
+                    ]))->withInput();
                 }
             }
         }
@@ -332,6 +335,7 @@ class PerbaikanController extends Controller
                 };
 
                 $pelaksanaTeks = match (true) {
+                    (bool) $item->perlu_vendor && $item->vendor !== null && $item->teknisi !== null => "Vendor: {$item->vendor->nama_vendor} (Teknisi PJ: {$item->teknisi->nama_lengkap})",
                     (bool) $item->perlu_vendor && $item->vendor !== null => "Vendor: {$item->vendor->nama_vendor}",
                     $item->teknisi !== null => "Teknisi: {$item->teknisi->nama_lengkap}",
                     default => '-',
@@ -351,7 +355,6 @@ class PerbaikanController extends Controller
                     'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
                     'foto_url' => $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null,
                     'estimasi_biaya' => (float) ($item->estimasi_biaya ?? 0),
-                    'harga_penawaran' => (float) ($item->harga_penawaran ?? 0),
                     'biaya_aktual' => (float) ($item->biaya_aktual ?? 0),
                     'perlu_vendor' => (bool) $item->perlu_vendor,
                     'pelaksana' => $pelaksanaTeks,
@@ -359,7 +362,7 @@ class PerbaikanController extends Controller
                     'status_label' => $labelStatus,
                     'status_nada' => $nadaStatus,
                     'bisa_ditugaskan' => $item->status_perbaikan === 'disetujui',
-                    'bisa_diselesaikan_operator' => (bool) $item->perlu_vendor && $item->status_perbaikan === 'dalam_perbaikan',
+                    'bisa_diselesaikan_operator' => false,
                     'hasil_pemeriksaan' => $item->hasil_pemeriksaan,
                     'hasil_perbaikan' => $item->hasil_perbaikan,
                 ];
@@ -403,12 +406,11 @@ class PerbaikanController extends Controller
         $validated = $request->validate([
             'jenis_pelaksana' => ['nullable', 'in:teknisi,vendor'],
             'id_teknisi' => [
-                Rule::requiredIf(fn () => $request->input('jenis_pelaksana', 'teknisi') === 'teknisi'),
-                'nullable',
+                'required',
                 'integer',
                 'exists:pengguna,id_pengguna',
-                function (string $attribute, mixed $value, \Closure $fail) use ($request) {
-                    if ($request->input('jenis_pelaksana', 'teknisi') !== 'teknisi' || empty($value)) {
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (empty($value)) {
                         return;
                     }
 
@@ -429,12 +431,11 @@ class PerbaikanController extends Controller
                 'integer',
                 'exists:vendor,id_vendor',
             ],
-            'harga_penawaran' => ['nullable', 'numeric', 'min:0'],
             'estimasi_biaya' => ['nullable', 'numeric', 'min:0'],
             'catatan' => ['nullable', 'string', 'max:500'],
         ], [
             'jenis_pelaksana.in' => 'Jenis pelaksana harus teknisi atau vendor.',
-            'id_teknisi.required' => 'Pilih teknisi internal fakultas yang ditugaskan.',
+            'id_teknisi.required' => 'Pilih teknisi penanggung jawab yang ditugaskan.',
             'id_teknisi.exists' => 'Teknisi yang dipilih tidak ditemukan dalam sistem.',
             'id_vendor.required' => 'Pilih vendor eksternal yang ditugaskan.',
             'id_vendor.exists' => 'Vendor yang dipilih tidak ditemukan dalam sistem.',
@@ -443,17 +444,17 @@ class PerbaikanController extends Controller
         DB::transaction(function () use ($itemPerbaikan, $validated, $request, $jenisPelaksana) {
             if ($jenisPelaksana === 'vendor') {
                 $itemPerbaikan->update([
-                    'id_teknisi' => null,
+                    'id_teknisi' => $validated['id_teknisi'],
                     'id_vendor' => $validated['id_vendor'],
                     'perlu_vendor' => true,
-                    'harga_penawaran' => $validated['harga_penawaran'] ?? null,
-                    'estimasi_biaya' => $validated['estimasi_biaya'] ?? $validated['harga_penawaran'] ?? $itemPerbaikan->estimasi_biaya,
+                    'harga_penawaran' => null,
+                    'estimasi_biaya' => $validated['estimasi_biaya'] ?? $itemPerbaikan->estimasi_biaya,
                     'status_perbaikan' => 'dalam_perbaikan',
                     'tanggal_mulai' => now(),
                 ]);
 
-                $itemPerbaikan->load('vendor');
-                $namaPelaksana = 'Vendor ' . ($itemPerbaikan->vendor?->nama_vendor ?? '');
+                $itemPerbaikan->load(['vendor', 'teknisi']);
+                $namaPelaksana = 'Vendor ' . ($itemPerbaikan->vendor?->nama_vendor ?? '') . ' (Teknisi PJ: ' . ($itemPerbaikan->teknisi?->nama_lengkap ?? '') . ')';
             } else {
                 $itemPerbaikan->update([
                     'id_teknisi' => $validated['id_teknisi'],

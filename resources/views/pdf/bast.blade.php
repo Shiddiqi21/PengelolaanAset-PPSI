@@ -303,8 +303,8 @@
         <p style="margin-bottom: 2px;">Mengetahui,</p>
         <p style="font-weight: bold; margin-bottom: 0;">Wakil Dekan II Bidang Umum dan Keuangan<br>Fakultas Teknologi Informasi Universitas Andalas</p>
         <div style="height: 55px;"></div>
-        <p style="font-weight: bold; text-decoration: underline; margin-bottom: 0;">Dr. Eng. Ir. Derisma, M.T.</p>
-        <p style="font-size: 9pt; color: #4b5563; margin-top: 1px;">NIP. 197412152000032001</p>
+        <p style="font-weight: bold; text-decoration: underline; margin-bottom: 0;">Husnil Kamil, M.T.</p>
+        <p style="font-size: 9pt; color: #4b5563; margin-top: 1px;">NIP. 198201182008121002</p>
     </div>
 
     <div class="meta-footer">

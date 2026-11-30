@@ -25,9 +25,24 @@ class UpdateMutasiRequest extends FormRequest
             return false;
         }
 
-        return $pengajuan->id_pemohon === $user->id_pengguna
-            && $pengajuan->status === 'draft'
-            && $pengajuan->jenis_pengajuan === 'mutasi';
+        if ($pengajuan->status !== 'draft' || $pengajuan->jenis_pengajuan !== 'mutasi') {
+            return false;
+        }
+
+        if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
+            return true;
+        }
+
+        if (! $user->id_unit) {
+            return false;
+        }
+
+        $pengajuan->loadMissing('pemohon.peran', 'pemohon.semuaPeran');
+        $pembuat = $pengajuan->pemohon;
+
+        return $pembuat
+            && (int) $pembuat->id_unit === (int) $user->id_unit
+            && ! $pembuat->hasRole('pemohon');
     }
 
     /**

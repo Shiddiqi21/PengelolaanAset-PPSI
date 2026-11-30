@@ -9,7 +9,7 @@ import Timeline from '@/Components/ui/Timeline';
 import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 function IkonVisualAset({ fotoUrl, nama }) {
     if (fotoUrl) {
@@ -117,6 +117,7 @@ function KotakTextarea({ id, label, wajib = false, error, className = '', ...pro
 
 export default function Form({
     mode,
+    fokus = '',
     aset,
     kodeOtomatis,
     tanggalHariIni,
@@ -128,9 +129,14 @@ export default function Form({
 }) {
     const edit = mode === 'edit';
     const [pratinjauFoto, setPratinjauFoto] = useState(null);
+    const seksiNomorSeriRef = useRef(null);
+    const seksiDokumenBastRef = useRef(null);
+    const seksiPenempatanRef = useRef(null);
+    const seksiStatusRef = useRef(null);
 
     const { data, setData, post, processing, errors, transform } = useForm({
         _method: edit ? 'PUT' : 'POST',
+        dari_rekonsiliasi: Boolean(fokus),
         kode_aset: aset?.kode_aset ?? kodeOtomatis ?? '',
         id_kategori: aset?.id_kategori ?? (kategori[0]?.id_kategori ?? ''),
         nama_barang: aset?.nama_barang ?? '',
@@ -145,9 +151,27 @@ export default function Form({
         id_pengguna_pj: aset?.id_pengguna_pj ?? (pengguna[0]?.id_pengguna ?? ''),
         nomor_dokumen_sumber: aset?.nomor_dokumen_sumber ?? referensiPenerimaan?.nomor_penerimaan ?? 'TER-2026-0021',
         alasan_perubahan: aset?.alasan_default ?? '',
+        jenis_dokumen_unggah: 'bast',
         berkas_perolehan: null,
         foto: null,
     });
+
+    useEffect(() => {
+        if (!edit || !fokus) return;
+        const timer = setTimeout(() => {
+            if (fokus === 'nomor_seri') {
+                seksiNomorSeriRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                document.getElementById('nomor_seri')?.focus();
+            } else if (fokus === 'dokumen_bast') {
+                seksiDokumenBastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else if (fokus === 'penempatan') {
+                seksiPenempatanRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else if (fokus === 'status_aset' || fokus === 'kondisi') {
+                seksiStatusRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 120);
+        return () => clearTimeout(timer);
+    }, [edit, fokus]);
 
     const pilihFotoBaru = (berkas) => {
         if (!berkas) {
@@ -286,29 +310,76 @@ export default function Form({
                                         error={errors.merek_tipe}
                                     />
 
-                                    <KotakInput
-                                        id="nomor_seri"
-                                        label="Nomor seri"
-                                        wajib
-                                        value={data.nomor_seri}
-                                        onChange={(e) => setData('nomor_seri', e.target.value)}
-                                        error={errors.nomor_seri}
-                                        required
-                                    />
+                                    <div
+                                        ref={seksiNomorSeriRef}
+                                        className={
+                                            fokus === 'nomor_seri'
+                                                ? 'rounded-xl ring-2 ring-brand-600 bg-brand-50/30 p-1.5 -m-1.5 transition'
+                                                : ''
+                                        }
+                                    >
+                                        <KotakInput
+                                            id="nomor_seri"
+                                            label="Nomor seri"
+                                            wajib={fokus === 'nomor_seri'}
+                                            value={data.nomor_seri}
+                                            onChange={(e) => setData('nomor_seri', e.target.value)}
+                                            placeholder="Masukkan nomor seri fisik unit..."
+                                            error={errors.nomor_seri}
+                                            required={fokus === 'nomor_seri'}
+                                        />
+                                    </div>
+
+                                    <div
+                                        ref={seksiStatusRef}
+                                        className={
+                                            fokus === 'kondisi' || fokus === 'status_aset'
+                                                ? 'rounded-xl ring-2 ring-brand-600 bg-brand-50/30 p-1.5 -m-1.5 transition'
+                                                : ''
+                                        }
+                                    >
+                                        <KotakSelect
+                                            id="kondisi"
+                                            label="Kondisi"
+                                            wajib
+                                            value={data.kondisi}
+                                            onChange={(e) => setData('kondisi', e.target.value)}
+                                            error={errors.kondisi}
+                                            required
+                                        >
+                                            <option value="baik">Baik</option>
+                                            <option value="kurang_baik">Rusak ringan</option>
+                                            <option value="rusak_berat">Rusak berat</option>
+                                        </KotakSelect>
+                                    </div>
 
                                     <KotakSelect
-                                        id="kondisi"
-                                        label="Kondisi"
+                                        id="status_aset"
+                                        label="Status operasional aset"
                                         wajib
-                                        value={data.kondisi}
-                                        onChange={(e) => setData('kondisi', e.target.value)}
-                                        error={errors.kondisi}
-                                        required
+                                        value={data.status_aset}
+                                        onChange={(e) => setData('status_aset', e.target.value)}
+                                        error={errors.status_aset}
+                                        className={
+                                            fokus === 'status_aset'
+                                                ? 'rounded-xl ring-2 ring-brand-600 bg-brand-50/30 p-1.5 -m-1.5 transition'
+                                                : ''
+                                        }
                                     >
-                                        <option value="baik">Baik</option>
-                                        <option value="kurang_baik">Rusak ringan</option>
-                                        <option value="rusak_berat">Rusak berat</option>
+                                        <option value="aktif">Aktif</option>
+                                        <option value="dalam_perbaikan">Dalam pemeliharaan / perbaikan</option>
+                                        <option value="dimutasi">Dimutasi</option>
+                                        <option value="dihapus">Dihapus</option>
                                     </KotakSelect>
+
+                                    <KotakInput
+                                        id="nomor_dokumen_sumber"
+                                        label="Nomor dokumen sumber / BAST"
+                                        value={data.nomor_dokumen_sumber}
+                                        onChange={(e) => setData('nomor_dokumen_sumber', e.target.value)}
+                                        placeholder="Contoh: BAST-2026-0001"
+                                        error={errors.nomor_dokumen_sumber}
+                                    />
 
                                     <KotakInput
                                         id="tanggal_perolehan"
@@ -326,6 +397,86 @@ export default function Form({
                                         error={errors.harga_perolehan}
                                     />
 
+                                    {/* Bagian Penempatan Ruangan & Penanggung Jawab */}
+                                    <div
+                                        ref={seksiPenempatanRef}
+                                        className={`sm:col-span-2 grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+                                            fokus === 'penempatan'
+                                                ? 'rounded-xl ring-2 ring-brand-600 bg-brand-50/30 p-3'
+                                                : ''
+                                        }`}
+                                    >
+                                        <KotakSelect
+                                            id="id_ruangan"
+                                            label="Lokasi ruangan"
+                                            value={data.id_ruangan}
+                                            onChange={(e) => setData('id_ruangan', e.target.value)}
+                                            error={errors.id_ruangan}
+                                        >
+                                            {ruangan.map((r) => (
+                                                <option key={r.id_ruangan} value={r.id_ruangan}>
+                                                    {r.nama_ruangan ?? r.nomor_ruangan}
+                                                </option>
+                                            ))}
+                                        </KotakSelect>
+
+                                        <KotakSelect
+                                            id="id_pengguna_pj"
+                                            label="Penanggung jawab aset"
+                                            value={data.id_pengguna_pj}
+                                            onChange={(e) => setData('id_pengguna_pj', e.target.value)}
+                                            error={errors.id_pengguna_pj}
+                                        >
+                                            {pengguna.map((u) => (
+                                                <option key={u.id_pengguna} value={u.id_pengguna}>
+                                                    {u.nama_lengkap}
+                                                </option>
+                                            ))}
+                                        </KotakSelect>
+                                    </div>
+
+                                    {/* Bagian Unggah Dokumen BAST / Dokumen Sumber */}
+                                    <div
+                                        ref={seksiDokumenBastRef}
+                                        className={`sm:col-span-2 ${
+                                            fokus === 'dokumen_bast'
+                                                ? 'rounded-xl ring-2 ring-brand-600 bg-brand-50/40 p-3'
+                                                : ''
+                                        }`}
+                                    >
+                                        {fokus === 'dokumen_bast' && (
+                                            <p className="mb-2 text-xs font-bold text-brand-800">
+                                                ★ Unggah Berkas Dokumen BAST di bawah ini untuk menyelesaikan selisih rekonsiliasi:
+                                            </p>
+                                        )}
+                                        <label
+                                            htmlFor="berkas_perolehan_edit"
+                                            className="block cursor-pointer rounded-xl border-2 border-dashed border-brand-300 bg-surface/60 px-6 py-4 text-center transition hover:border-brand-600 hover:bg-brand-50/30"
+                                        >
+                                            <p className="text-sm font-semibold text-ink-900">
+                                                ↑ Unggah Dokumen BAST / Dokumen Sumber Perolehan (PDF, JPG, PNG)
+                                            </p>
+                                            <p className="mt-1 text-xs font-semibold text-brand-700">
+                                                {data.berkas_perolehan
+                                                    ? `✓ Berkas dipilih: ${data.berkas_perolehan.name} (siap disimpan sebagai Dokumen BAST)`
+                                                    : 'Klik di sini untuk memilih berkas BAST / Faktur dari komputer Anda'}
+                                            </p>
+                                            <p className="mt-0.5 text-[11px] text-ink-500">
+                                                Berkas yang diunggah akan otomatis tercatat sebagai Dokumen BAST aset ini • Maks. 10 MB
+                                            </p>
+                                            <input
+                                                id="berkas_perolehan_edit"
+                                                type="file"
+                                                accept=".pdf,.jpg,.jpeg,.png"
+                                                onChange={(e) => pilihBerkasPerolehan(e.target.files?.[0] ?? null)}
+                                                className="sr-only"
+                                            />
+                                        </label>
+                                        {errors.berkas_perolehan && (
+                                            <p className="mt-1.5 text-xs text-bahaya-600">{errors.berkas_perolehan}</p>
+                                        )}
+                                    </div>
+
                                     <KotakTextarea
                                         id="alasan_perubahan"
                                         label="Alasan perubahan"
@@ -341,10 +492,15 @@ export default function Form({
                                 </div>
 
                                 <div className="mt-6 flex justify-end gap-3">
-                                    <TombolLink href={route('aset.show', aset.id_aset)} varian="sekunder">
+                                    <TombolLink
+                                        href={fokus ? route('laporan.index') : route('aset.show', aset.id_aset)}
+                                        varian="sekunder"
+                                    >
                                         Batal
                                     </TombolLink>
-                                    <PrimaryButton disabled={processing}>✓ Simpan perubahan</PrimaryButton>
+                                    <PrimaryButton disabled={processing}>
+                                        {fokus ? '✓ Simpan & Selesaikan Selisih' : '✓ Simpan perubahan'}
+                                    </PrimaryButton>
                                 </div>
                             </IsiKartu>
                         </Card>

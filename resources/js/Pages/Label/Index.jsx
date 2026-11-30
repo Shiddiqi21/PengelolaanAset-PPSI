@@ -15,24 +15,6 @@ const OPSI_UKURAN_LABEL = [
     '70 × 35 mm • Kertas Label',
 ];
 
-const OPSI_MODE_QR = [
-    {
-        id: 'url',
-        label: 'Tautan Halaman Riwayat & Status Perbaikan (URL)',
-        badge: 'Tautan Riwayat + QR',
-    },
-    {
-        id: 'ringkasan',
-        label: 'Kartu Ringkasan, Status Perbaikan & Tautan (Offline + Online)',
-        badge: 'Ringkasan Riwayat + QR',
-    },
-    {
-        id: 'kode',
-        label: 'Kode Inventaris Saja (Barcode / USB Scanner)',
-        badge: 'Kode Inventaris + QR',
-    },
-];
-
 export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [], filter = {} }) {
     const dataAsetSemua = useMemo(() => {
         if (!daftarAset) return [];
@@ -53,7 +35,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
 
     const [ruanganTerpilih, setRuanganTerpilih] = useState('');
     const [ukuranLabel, setUkuranLabel] = useState(OPSI_UKURAN_LABEL[0]);
-    const [modeQr, setModeQr] = useState(OPSI_MODE_QR[0].id);
 
     // Custom Dropdowns
     const [bukaDropdownUkuran, setBukaDropdownUkuran] = useState(false);
@@ -61,19 +42,8 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
     const dropdownUkuranRef = useRef(null);
     const dropdownRuanganModalRef = useRef(null);
 
-    const infoModeQr = useMemo(
-        () => OPSI_MODE_QR.find((m) => m.id === modeQr) || OPSI_MODE_QR[0],
-        [modeQr]
-    );
-
     const nilaiQrAset = (aset) => {
-        if (modeQr === 'ringkasan' && aset.qr_ringkasan) {
-            return aset.qr_ringkasan;
-        }
-        if (modeQr === 'kode') {
-            return aset.kode_aset;
-        }
-        return aset.url_scan || `${window.location.origin}/aset-qr/${aset.kode_aset}`;
+        return aset.url_scan_lokal || `${window.location.origin}/aset-qr/${encodeURIComponent(aset.kode_aset)}`;
     };
 
     // State Modal Pilih Aset
@@ -314,40 +284,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </div>
                     </div>
 
-                    {/* Pilihan Mode Isi QR Code */}
-                    <div className="mt-4 rounded-xl border border-line bg-surface/50 p-3.5">
-                        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                            <div>
-                                <p className="text-xs font-semibold text-ink-900">Mode Data Hasil Pindai (Scan) QR Code</p>
-                                <p className="text-[11px] text-ink-500">
-                                    Pilih informasi yang ditampilkan ketika kode QR dipindai menggunakan kamera HP atau pemindai.
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                                {OPSI_MODE_QR.map((m) => {
-                                    const aktif = modeQr === m.id;
-                                    return (
-                                        <button
-                                            key={m.id}
-                                            type="button"
-                                            onClick={() => setModeQr(m.id)}
-                                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                                                aktif
-                                                    ? 'bg-brand-600 text-white shadow-2xs'
-                                                    : 'bg-white text-ink-600 border border-line hover:bg-surface hover:text-ink-900'
-                                            }`}
-                                        >
-                                            {m.badge}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                        <p className="mt-2 text-[11px] font-medium text-brand-700">
-                            Mode aktif: {infoModeQr.label}
-                        </p>
-                    </div>
-
                     {/* Tabel Ringkasan Pengaturan */}
                     <div className="mt-5 overflow-x-auto rounded-lg border border-line">
                         <table className="min-w-full text-left text-xs">
@@ -368,7 +304,7 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                         {asetDipilih.length} label
                                     </td>
                                     <td className="px-4 py-3.5 whitespace-nowrap">
-                                        <Badge nada="info">{infoModeQr.badge}</Badge>
+                                        <Badge nada="info">QR Riwayat &amp; Identitas Aset</Badge>
                                     </td>
                                     <td className="px-4 py-3.5 whitespace-nowrap font-medium text-brand-700">
                                         <Badge nada="sukses">PDF siap cetak</Badge>
@@ -425,13 +361,15 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                         className="kotak-label-cetak flex flex-col justify-between rounded-xl border border-line bg-white p-4 shadow-xs transition hover:border-brand-400 hover:shadow-sm"
                                     >
                                         <div className="flex items-center gap-4">
-                                            {/* Kotak QR Code di Sisi Kiri */}
-                                            <div
-                                                className="flex-shrink-0 rounded-lg border border-line/80 bg-white p-1.5 flex items-center justify-center shadow-2xs"
-                                                style={{ width: '88px', height: '88px' }}
+                                            {/* Kotak QR Code di Sisi Kiri (Dapat Diklik Langsung untuk Membuka Hasil Scan) */}
+                                            <Link
+                                                href={aset.url_scan || `/aset-qr/${encodeURIComponent(aset.kode_aset)}`}
+                                                title="Klik QR Code untuk melihat hasil scan & riwayat lengkap aset"
+                                                className="group/qr relative flex-shrink-0 rounded-lg border border-line/80 bg-white p-1.5 flex items-center justify-center shadow-2xs transition hover:border-brand-600 hover:ring-2 hover:ring-brand-500/20"
+                                                style={{ width: '104px', height: '104px' }}
                                             >
-                                                <QrCode value={nilaiQrAset(aset)} size={76} />
-                                            </div>
+                                                <QrCode value={nilaiQrAset(aset)} size={92} />
+                                            </Link>
 
                                             {/* Teks Identitas di Sisi Kanan Sesuai Desain */}
                                             <div className="min-w-0 flex-1 space-y-1">

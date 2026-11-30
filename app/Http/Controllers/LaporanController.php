@@ -145,9 +145,10 @@ class LaporanController extends Controller
                     'data_pembanding' => 'Wajib nomor seri fisik unit',
                     'status' => 'Perlu dilengkapi',
                     'status_tipe' => 'peringatan',
-                    'aksi' => 'Edit',
-                    'href' => route('aset.edit', $aset->id_aset, false),
-                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) belum memiliki catatan nomor seri pabrik pada Master Aset.",
+                    'aksi' => 'Lengkapi',
+                    'href' => route('aset.edit', ['aset' => $aset->id_aset, 'fokus' => 'nomor_seri'], false),
+                    'label_tautan' => 'Isi Nomor Seri di Edit Aset →',
+                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) belum memiliki catatan nomor seri pabrik pada Master Aset. Klik tombol di bawah untuk langsung mengisi Nomor Seri pada form Edit Aset.",
                 ];
             }
 
@@ -159,14 +160,17 @@ class LaporanController extends Controller
                     'kode_aset' => $aset->kode_aset,
                     'nama_barang' => $aset->nama_barang,
                     'kategori_sumber' => 'sensus',
-                    'elemen_data' => 'Penanggung jawab',
+                    'elemen_data' => 'Penanggung jawab & ruangan',
                     'master_aset' => 'Belum ditetapkan',
                     'data_pembanding' => 'Wajib ruangan & PJ aktif',
                     'status' => 'Perlu penetapan',
                     'status_tipe' => 'peringatan',
-                    'aksi' => 'Lihat',
-                    'href' => route('lokasi.index', absolute: false),
-                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) belum memiliki penetapan ruangan atau penanggung jawab aktif.",
+                    'aksi' => 'Tetapkan',
+                    'href' => route('aset.edit', ['aset' => $aset->id_aset, 'fokus' => 'penempatan'], false),
+                    'label_tautan' => 'Tetapkan Ruangan & PJ di Edit Aset →',
+                    'href_alternatif' => route('lokasi.index', absolute: false),
+                    'label_alternatif' => 'Kelola Daftar Ruangan →',
+                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) belum memiliki penetapan ruangan atau penanggung jawab aktif. Klik tombol di bawah untuk menetapkan ruangan dan penanggung jawab aset.",
                 ];
             }
 
@@ -183,11 +187,14 @@ class LaporanController extends Controller
                     'elemen_data' => 'Dokumen BAST',
                     'master_aset' => 'Belum diunggah',
                     'data_pembanding' => "Ref: {$noRef}",
-                    'status' => 'Perlu verifikasi',
+                    'status' => 'Perlu unggah BAST',
                     'status_tipe' => 'peringatan',
-                    'aksi' => 'Edit',
-                    'href' => route('aset.edit', $aset->id_aset, false),
-                    'keterangan_detail' => "Berkas PDF BAST untuk aset {$aset->nama_barang} ({$aset->kode_aset}) dengan referensi {$noRef} belum terlampir di tabel dokumen.",
+                    'aksi' => 'Unggah BAST',
+                    'href' => route('aset.edit', ['aset' => $aset->id_aset, 'fokus' => 'dokumen_bast'], false),
+                    'label_tautan' => 'Unggah Berkas BAST di Edit Aset →',
+                    'href_alternatif' => route('bast.index', ['q' => $aset->kode_aset], false),
+                    'label_alternatif' => 'Buka Arsip BAST →',
+                    'keterangan_detail' => "Berkas BAST untuk aset {$aset->nama_barang} ({$aset->kode_aset}) dengan referensi {$noRef} belum terlampir. Klik tombol di bawah untuk langsung mengunggah dokumen BAST pada form Edit Aset.",
                 ];
             }
 
@@ -207,11 +214,14 @@ class LaporanController extends Controller
                     'elemen_data' => 'Status & kondisi fisik',
                     'master_aset' => "{$kondisiLabel} (Status: Aktif)",
                     'data_pembanding' => "Dalam perbaikan ({$noPrb})",
-                    'status' => 'Perlu konfirmasi',
+                    'status' => 'Perlu sinkronisasi',
                     'status_tipe' => 'peringatan',
-                    'aksi' => 'Lihat',
-                    'href' => route('aset.show', $aset->id_aset, false),
-                    'keterangan_detail' => "Terdapat pekerjaan perbaikan aktif ({$noPrb}: {$perbaikanAktif->deskripsi_kerusakan}), namun status pada Master Aset masih tercatat Aktif.",
+                    'aksi' => 'Sesuaikan',
+                    'href' => route('aset.edit', ['aset' => $aset->id_aset, 'fokus' => 'status_aset'], false),
+                    'label_tautan' => 'Sesuaikan Status di Edit Aset →',
+                    'href_alternatif' => route('perbaikan.index', ['q' => $aset->kode_aset], false),
+                    'label_alternatif' => 'Buka Modul Perbaikan Aset →',
+                    'keterangan_detail' => "Terdapat pekerjaan perbaikan aktif ({$noPrb}: {$perbaikanAktif->deskripsi_kerusakan}), namun status pada Master Aset masih tercatat Aktif. Anda dapat mengubah status aset menjadi Dalam Pemeliharaan atau menyelesaikan tiket perbaikannya.",
                 ];
             }
 
@@ -226,11 +236,14 @@ class LaporanController extends Controller
                     'elemen_data' => 'Kondisi fisik',
                     'master_aset' => 'Rusak berat (Aktif)',
                     'data_pembanding' => 'Rekomendasi penghapusan aset',
-                    'status' => 'Perlu konfirmasi',
+                    'status' => 'Perlu tindak lanjut',
                     'status_tipe' => 'peringatan',
-                    'aksi' => 'Lihat',
-                    'href' => route('aset.show', $aset->id_aset, false),
-                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) berstatus kondisi Rusak Berat di {$lokasi}, perlu tindak lanjut pengajuan penghapusan.",
+                    'aksi' => 'Tindak Lanjuti',
+                    'href' => route('penghapusan.index', ['q' => $aset->kode_aset], false),
+                    'label_tautan' => 'Proses di Modul Penghapusan Aset →',
+                    'href_alternatif' => route('aset.edit', ['aset' => $aset->id_aset, 'fokus' => 'kondisi'], false),
+                    'label_alternatif' => 'Ubah Kondisi / Status di Edit Aset →',
+                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) berstatus kondisi Rusak Berat di {$lokasi}. Klik tombol di bawah untuk memproses penghapusan aset atau memperbarui kondisi/status aset.",
                 ];
             }
 
@@ -253,9 +266,10 @@ class LaporanController extends Controller
                     'data_pembanding' => "Mutasi ke {$ruangTujuan} ({$noMts})",
                     'status' => 'Perlu verifikasi',
                     'status_tipe' => 'peringatan',
-                    'aksi' => 'Lihat',
-                    'href' => route('aset.show', $aset->id_aset, false),
-                    'keterangan_detail' => "Terdapat pengajuan mutasi {$noMts} menuju {$ruangTujuan} yang menunggu penyelesaian BAST serah terima.",
+                    'aksi' => 'Proses Mutasi',
+                    'href' => route('mutasi.index', ['q' => $noMts], false),
+                    'label_tautan' => 'Selesaikan di Modul Mutasi Aset →',
+                    'keterangan_detail' => "Terdapat pengajuan mutasi {$noMts} menuju {$ruangTujuan} yang menunggu eksekusi pemindahan atau penyelesaian BAST serah terima.",
                 ];
             }
 

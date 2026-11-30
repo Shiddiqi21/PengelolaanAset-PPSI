@@ -49,7 +49,7 @@ class UpdateAsetRequest extends FormRequest
             'id_kategori' => ['required', 'integer', Rule::exists('kategori_aset', 'id_kategori')],
             'nama_barang' => ['required', 'string', 'max:150'],
             'merek_tipe' => ['nullable', 'string', 'max:100'],
-            'nomor_seri' => ['required', 'string', 'max:100'],
+            'nomor_seri' => ['nullable', 'string', 'max:100'],
             'spesifikasi' => ['nullable', 'string', 'max:2000'],
             'tanggal_perolehan' => ['nullable', 'string', 'max:100'],
             'sumber_dana' => ['nullable', 'string', 'max:100'],

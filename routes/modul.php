@@ -152,6 +152,8 @@ Route::middleware('role:pegawai')->prefix('pegawai')->group(function () use ($se
     Route::get('/usulan', [PengajuanController::class, 'indexPegawai'])->name('pegawai.usulan');
     Route::post('/usulan/pengadaan', [PengajuanController::class, 'storeUsulanPengadaanPegawai'])->name('pegawai.usulan.pengadaan.store');
     Route::post('/usulan/perbaikan', [PengajuanController::class, 'storeUsulanPerbaikanPegawai'])->name('pegawai.usulan.perbaikan.store');
+    Route::post('/usulan/mutasi', [PengajuanController::class, 'storeUsulanMutasiPegawai'])->name('pegawai.usulan.mutasi.store');
+    Route::post('/usulan/penghapusan', [PengajuanController::class, 'storeUsulanPenghapusanPegawai'])->name('pegawai.usulan.penghapusan.store');
     Route::get('/riwayat-pengajuan', [PengajuanController::class, 'riwayatPegawai'])->name('pegawai.riwayat-pengajuan');
     Route::get('/riwayat-pengajuan/{pengajuan}', [PengajuanController::class, 'showPegawai'])->whereNumber('pengajuan')->name('pegawai.riwayat-pengajuan.show');
 });

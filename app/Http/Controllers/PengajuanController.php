@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Aset;
 use App\Models\Dokumen;
+use App\Models\ItemMutasi;
 use App\Models\ItemPengadaan;
+use App\Models\ItemPenghapusan;
 use App\Models\ItemPerbaikan;
 use App\Models\KategoriAset;
 use App\Models\Pengajuan;
@@ -249,20 +251,58 @@ class PengajuanController extends Controller
                         ->orWhereHas('ruangan', fn ($qr) => $qr->where('id_unit', $user->id_unit));
                 });
             })
-            ->with(['kategori:id_kategori,nama_kategori', 'penempatanAktif.ruangan:id_ruangan,nomor_ruangan,nama_ruangan'])
+            ->with([
+                'kategori:id_kategori,nama_kategori',
+                'penempatanAktif.ruangan.gedung',
+                'penempatanAktif.penanggungJawab:id_pengguna,nama_lengkap',
+            ])
             ->orderBy('nama_barang')
             ->get()
-            ->map(fn (Aset $a) => [
-                'id_aset' => $a->id_aset,
-                'kode_aset' => $a->kode_aset,
-                'nama_barang' => $a->nama_barang,
-                'merek_tipe' => $a->merek_tipe ?? '-',
-                'kategori' => $a->kategori?->nama_kategori ?? '-',
-                'kondisi' => $a->kondisi,
-                'lokasi' => $a->penempatanAktif?->ruangan
-                    ? "{$a->penempatanAktif->ruangan->nama_ruangan} (R. {$a->penempatanAktif->ruangan->nomor_ruangan})"
-                    : 'Belum ditempatkan',
+            ->map(function (Aset $a) {
+                $penempatan = $a->penempatanAktif;
+                $ruangan = $penempatan?->ruangan;
+                $gedung = $ruangan?->gedung;
+                $pj = $penempatan?->penanggungJawab;
+
+                return [
+                    'id_aset' => $a->id_aset,
+                    'kode_aset' => $a->kode_aset,
+                    'nama_barang' => $a->nama_barang,
+                    'merek_tipe' => $a->merek_tipe ?? '-',
+                    'kategori' => $a->kategori?->nama_kategori ?? '-',
+                    'kondisi' => $a->kondisi,
+                    'tahun_perolehan' => $a->tahun_perolehan ?? '-',
+                    'harga_perolehan' => (float) ($a->harga_perolehan ?? 0),
+                    'spesifikasi' => $a->spesifikasi,
+                    'lokasi' => $ruangan
+                        ? "{$ruangan->nama_ruangan} (R. {$ruangan->nomor_ruangan})"
+                        : 'Belum ditempatkan',
+                    'id_ruangan_asal' => $penempatan?->id_ruangan,
+                    'ruangan_asal_nama' => $ruangan
+                        ? ($gedung ? "{$gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan)
+                        : 'Belum ditentukan',
+                    'id_pengguna_pj_asal' => $penempatan?->id_pengguna_pj,
+                    'pj_asal_nama' => $pj?->nama_lengkap ?? 'Belum ditentukan',
+                ];
+            });
+
+        $daftarRuangan = Ruangan::query()
+            ->with(['gedung', 'unit'])
+            ->orderBy('nama_ruangan')
+            ->get()
+            ->map(fn (Ruangan $r) => [
+                'id_ruangan' => $r->id_ruangan,
+                'nomor_ruangan' => $r->nomor_ruangan,
+                'nama_ruangan' => $r->nama_ruangan,
+                'gedung_nama' => $r->gedung?->nama_gedung ?? '-',
+                'unit_nama' => $r->unit?->nama_unit ?? '-',
+                'label' => ($r->gedung ? "{$r->gedung->nama_gedung} - " : '') . "{$r->nomor_ruangan} ({$r->nama_ruangan})",
             ]);
+
+        $daftarPengguna = User::query()
+            ->where('is_aktif', true)
+            ->orderBy('nama_lengkap')
+            ->get(['id_pengguna', 'nama_lengkap', 'nip', 'email']);
 
         $kepalaUnit = User::query()
             ->where('is_aktif', true)
@@ -275,7 +315,7 @@ class PengajuanController extends Controller
                 $q->where('id_pemohon', $user->id_pengguna)
                     ->orWhereHas('riwayatStatus', fn ($qr) => $qr->where('id_pengguna', $user->id_pengguna));
             })
-            ->with(['pemohon', 'itemPengadaan', 'itemPerbaikan.aset', 'riwayatStatus'])
+            ->with(['pemohon', 'itemPengadaan', 'itemPerbaikan.aset', 'itemMutasi.aset', 'itemPenghapusan.aset', 'riwayatStatus'])
             ->orderByDesc('id_pengajuan')
             ->get()
             ->map(function (Pengajuan $p) {
@@ -316,6 +356,8 @@ class PengajuanController extends Controller
             'kategoriAset' => $kategoriAset,
             'ruanganUnit' => $ruanganUnit,
             'asetUnit' => $asetUnit,
+            'daftarRuangan' => $daftarRuangan,
+            'daftarPengguna' => $daftarPengguna,
             'riwayatUsulan' => $riwayatUsulan,
         ]);
     }
@@ -452,25 +494,48 @@ class PengajuanController extends Controller
 
     /**
      * Simpan usulan perbaikan aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
+     * Mendukung satu atau banyak barang sekaligus beserta unggah foto bukti kerusakan.
      */
     public function storeUsulanPerbaikanPegawai(Request $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
 
+        if (! $request->has('items') && $request->has('id_aset')) {
+            $request->merge([
+                'items' => [
+                    [
+                        'id_aset' => $request->input('id_aset'),
+                        'tingkat_kerusakan' => $request->input('tingkat_kerusakan'),
+                        'deskripsi_kerusakan' => $request->input('deskripsi_kerusakan'),
+                        'lokasi_fisik' => $request->input('lokasi_fisik'),
+                        'foto_kerusakan' => $request->file('foto_kerusakan'),
+                    ],
+                ],
+            ]);
+        }
+
         $validated = $request->validate([
-            'id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
-            'tingkat_kerusakan' => ['nullable', 'string', 'in:kurang_baik,rusak_berat'],
-            'deskripsi_kerusakan' => ['required', 'string', 'max:1500'],
-            'lokasi_fisik' => ['nullable', 'string', 'max:255'],
-            'foto_kerusakan' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id_aset' => ['required', 'integer', 'distinct', 'exists:aset,id_aset'],
+            'items.*.tingkat_kerusakan' => ['nullable', 'string', 'in:kurang_baik,rusak_berat'],
+            'items.*.deskripsi_kerusakan' => ['required', 'string', 'max:1500'],
+            'items.*.lokasi_fisik' => ['nullable', 'string', 'max:255'],
+            'items.*.foto_kerusakan' => ['nullable', 'file', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+            'keterangan' => ['nullable', 'string', 'max:1000'],
         ], [
-            'id_aset.required' => 'Pilih aset yang mengalami kerusakan.',
-            'deskripsi_kerusakan.required' => 'Deskripsi kerusakan wajib diisi.',
+            'items.required' => 'Minimal satu aset yang mengalami kerusakan harus dipilih.',
+            'items.*.id_aset.required' => 'Pilih aset yang mengalami kerusakan.',
+            'items.*.id_aset.distinct' => 'Aset yang sama tidak boleh dipilih lebih dari satu kali.',
+            'items.*.deskripsi_kerusakan.required' => 'Deskripsi kerusakan wajib diisi.',
+            'items.*.foto_kerusakan.image' => 'Bukti kerusakan harus berupa berkas gambar.',
+            'items.*.foto_kerusakan.max' => 'Ukuran foto kerusakan maksimal 2 MB per barang.',
         ]);
 
-        $aset = Aset::query()->findOrFail($validated['id_aset']);
+        $itemsInput = $validated['items'];
+        $asetIds = collect($itemsInput)->pluck('id_aset')->unique()->values();
+        $asetMap = Aset::query()->whereIn('id_aset', $asetIds)->get()->keyBy('id_aset');
 
-        $pengajuan = DB::transaction(function () use ($request, $user, $validated, $aset) {
+        $pengajuan = DB::transaction(function () use ($request, $user, $validated, $itemsInput, $asetMap) {
             $tahun = now()->format('Y');
             $prefix = "PRB-{$tahun}-";
             $terakhir = Pengajuan::query()
@@ -494,14 +559,29 @@ class PengajuanController extends Controller
                 $unitPengusul .= " ({$user->subUnit->nama_sub_unit})";
             }
 
+            $jumlahBarang = count($itemsInput);
+            if ($jumlahBarang === 1) {
+                $asetPertama = $asetMap->get((int) $itemsInput[0]['id_aset']);
+                $perihalText = "Perbaikan {$asetPertama->nama_barang} ({$asetPertama->kode_aset})";
+            } else {
+                $namaDaftar = collect($itemsInput)
+                    ->map(fn ($it) => $asetMap->get((int) $it['id_aset'])?->nama_barang)
+                    ->filter()
+                    ->take(2)
+                    ->implode(', ');
+                $sisa = $jumlahBarang - 2;
+                $ekor = $sisa > 0 ? " dan {$sisa} aset lainnya" : '';
+                $perihalText = "Perbaikan {$jumlahBarang} Aset ({$namaDaftar}{$ekor})";
+            }
+
             $keteranganParts = [
-                "Perihal: Perbaikan {$aset->nama_barang} ({$aset->kode_aset})",
+                "Perihal: {$perihalText}",
                 "Unit Pengusul: {$unitPengusul}",
                 "Pengusul Awal (Pegawai/Dosen): {$user->nama_lengkap} (NIP: " . ($user->nip ?? '-') . ")",
             ];
 
-            if (! empty($validated['lokasi_fisik'])) {
-                $keteranganParts[] = "Lokasi Fisik Terkini: {$validated['lokasi_fisik']}";
+            if (! empty($validated['keterangan'])) {
+                $keteranganParts[] = "Catatan Tambahan: {$validated['keterangan']}";
             }
 
             $pengajuan = Pengajuan::query()->create([
@@ -513,24 +593,41 @@ class PengajuanController extends Controller
                 'status' => 'draft',
             ]);
 
-            $fotoPath = null;
-            if ($request->hasFile('foto_kerusakan')) {
-                $fotoPath = $request->file('foto_kerusakan')->store('kerusakan', 'public');
-            }
+            foreach ($itemsInput as $index => $itemData) {
+                $aset = $asetMap->get((int) $itemData['id_aset']);
+                if (! $aset) {
+                    continue;
+                }
 
-            ItemPerbaikan::query()->create([
-                'id_pengajuan' => $pengajuan->id_pengajuan,
-                'id_aset' => $aset->id_aset,
-                'deskripsi_kerusakan' => $validated['deskripsi_kerusakan'],
-                'foto_kerusakan_path' => $fotoPath,
-                'status_perbaikan' => 'menunggu',
-            ]);
+                $fotoPath = null;
+                $fileFoto = $request->file("items.{$index}.foto_kerusakan");
+                if (! $fileFoto && $index === 0 && $request->hasFile('foto_kerusakan')) {
+                    $fileFoto = $request->file('foto_kerusakan');
+                }
+
+                if ($fileFoto) {
+                    $fotoPath = $fileFoto->store('kerusakan', 'public');
+                }
+
+                $deskripsi = trim((string) $itemData['deskripsi_kerusakan']);
+                if (! empty($itemData['lokasi_fisik'])) {
+                    $deskripsi .= "\n(Lokasi Fisik: " . trim((string) $itemData['lokasi_fisik']) . ')';
+                }
+
+                ItemPerbaikan::query()->create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'id_aset' => $aset->id_aset,
+                    'deskripsi_kerusakan' => $deskripsi,
+                    'foto_kerusakan_path' => $fotoPath,
+                    'status_perbaikan' => 'menunggu',
+                ]);
+            }
 
             RiwayatStatusPengajuan::query()->create([
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_pengguna' => $user->id_pengguna,
                 'status_baru' => 'draft',
-                'catatan' => "Laporan kerusakan aset disampaikan oleh {$user->nama_lengkap} (Pegawai/Dosen) dan ditampung oleh Kepala Unit.",
+                'catatan' => "Laporan kerusakan aset ({$jumlahBarang} barang) disampaikan oleh {$user->nama_lengkap} (Pegawai/Dosen) dan ditampung oleh Kepala Unit.",
                 'waktu' => now(),
             ]);
 
@@ -538,7 +635,7 @@ class PengajuanController extends Controller
                 'usulan_perbaikan_pegawai_ke_unit',
                 'pengajuan',
                 $pengajuan->id_pengajuan,
-                "Usulan perbaikan {$nomor} dikirim oleh Pegawai/Dosen {$user->nama_lengkap} untuk ditampung Kepala Unit",
+                "Usulan perbaikan {$nomor} ({$jumlahBarang} barang) dikirim oleh Pegawai/Dosen {$user->nama_lengkap} untuk ditampung Kepala Unit",
                 $user->id_pengguna
             );
 
@@ -548,6 +645,253 @@ class PengajuanController extends Controller
         return redirect()
             ->route('pegawai.riwayat-pengajuan')
             ->with('status', "Usulan perbaikan aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung oleh Kepala Unit.");
+    }
+
+    /**
+     * Simpan usulan mutasi aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
+     */
+    public function storeUsulanMutasiPegawai(Request $request): RedirectResponse
+    {
+        $user = $request->user()->load(['unit', 'subUnit']);
+
+        $validated = $request->validate([
+            'perihal' => ['required', 'string', 'max:255'],
+            'jenis_mutasi' => ['required', 'string', 'max:100'],
+            'tanggal_mutasi' => ['required', 'date'],
+            'alasan_mutasi' => ['required', 'string', 'max:2000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id_aset' => ['required', 'integer', 'distinct', 'exists:aset,id_aset'],
+            'items.*.id_ruangan_tujuan' => ['required', 'integer', 'exists:ruangan,id_ruangan'],
+            'items.*.id_pengguna_pj_tujuan' => ['nullable', 'integer', 'exists:pengguna,id_pengguna'],
+            'lampiran' => ['nullable', 'array'],
+            'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+        ], [
+            'perihal.required' => 'Perihal usulan mutasi wajib diisi.',
+            'jenis_mutasi.required' => 'Jenis mutasi wajib dipilih.',
+            'tanggal_mutasi.required' => 'Tanggal usulan pemindahan wajib diisi.',
+            'alasan_mutasi.required' => 'Alasan dan pertimbangan mutasi wajib diisi.',
+            'items.required' => 'Minimal satu aset wajib dipilih untuk usulan mutasi.',
+            'items.*.id_aset.required' => 'Aset wajib dipilih.',
+            'items.*.id_ruangan_tujuan.required' => 'Lokasi ruangan tujuan wajib dipilih.',
+        ]);
+
+        $pengajuan = DB::transaction(function () use ($request, $user, $validated) {
+            $tahun = now()->format('Y');
+            $prefix = "MTS-{$tahun}-";
+            $terakhir = Pengajuan::query()
+                ->where('nomor_pengajuan', 'like', "{$prefix}%")
+                ->lockForUpdate()
+                ->orderByDesc('nomor_pengajuan')
+                ->value('nomor_pengajuan');
+
+            $urut = 1;
+            if ($terakhir && preg_match('/^MTS-\d{4}-(\d{4})$/', $terakhir, $m)) {
+                $urut = ((int) $m[1]) + 1;
+            }
+            $nomor = $prefix . str_pad((string) $urut, 4, '0', STR_PAD_LEFT);
+            while (Pengajuan::query()->where('nomor_pengajuan', $nomor)->exists()) {
+                $urut++;
+                $nomor = $prefix . str_pad((string) $urut, 4, '0', STR_PAD_LEFT);
+            }
+
+            $unitPengusul = $user->unit?->nama_unit ?? '-';
+            if ($user->subUnit) {
+                $unitPengusul .= " ({$user->subUnit->nama_sub_unit})";
+            }
+
+            $keteranganParts = [
+                "Perihal: {$validated['perihal']}",
+                "Unit Pengusul: {$unitPengusul}",
+                "Pengusul Awal (Pegawai/Dosen): {$user->nama_lengkap} (NIP: " . ($user->nip ?? '-') . ")",
+                "Jenis Mutasi: {$validated['jenis_mutasi']}",
+                "Tanggal Usulan Pemindahan: {$validated['tanggal_mutasi']}",
+                "Alasan & Manfaat: {$validated['alasan_mutasi']}",
+            ];
+
+            $pengajuan = Pengajuan::query()->create([
+                'id_pemohon' => $user->id_pengguna,
+                'nomor_pengajuan' => $nomor,
+                'jenis_pengajuan' => 'mutasi',
+                'tanggal_pengajuan' => now(),
+                'keterangan' => implode("\n", $keteranganParts),
+                'status' => 'draft',
+            ]);
+
+            foreach ($validated['items'] as $itemData) {
+                ItemMutasi::query()->create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'id_aset' => $itemData['id_aset'],
+                    'id_ruangan_tujuan' => $itemData['id_ruangan_tujuan'],
+                    'id_pengguna_pj' => $itemData['id_pengguna_pj_tujuan'] ?? null,
+                ]);
+            }
+
+            if ($request->hasFile('lampiran')) {
+                foreach ($request->file('lampiran') as $file) {
+                    if (! $file->isValid()) {
+                        continue;
+                    }
+                    $namaAsli = Str::limit($file->getClientOriginalName(), 145);
+                    $namaSimpan = Str::uuid() . '.' . $file->getClientOriginalExtension();
+                    $path = $file->storeAs("dokumen/mutasi/{$pengajuan->id_pengajuan}", $namaSimpan, 'public');
+
+                    Dokumen::query()->create([
+                        'id_pengajuan' => $pengajuan->id_pengajuan,
+                        'id_pengunggah' => $user->id_pengguna,
+                        'nama_file' => $namaAsli,
+                        'path_file' => $path,
+                        'jenis_dokumen' => 'surat_persetujuan',
+                        'tanggal_unggah' => now(),
+                    ]);
+                }
+            }
+
+            $jumlahAset = count($validated['items']);
+
+            RiwayatStatusPengajuan::query()->create([
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_pengguna' => $user->id_pengguna,
+                'status_baru' => 'draft',
+                'catatan' => "Usulan mutasi aset ({$jumlahAset} aset) disampaikan oleh {$user->nama_lengkap} (Pegawai/Dosen) dan ditampung oleh Kepala Unit.",
+                'waktu' => now(),
+            ]);
+
+            ActivityLogger::record(
+                'usulan_mutasi_pegawai_ke_unit',
+                'pengajuan',
+                $pengajuan->id_pengajuan,
+                "Usulan mutasi {$nomor} ({$jumlahAset} aset) dikirim oleh Pegawai/Dosen {$user->nama_lengkap} untuk ditampung Kepala Unit",
+                $user->id_pengguna
+            );
+
+            return $pengajuan;
+        });
+
+        return redirect()
+            ->route('pegawai.riwayat-pengajuan')
+            ->with('status', "Usulan mutasi aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung di daftar pengajuan Kepala Unit.");
+    }
+
+    /**
+     * Simpan usulan penghapusan aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
+     */
+    public function storeUsulanPenghapusanPegawai(Request $request): RedirectResponse
+    {
+        $user = $request->user()->load(['unit', 'subUnit']);
+
+        $validated = $request->validate([
+            'perihal' => ['required', 'string', 'max:255'],
+            'dasar_usulan' => ['required', 'string', 'max:150'],
+            'alasan_penghapusan' => ['required', 'string', 'max:2000'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id_aset' => ['required', 'integer', 'distinct', 'exists:aset,id_aset'],
+            'lampiran' => ['nullable', 'array'],
+            'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
+        ], [
+            'perihal.required' => 'Perihal usulan penghapusan wajib diisi.',
+            'dasar_usulan.required' => 'Dasar usulan penghapusan wajib dipilih.',
+            'alasan_penghapusan.required' => 'Alasan penghapusan dan penjelasan kondisi fisik wajib diisi.',
+            'items.required' => 'Minimal satu aset wajib dipilih untuk usulan penghapusan.',
+            'items.*.id_aset.required' => 'Aset wajib dipilih.',
+        ]);
+
+        $pengajuan = DB::transaction(function () use ($request, $user, $validated) {
+            $tahun = now()->format('Y');
+            $prefix = "HPS-{$tahun}-";
+            $terakhir = Pengajuan::query()
+                ->where('nomor_pengajuan', 'like', "{$prefix}%")
+                ->lockForUpdate()
+                ->orderByDesc('nomor_pengajuan')
+                ->value('nomor_pengajuan');
+
+            $urut = 1;
+            if ($terakhir && preg_match('/^HPS-\d{4}-(\d{4})$/', $terakhir, $m)) {
+                $urut = ((int) $m[1]) + 1;
+            }
+            $nomor = $prefix . str_pad((string) $urut, 4, '0', STR_PAD_LEFT);
+            while (Pengajuan::query()->where('nomor_pengajuan', $nomor)->exists()) {
+                $urut++;
+                $nomor = $prefix . str_pad((string) $urut, 4, '0', STR_PAD_LEFT);
+            }
+
+            $unitPengusul = $user->unit?->nama_unit ?? '-';
+            if ($user->subUnit) {
+                $unitPengusul .= " ({$user->subUnit->nama_sub_unit})";
+            }
+
+            $keteranganParts = [
+                "Perihal: {$validated['perihal']}",
+                "Unit Pengusul: {$unitPengusul}",
+                "Pengusul Awal (Pegawai/Dosen): {$user->nama_lengkap} (NIP: " . ($user->nip ?? '-') . ")",
+                "Dasar Usulan: {$validated['dasar_usulan']}",
+                "Alasan & Penjelasan Kondisi: {$validated['alasan_penghapusan']}",
+            ];
+
+            $pengajuan = Pengajuan::query()->create([
+                'id_pemohon' => $user->id_pengguna,
+                'nomor_pengajuan' => $nomor,
+                'jenis_pengajuan' => 'penghapusan',
+                'tanggal_pengajuan' => now(),
+                'keterangan' => implode("\n", $keteranganParts),
+                'status' => 'draft',
+            ]);
+
+            foreach ($validated['items'] as $itemData) {
+                ItemPenghapusan::query()->create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'id_aset' => $itemData['id_aset'],
+                    'jalur_penghapusan' => null,
+                    'catatan_tim_penilai' => null,
+                    'pihak_penerima' => null,
+                    'nilai_penjualan' => null,
+                    'tanggal_penghapusan' => null,
+                ]);
+            }
+
+            if ($request->hasFile('lampiran')) {
+                foreach ($request->file('lampiran') as $file) {
+                    if (! $file->isValid()) {
+                        continue;
+                    }
+                    $namaAsli = Str::limit($file->getClientOriginalName(), 145);
+                    $namaSimpan = Str::uuid() . '.' . $file->getClientOriginalExtension();
+                    $path = $file->storeAs("dokumen/penghapusan/{$pengajuan->id_pengajuan}", $namaSimpan, 'public');
+
+                    Dokumen::query()->create([
+                        'id_pengajuan' => $pengajuan->id_pengajuan,
+                        'id_pengunggah' => $user->id_pengguna,
+                        'nama_file' => $namaAsli,
+                        'path_file' => $path,
+                        'jenis_dokumen' => 'surat_pengajuan',
+                        'tanggal_unggah' => now(),
+                    ]);
+                }
+            }
+
+            $jumlahAset = count($validated['items']);
+
+            RiwayatStatusPengajuan::query()->create([
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_pengguna' => $user->id_pengguna,
+                'status_baru' => 'draft',
+                'catatan' => "Usulan penghapusan aset ({$jumlahAset} aset) disampaikan oleh {$user->nama_lengkap} (Pegawai/Dosen) dan ditampung oleh Kepala Unit.",
+                'waktu' => now(),
+            ]);
+
+            ActivityLogger::record(
+                'usulan_penghapusan_pegawai_ke_unit',
+                'pengajuan',
+                $pengajuan->id_pengajuan,
+                "Usulan penghapusan {$nomor} ({$jumlahAset} aset) dikirim oleh Pegawai/Dosen {$user->nama_lengkap} untuk ditampung Kepala Unit",
+                $user->id_pengguna
+            );
+
+            return $pengajuan;
+        });
+
+        return redirect()
+            ->route('pegawai.riwayat-pengajuan')
+            ->with('status', "Usulan penghapusan aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung di daftar pengajuan Kepala Unit.");
     }
 
     /**

@@ -171,7 +171,12 @@ export default function TugasIndex({
             judul: 'Tiket & Aset',
             render: (b) => (
                 <div>
-                    <p className="font-semibold text-brand-700 whitespace-nowrap font-mono text-sm">{b.nomor_pengajuan}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-semibold text-brand-700 whitespace-nowrap font-mono text-sm">{b.nomor_pengajuan}</p>
+                        {b.perlu_vendor && (
+                            <Badge nada="peringatan">Vendor: {b.nama_vendor || 'Eksternal'}</Badge>
+                        )}
+                    </div>
                     <p className="mt-0.5 font-medium text-ink-900">{b.nama_barang}</p>
                     <p className="text-xs text-ink-500 font-mono">{b.kode_aset} · {b.merek_tipe}</p>
                 </div>
@@ -269,7 +274,16 @@ export default function TugasIndex({
         },
         {
             judul: 'Status',
-            render: (b) => <Badge nada={b.status_nada}>{b.status_label}</Badge>,
+            render: (b) => (
+                <div className="space-y-1">
+                    <Badge nada={b.status_nada}>{b.status_label}</Badge>
+                    {b.bisa_dikerjakan === false && (
+                        <p className="text-[11px] font-medium text-peringatan-700">
+                            Menunggu jadwal ({b.tanggal_jadwal})
+                        </p>
+                    )}
+                </div>
+            ),
         },
         {
             judul: 'Aksi',
@@ -278,9 +292,13 @@ export default function TugasIndex({
                 <button
                     type="button"
                     onClick={() => bukaModalPemeliharaan(b)}
-                    className="inline-flex items-center rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
+                    className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                        b.bisa_dikerjakan === false
+                            ? 'border border-line bg-surface text-ink-500 hover:bg-surface'
+                            : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
+                    }`}
                 >
-                    Perbarui realisasi
+                    {b.bisa_dikerjakan === false ? 'Lihat jadwal' : 'Update status'}
                 </button>
             ),
         },
@@ -466,6 +484,12 @@ export default function TugasIndex({
                                     <span className="text-ink-500">Mulai ditugaskan:</span>
                                     <span className="font-medium text-ink-900">{targetPerbaikan.tanggal_mulai}</span>
                                 </div>
+                                {targetPerbaikan.perlu_vendor && (
+                                    <div className="border-t border-line/60 pt-2 flex items-center justify-between">
+                                        <span className="text-ink-500">Vendor Eksternal Pelaksana:</span>
+                                        <Badge nada="peringatan">{targetPerbaikan.nama_vendor || 'Vendor Eksternal'}</Badge>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Formulir Update Teknisi */}
@@ -652,6 +676,21 @@ export default function TugasIndex({
                             </div>
 
                             {/* Formulir Realisasi Pemeliharaan */}
+                            {targetPemeliharaan.bisa_dikerjakan === false ? (
+                                <div className="rounded-lg border border-peringatan-200 bg-peringatan-50 p-4 text-xs text-peringatan-800 space-y-1">
+                                    <p className="font-semibold">Status pemeliharaan belum dapat diubah sebelum jadwal pelaksanaan</p>
+                                    <p>
+                                        Pemeliharaan ini dijadwalkan pada tanggal <strong>{targetPemeliharaan.tanggal_jadwal}</strong>. Anda baru dapat memperbarui status menjadi <em>Sedang Dikerjakan</em> atau <em>Selesai</em> pada atau setelah tanggal jadwal tersebut.
+                                    </p>
+                                </div>
+                            ) : null}
+
+                            {formPemeliharaan.errors.status && (
+                                <div className="rounded-lg border border-bahaya-200 bg-bahaya-50 p-3 text-xs font-medium text-bahaya-700">
+                                    {formPemeliharaan.errors.status}
+                                </div>
+                            )}
+
                             <form id="form-update-pemeliharaan" onSubmit={kirimUpdatePemeliharaan} className="space-y-4">
                                 <Field label="Status Pekerjaan Pemeliharaan" htmlFor="status_pemeliharaan">
                                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -671,18 +710,21 @@ export default function TugasIndex({
                                         ].map((opt) => (
                                             <label
                                                 key={opt.value}
-                                                className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition ${
-                                                    formPemeliharaan.data.status === opt.value
-                                                        ? opt.nada === 'sukses'
-                                                            ? 'border-brand-500 bg-brand-50/60'
-                                                            : 'border-info-500 bg-info-50/60'
-                                                        : 'border-line hover:bg-surface'
+                                                className={`flex items-start gap-2.5 rounded-lg border p-3 transition ${
+                                                    targetPemeliharaan.bisa_dikerjakan === false
+                                                        ? 'cursor-not-allowed opacity-60 border-line bg-surface'
+                                                        : formPemeliharaan.data.status === opt.value
+                                                          ? opt.nada === 'sukses'
+                                                              ? 'cursor-pointer border-brand-500 bg-brand-50/60'
+                                                              : 'cursor-pointer border-info-500 bg-info-50/60'
+                                                          : 'cursor-pointer border-line hover:bg-surface'
                                                 }`}
                                             >
                                                 <input
                                                     type="radio"
                                                     name="status_pemeliharaan"
                                                     value={opt.value}
+                                                    disabled={targetPemeliharaan.bisa_dikerjakan === false}
                                                     checked={formPemeliharaan.data.status === opt.value}
                                                     onChange={(e) => formPemeliharaan.setData('status', e.target.value)}
                                                     className="mt-0.5 text-brand-600 focus:ring-brand-600"
@@ -706,6 +748,7 @@ export default function TugasIndex({
                                         id="tanggal_pelaksanaan"
                                         type="date"
                                         className="block w-full"
+                                        disabled={targetPemeliharaan.bisa_dikerjakan === false}
                                         value={formPemeliharaan.data.tanggal_pelaksanaan}
                                         onChange={(e) => formPemeliharaan.setData('tanggal_pelaksanaan', e.target.value)}
                                         required={isPemeliharaanSelesai}
@@ -725,7 +768,8 @@ export default function TugasIndex({
                                     <textarea
                                         id="uraian_pemeliharaan"
                                         rows={3}
-                                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
+                                        disabled={targetPemeliharaan.bisa_dikerjakan === false}
+                                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600 disabled:bg-surface disabled:cursor-not-allowed"
                                         value={formPemeliharaan.data.uraian}
                                         onChange={(e) => formPemeliharaan.setData('uraian', e.target.value)}
                                         placeholder="Contoh: Pembersihan debu kipas pendingin, pengecekan koneksi kabel power, dan pengujian stabilitas sistem normal..."
@@ -744,6 +788,7 @@ export default function TugasIndex({
                                         type="number"
                                         min="0"
                                         className="block w-full"
+                                        disabled={targetPemeliharaan.bisa_dikerjakan === false}
                                         value={formPemeliharaan.data.biaya}
                                         onChange={(e) => formPemeliharaan.setData('biaya', e.target.value)}
                                         placeholder="Contoh: 75000"
@@ -754,25 +799,29 @@ export default function TugasIndex({
 
                         <div className="flex items-center justify-between border-t border-line pt-4">
                             <p className="text-xs text-ink-500">
-                                {isPemeliharaanSelesai
-                                    ? '✓ Data pemeliharaan akan ditandai selesai dan tercatat di riwayat aset.'
-                                    : 'Progres pemeliharaan akan disimpan dalam status "Sedang Dikerjakan".'}
+                                {targetPemeliharaan.bisa_dikerjakan === false
+                                    ? `Menunggu tanggal jadwal pelaksanaan (${targetPemeliharaan.tanggal_jadwal}).`
+                                    : isPemeliharaanSelesai
+                                      ? '✓ Data pemeliharaan akan ditandai selesai dan tercatat di riwayat aset.'
+                                      : 'Progres pemeliharaan akan disimpan dalam status "Sedang Dikerjakan".'}
                             </p>
                             <div className="flex items-center gap-3">
                                 <SecondaryButton onClick={tutupModalPemeliharaan} disabled={formPemeliharaan.processing}>
-                                    Batal
+                                    {targetPemeliharaan.bisa_dikerjakan === false ? 'Tutup' : 'Batal'}
                                 </SecondaryButton>
-                                <PrimaryButton
-                                    type="submit"
-                                    form="form-update-pemeliharaan"
-                                    disabled={formPemeliharaan.processing}
-                                >
-                                    {formPemeliharaan.processing
-                                        ? 'Menyimpan...'
-                                        : isPemeliharaanSelesai
-                                          ? 'Selesaikan Pemeliharaan'
-                                          : 'Simpan Progres'}
-                                </PrimaryButton>
+                                {targetPemeliharaan.bisa_dikerjakan !== false && (
+                                    <PrimaryButton
+                                        type="submit"
+                                        form="form-update-pemeliharaan"
+                                        disabled={formPemeliharaan.processing}
+                                    >
+                                        {formPemeliharaan.processing
+                                            ? 'Menyimpan...'
+                                            : isPemeliharaanSelesai
+                                              ? 'Selesaikan Pemeliharaan'
+                                              : 'Simpan Progres'}
+                                    </PrimaryButton>
+                                )}
                             </div>
                         </div>
                     </div>

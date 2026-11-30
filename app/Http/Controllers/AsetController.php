@@ -663,11 +663,13 @@ class AsetController extends Controller
 
             if ($berkasUnggahan && $storedPath) {
                 $ext = strtolower((string) $berkasUnggahan->getClientOriginalExtension());
+                $jenisDokumen = $request->input('jenis_dokumen_unggah')
+                    ?: (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? 'foto' : 'bast');
                 Dokumen::query()->create([
                     'id_pengajuan' => null,
                     'id_aset' => $aset->id_aset,
                     'id_pengunggah' => $request->user()?->id_pengguna ?? User::query()->value('id_pengguna'),
-                    'jenis_dokumen' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? 'foto' : 'lainnya',
+                    'jenis_dokumen' => $jenisDokumen,
                     'nama_file' => $berkasUnggahan->getClientOriginalName(),
                     'path_file' => $storedPath,
                     'tanggal_unggah' => now(),
@@ -878,16 +880,29 @@ class AsetController extends Controller
         });
     }
 
-    public function edit(Aset $aset): Response
+    public function edit(Request $request, Aset $aset): Response
     {
         $aset->load(['kategori', 'penempatanAktif.ruangan', 'dokumen']);
         $meta = $aset->metaPerolehan();
         $namaRuangan = $aset->penempatanAktif?->ruangan?->nama_ruangan
             ?? $aset->penempatanAktif?->ruangan?->nomor_ruangan
             ?? 'Belum ditempatkan';
+        $fokus = (string) $request->query('fokus', '');
+
+        $alasanDefault = match ($fokus) {
+            'nomor_seri' => 'Melengkapi nomor seri fisik unit hasil rekonsiliasi inventaris.',
+            'dokumen_bast' => 'Mengunggah dokumen BAST perolehan aset hasil rekonsiliasi inventaris.',
+            'penempatan' => 'Menetapkan ruangan dan penanggung jawab aktif hasil rekonsiliasi inventaris.',
+            'status_aset' => 'Menyesuaikan status operasional aset dengan tiket perbaikan aktif.',
+            'kondisi' => 'Memperbarui kondisi fisik aset hasil pemeriksaan rekonsiliasi.',
+            default => $aset->kode_aset === 'FTI-2023-0042'
+                ? 'Pembaruan kondisi setelah laporan gangguan lampu proyektor, mengacu PRB-2026-0031.'
+                : '',
+        };
 
         return Inertia::render('Aset/Form', [
             'mode' => 'edit',
+            'fokus' => $fokus,
             'aset' => [
                 'id_aset' => $aset->id_aset,
                 'kode_aset' => $aset->kode_aset,
@@ -912,9 +927,7 @@ class AsetController extends Controller
                 'id_ruangan' => $aset->penempatanAktif?->id_ruangan ?? '',
                 'id_pengguna_pj' => $aset->penempatanAktif?->id_pengguna_pj ?? '',
                 'keterangan_penempatan' => $aset->penempatanAktif?->keterangan ?? '',
-                'alasan_default' => $aset->kode_aset === 'FTI-2023-0042'
-                    ? 'Pembaruan kondisi setelah laporan gangguan lampu proyektor, mengacu PRB-2026-0031.'
-                    : '',
+                'alasan_default' => $alasanDefault,
                 'riwayat_perubahan' => $this->bangunRiwayatPerubahan($aset),
                 'dokumen_sumber' => $this->formatDokumenAset($aset),
             ],
@@ -985,11 +998,13 @@ class AsetController extends Controller
 
             if ($berkasUnggahan && $storedPath) {
                 $ext = strtolower((string) $berkasUnggahan->getClientOriginalExtension());
+                $jenisDokumen = $request->input('jenis_dokumen_unggah')
+                    ?: (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? 'foto' : 'bast');
                 Dokumen::query()->create([
                     'id_pengajuan' => null,
                     'id_aset' => $aset->id_aset,
                     'id_pengunggah' => $request->user()?->id_pengguna ?? User::query()->value('id_pengguna'),
-                    'jenis_dokumen' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) ? 'foto' : 'lainnya',
+                    'jenis_dokumen' => $jenisDokumen,
                     'nama_file' => $berkasUnggahan->getClientOriginalName(),
                     'path_file' => $storedPath,
                     'tanggal_unggah' => now(),
@@ -1036,6 +1051,12 @@ class AsetController extends Controller
                 ], JSON_UNESCAPED_UNICODE)
             );
         });
+
+        if ($request->boolean('dari_rekonsiliasi')) {
+            return redirect()
+                ->route('laporan.index')
+                ->with('status', "Tindak lanjut rekonsiliasi untuk aset {$aset->kode_aset} ({$aset->nama_barang}) berhasil disimpan.");
+        }
 
         return redirect()
             ->route('aset.show', $aset->id_aset)

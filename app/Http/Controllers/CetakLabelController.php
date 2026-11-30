@@ -32,10 +32,15 @@ class CetakLabelController extends Controller
             ->with([
                 'kategori:id_kategori,kode_kategori,nama_kategori',
                 'penempatanAktif.ruangan.gedung',
+                'penempatanAktif.ruangan.unit',
                 'penempatanAktif.penanggungJawab:id_pengguna,nama_lengkap,nip',
+                'penempatan' => fn ($q) => $q->with([
+                    'ruangan.gedung',
+                    'penanggungJawab:id_pengguna,nama_lengkap',
+                ])->orderByDesc('tanggal_mulai')->orderByDesc('id_penempatan'),
                 'perbaikan' => fn ($q) => $q->with(['pengajuan:id_pengajuan,nomor_pengajuan,tanggal_pengajuan', 'teknisi:id_pengguna,nama_lengkap', 'vendor:id_vendor,nama_vendor'])
                     ->orderByDesc('id_item_perbaikan'),
-                'pemeliharaan' => fn ($q) => $q->orderByDesc('tanggal_jadwal')->orderByDesc('id_pemeliharaan'),
+                'pemeliharaan' => fn ($q) => $q->with('vendor:id_vendor,nama_vendor')->orderByDesc('tanggal_jadwal')->orderByDesc('id_pemeliharaan'),
             ])
             ->when($filter['q'] ?? null, function ($q, string $keyword) {
                 $q->where(function ($w) use ($keyword) {
@@ -54,18 +59,31 @@ class CetakLabelController extends Controller
             ->when($filter['status'] ?? null, fn ($q, $status) => $q->where('status_aset', $status))
             ->orderBy('kode_aset');
 
+        $hostUrl = $request->getSchemeAndHttpHost();
+        if (in_array($request->getHost(), ['127.0.0.1', 'localhost'], true)) {
+            $lanIp = self::deteksiIpLokal();
+            if ($lanIp) {
+                $port = $request->getPort();
+                $hostUrl = $request->getScheme().'://'.$lanIp.($port && ! in_array($port, [80, 443], true) ? ':'.$port : '');
+            }
+        }
+
         $daftarAset = $query
             ->paginate(50)
             ->withQueryString()
-            ->through(function (Aset $aset) {
+            ->through(function (Aset $aset) use ($hostUrl) {
                 $ruangan = $aset->penempatanAktif?->ruangan;
                 $lokasiStr = $ruangan
                     ? "{$ruangan->kodeRuangan()} • ".($ruangan->nama_ruangan ?: "Ruangan {$ruangan->nomor_ruangan}")
-                    : 'FTI-201 • Lab. Sistem Informasi';
+                    : 'SI-202 • Lab System Enterprise';
+                $gedungStr = $ruangan?->gedung?->nama_gedung ?? 'Gedung Fakultas Teknologi Informasi';
+                $lantaiStr = $ruangan?->lantai ? "Lantai {$ruangan->lantai}" : 'Lantai 2';
+                $unitStr = $ruangan?->unit?->nama_unit ?? 'Departemen Sistem Informasi';
 
                 $pjNama = $aset->penempatanAktif?->penanggungJawab?->nama_lengkap ?: 'Belum ditetapkan';
                 $kondisiLabel = AsetController::labelKondisi($aset->kondisi);
                 $statusLabel = AsetController::labelStatus($aset->status_aset);
+                $kategoriNama = $aset->kategori?->nama_kategori ?? '-';
 
                 $perbaikanTerakhir = $aset->perbaikan->first();
                 $ringkasanPerbaikan = 'Tidak ada riwayat perbaikan';
@@ -75,16 +93,67 @@ class CetakLabelController extends Controller
                     $ringkasanPerbaikan = "{$noPrb} ({$lblPrb})";
                 }
 
-                $urlScan = route('label.scan', $aset->kode_aset);
+                // 3. Susun daftar Riwayat Perbaikan & Pemeliharaan (maks 3 terbaru agar QR tetap tajam & mudah dipindai)
+                $barisPerbaikan = [];
+                foreach ($aset->perbaikan->take(2) as $prb) {
+                    $tglPrb = ($prb->tanggal_mulai ?? $prb->pengajuan?->tanggal_pengajuan)?->format('d/m/Y') ?? '-';
+                    $pelaksanaPrb = $prb->teknisi?->nama_lengkap ?? $prb->vendor?->nama_vendor ?? 'Belum ditugaskan';
+                    $statusPrb = self::labelStatusPerbaikan($prb->status_perbaikan);
+                    $keluhanPrb = $prb->deskripsi_kerusakan ?: '-';
+                    $barisPerbaikan[] = "- [Perbaikan {$tglPrb}] {$keluhanPrb} | Teknisi: {$pelaksanaPrb} | Status: {$statusPrb}";
+                }
+                foreach ($aset->pemeliharaan->take(1) as $pml) {
+                    $tglPml = ($pml->tanggal_pelaksanaan ?? $pml->tanggal_jadwal)?->format('d/m/Y') ?? '-';
+                    $pelaksanaPml = $pml->vendor?->nama_vendor ?? 'Teknisi Internal FTI';
+                    $statusPml = ucfirst((string) ($pml->status_pemeliharaan ?? 'Terjadwal'));
+                    $ketPml = $pml->keterangan ?? $pml->jenis_pemeliharaan ?? 'Pemeliharaan berkala';
+                    $barisPerbaikan[] = "- [Pemeliharaan {$tglPml}] {$ketPml} | Pelaksana: {$pelaksanaPml} | Status: {$statusPml}";
+                }
+                if ($barisPerbaikan === []) {
+                    $barisPerbaikan[] = '- Belum ada riwayat kerusakan / perbaikan';
+                }
+
+                // 4. Susun daftar Riwayat Penempatan & Mutasi Ruangan (maks 3 terbaru)
+                $barisPenempatan = [];
+                foreach ($aset->penempatan->take(3) as $pen) {
+                    $namaRuangPen = $pen->ruangan
+                        ? "{$pen->ruangan->kodeRuangan()} ({$pen->ruangan->nama_ruangan})"
+                        : '-';
+                    $pjPen = $pen->penanggungJawab?->nama_lengkap ?? 'Belum ditetapkan';
+                    $tglMulaiPen = $pen->tanggal_mulai?->format('d/m/Y') ?? '-';
+                    $tglSelesaiPen = $pen->tanggal_selesai ? $pen->tanggal_selesai->format('d/m/Y') : 'Sekarang';
+                    $barisPenempatan[] = "- {$tglMulaiPen} s/d {$tglSelesaiPen}: {$namaRuangPen} | PJ: {$pjPen}";
+                }
+                if ($barisPenempatan === []) {
+                    $barisPenempatan[] = "- Sekarang: {$lokasiStr} | PJ: {$pjNama}";
+                }
+
+                $pathScan = route('label.scan', $aset->kode_aset, false);
+                $urlScanLokal = route('label.scan', $aset->kode_aset);
+                $urlScanHp = rtrim($hostUrl, '/').$pathScan;
+
                 $qrRingkasan = implode("\n", [
-                    'SIM ASET FTI UNAND',
-                    "Kode: {$aset->kode_aset}",
-                    "Nama: {$aset->nama_barang}",
-                    "Kondisi: {$kondisiLabel} | Status: {$statusLabel}",
-                    "Lokasi: {$lokasiStr}",
-                    "PJ: {$pjNama}",
-                    "Perbaikan: {$ringkasanPerbaikan}",
-                    "Riwayat: {$urlScan}",
+                    '1. IDENTITAS & KONDISI ASET',
+                    "Kode Aset : {$aset->kode_aset}",
+                    "Nama Aset : {$aset->nama_barang}",
+                    'Merek/Tipe: '.($aset->merek_tipe ?: '-'),
+                    'No. Seri  : '.($aset->nomor_seri ?: '-'),
+                    "Kategori  : {$kategoriNama}",
+                    'Tahun     : '.($aset->tahun_perolehan ?: '-'),
+                    "Kondisi   : {$kondisiLabel}",
+                    "Status    : {$statusLabel}",
+                    '',
+                    '2. LOKASI & PENANGGUNG JAWAB SAAT INI',
+                    "Ruangan   : {$lokasiStr}",
+                    "Gedung    : {$gedungStr} ({$lantaiStr})",
+                    "Unit      : {$unitStr}",
+                    "PJ Aset   : {$pjNama}",
+                    '',
+                    '3. RIWAYAT PERBAIKAN & PEMELIHARAAN',
+                    ...$barisPerbaikan,
+                    '',
+                    '4. RIWAYAT PENEMPATAN & MUTASI RUANGAN',
+                    ...$barisPenempatan,
                 ]);
 
                 return [
@@ -98,7 +167,7 @@ class CetakLabelController extends Controller
                     'kondisi_label' => $kondisiLabel,
                     'status_aset' => $aset->status_aset,
                     'status_label' => $statusLabel,
-                    'kategori' => $aset->kategori?->nama_kategori ?? '-',
+                    'kategori' => $kategoriNama,
                     'kode_kategori' => $aset->kategori?->kode_kategori ?? '-',
                     'id_ruangan' => $ruangan?->id_ruangan,
                     'lokasi' => $lokasiStr,
@@ -106,7 +175,9 @@ class CetakLabelController extends Controller
                     'perbaikan_terakhir' => $ringkasanPerbaikan,
                     'jumlah_perbaikan' => $aset->perbaikan->count(),
                     'jumlah_pemeliharaan' => $aset->pemeliharaan->count(),
-                    'url_scan' => $urlScan,
+                    'url_scan' => $pathScan,
+                    'url_scan_hp' => $urlScanHp,
+                    'url_scan_lokal' => $urlScanLokal,
                     'qr_ringkasan' => $qrRingkasan,
                 ];
             });
@@ -375,5 +446,33 @@ class CetakLabelController extends Controller
             'ditolak' => 'bahaya',
             default => 'netral',
         };
+    }
+
+    /**
+     * Deteksi alamat IPv4 jaringan lokal (Wi-Fi/LAN) laptop agar URL QR dapat dibuka dari HP di jaringan yang sama.
+     */
+    private static function deteksiIpLokal(): ?string
+    {
+        $hostname = @gethostname();
+        if (! $hostname) {
+            return null;
+        }
+
+        $daftarIp = @gethostbynamel($hostname);
+        if (! is_array($daftarIp)) {
+            return null;
+        }
+
+        foreach ($daftarIp as $ip) {
+            if (
+                filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                && ! str_starts_with($ip, '127.')
+                && ! str_starts_with($ip, '169.254.')
+            ) {
+                return $ip;
+            }
+        }
+
+        return null;
     }
 }

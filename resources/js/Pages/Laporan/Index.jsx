@@ -789,12 +789,22 @@ export default function Index({
 
                         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                             {peranKonteks === 'operator' && itemSelisihTerpilih.href ? (
-                                <Link
-                                    href={itemSelisihTerpilih.href}
-                                    className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline"
-                                >
-                                    Buka di Master Aset / Lokasi →
-                                </Link>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <Link
+                                        href={itemSelisihTerpilih.href}
+                                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700"
+                                    >
+                                        {itemSelisihTerpilih.label_tautan || 'Atasi Masalah Sekarang →'}
+                                    </Link>
+                                    {itemSelisihTerpilih.href_alternatif && (
+                                        <Link
+                                            href={itemSelisihTerpilih.href_alternatif}
+                                            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline"
+                                        >
+                                            {itemSelisihTerpilih.label_alternatif || 'Buka Modul Terkait →'}
+                                        </Link>
+                                    )}
+                                </div>
                             ) : (
                                 <span />
                             )}
@@ -803,12 +813,12 @@ export default function Index({
                                 <SecondaryButton onClick={() => setItemSelisihTerpilih(null)}>
                                     Tutup
                                 </SecondaryButton>
-                                <PrimaryButton
+                                <SecondaryButton
                                     onClick={() => handleSetujuiPenyesuaian(itemSelisihTerpilih)}
-                                    className="bg-brand-700 hover:bg-brand-800 text-xs px-4 py-2"
+                                    className="text-xs px-3 py-2"
                                 >
-                                    Tandai Selesai
-                                </PrimaryButton>
+                                    Tandai Selesai Sementara
+                                </SecondaryButton>
                             </div>
                         </div>
                     </div>

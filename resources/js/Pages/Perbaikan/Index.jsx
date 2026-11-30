@@ -329,12 +329,6 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                                         <span className="font-semibold text-ink-900">Pelaksana Ditugaskan:</span>
                                         <span className="font-medium text-brand-700">{targetItem.pelaksana}</span>
                                     </div>
-                                    {targetItem.perlu_vendor && targetItem.harga_penawaran > 0 && (
-                                        <div className="flex justify-between items-center border-b border-line pb-2">
-                                            <span className="font-semibold text-ink-900">Harga Penawaran Vendor:</span>
-                                            <span className="font-medium text-ink-900">{formatRupiah(targetItem.harga_penawaran)}</span>
-                                        </div>
-                                    )}
                                     {targetItem.hasil_pemeriksaan && (
                                         <div>
                                             <span className="font-medium text-ink-500 block">Analisis / Hasil Pemeriksaan Teknisi:</span>
@@ -447,19 +441,25 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                                             </Field>
 
                                             <Field
-                                                label="Harga Penawaran Vendor (Opsional)"
-                                                htmlFor="harga_penawaran"
-                                                error={formTugaskan.errors.harga_penawaran}
+                                                label="Teknisi Penanggung Jawab (Pendamping Vendor)"
+                                                htmlFor="id_teknisi_vendor"
+                                                error={formTugaskan.errors.id_teknisi}
+                                                petunjuk="Teknisi yang ditugaskan mengawasi pengerjaan vendor dan menginput hasil perbaikannya di halaman Teknisi."
                                             >
-                                                <TextInput
-                                                    id="harga_penawaran"
-                                                    type="number"
-                                                    min="0"
+                                                <SelectInput
+                                                    id="id_teknisi_vendor"
                                                     className="block w-full"
-                                                    value={formTugaskan.data.harga_penawaran}
-                                                    onChange={(e) => formTugaskan.setData('harga_penawaran', e.target.value)}
-                                                    placeholder="Contoh: 1250000"
-                                                />
+                                                    value={formTugaskan.data.id_teknisi}
+                                                    onChange={(e) => formTugaskan.setData('id_teknisi', e.target.value)}
+                                                    required
+                                                >
+                                                    <option value="">-- Pilih teknisi penanggung jawab --</option>
+                                                    {daftarTeknisi.map((t) => (
+                                                        <option key={t.id_pengguna} value={t.id_pengguna}>
+                                                            {t.nama_lengkap} (NIP: {t.nip || '-'})
+                                                        </option>
+                                                    ))}
+                                                </SelectInput>
                                             </Field>
                                         </div>
                                     )}

@@ -169,6 +169,8 @@ export default function Riwayat({ daftarPengajuan, filters }) {
                             <option value="">Semua jenis usulan</option>
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
+                            <option value="mutasi">Mutasi Aset</option>
+                            <option value="penghapusan">Penghapusan Aset</option>
                         </SelectInput>
 
                         <SelectInput value={status} onChange={(e) => setStatus(e.target.value)} className="text-xs">

@@ -8,6 +8,7 @@ import Card, { IsiKartu } from '@/Components/ui/Card';
 import Field from '@/Components/ui/Field';
 import InfoList from '@/Components/ui/InfoList';
 import PageHeader from '@/Components/ui/PageHeader';
+import SearchInput from '@/Components/ui/SearchInput';
 import SelectInput from '@/Components/ui/SelectInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
@@ -37,6 +38,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
     const [aksiAktif, setAksiAktif] = useState(null);
     const [modalErrorBuka, setModalErrorBuka] = useState(false);
     const [daftarError, setDaftarError] = useState([]);
+    const [cariAset, setCariAset] = useState('');
 
     const { data, setData, post, processing, errors, transform } = useForm({
         aksi: 'diajukan',
@@ -295,8 +297,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                             </Field>
 
                             {/* Pilihan Aset Unit */}
-                            <div className="border-t border-line pt-4">
-                                <div className="mb-2 flex items-center justify-between">
+                            <div className="border-t border-line pt-4 space-y-2.5">
+                                <div className="flex items-center justify-between">
                                     <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
                                         Pilih aset unit ({daftarAset.length} aset aktif tersedia) <span className="text-bahaya-600">*</span>
                                     </label>
@@ -305,13 +307,28 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                     </span>
                                 </div>
 
+                                {daftarAset.length > 0 && (
+                                    <SearchInput
+                                        value={cariAset}
+                                        onChange={(e) => setCariAset(e.target.value)}
+                                        placeholder="Cari kode aset, nama barang, kondisi, atau ruangan..."
+                                    />
+                                )}
+
                                 {daftarAset.length === 0 ? (
                                     <div className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-ink-500">
                                         Tidak ada aset aktif berpenempatan yang ditemukan pada unit kerja Anda yang dapat diajukan penghapusan saat ini.
                                     </div>
                                 ) : (
                                     <div className="max-h-60 overflow-y-auto rounded-lg border border-line divide-y divide-line bg-surface/50">
-                                        {daftarAset.map((aset) => {
+                                        {daftarAset
+                                            .filter((aset) => {
+                                                const kw = cariAset.trim().toLowerCase();
+                                                if (!kw) return true;
+                                                const teks = `${aset.kode_aset} ${aset.nama_barang} ${aset.kategori ?? ''} ${aset.kondisi ?? ''} ${aset.ruangan_nama ?? ''}`.toLowerCase();
+                                                return teks.includes(kw);
+                                            })
+                                            .map((aset) => {
                                             const terpilih = data.selected_assets.includes(aset.id_aset);
                                             return (
                                                 <div

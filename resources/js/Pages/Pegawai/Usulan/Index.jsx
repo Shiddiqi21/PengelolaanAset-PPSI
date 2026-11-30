@@ -10,12 +10,12 @@ import EmptyState from '@/Components/ui/EmptyState';
 import Field from '@/Components/ui/Field';
 import InfoList from '@/Components/ui/InfoList';
 import PageHeader from '@/Components/ui/PageHeader';
+import SearchInput from '@/Components/ui/SearchInput';
 import SelectInput from '@/Components/ui/SelectInput';
 import TautanAksi from '@/Components/ui/TautanAksi';
-import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 function formatRupiah(angka) {
     return new Intl.NumberFormat('id-ID', {
@@ -34,19 +34,35 @@ function formatUkuranBerkas(bytes) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
+const templatePerbaikanItem = {
+    id_aset: '',
+    tingkat_kerusakan: 'kurang_baik',
+    deskripsi_kerusakan: '',
+    lokasi_fisik: '',
+    foto_kerusakan: null,
+};
+
 export default function Index({
     pegawai,
     kepalaUnit,
     kategoriAset = [],
     ruanganUnit = [],
     asetUnit = [],
+    daftarRuangan = [],
+    daftarPengguna = [],
     riwayatUsulan = [],
 }) {
     const berkasInputRef = useRef(null);
+    const berkasMutasiInputRef = useRef(null);
+    const berkasPenghapusanInputRef = useRef(null);
+    const fotoPerbaikanRefs = useRef({});
+    const [previewsPerbaikan, setPreviewsPerbaikan] = useState({});
     const [jenisForm, setJenisForm] = useState('pengadaan');
     const [konfirmasiKirim, setKonfirmasiKirim] = useState(null);
+    const [cariAsetMutasi, setCariAsetMutasi] = useState('');
+    const [cariAsetPenghapusan, setCariAsetPenghapusan] = useState('');
 
-    // Form Usulan Pengadaan ke Kepala Unit (SAMA PERSIS dengan Form Pengajuan Pengadaan)
+    // 1. Form Usulan Pengadaan ke Kepala Unit
     const formPengadaan = useForm({
         perihal: '',
         sumber_dana: 'RKAT FTI 2026',
@@ -64,14 +80,39 @@ export default function Index({
         lampiran: [],
     });
 
-    // Form Usulan Perbaikan ke Kepala Unit
+    // 2. Form Usulan Perbaikan ke Kepala Unit (Multi-Aset & Foto Kerusakan)
     const formPerbaikan = useForm({
-        id_aset: '',
-        tingkat_kerusakan: 'kurang_baik',
-        deskripsi_kerusakan: '',
-        lokasi_fisik: '',
+        items: [{ ...templatePerbaikanItem }],
+        keterangan: '',
     });
 
+    // 3. Form Usulan Mutasi ke Kepala Unit
+    const hariIni = new Date().toISOString().split('T')[0];
+    const formMutasi = useForm({
+        perihal: '',
+        jenis_mutasi: 'Antarruangan dalam fakultas',
+        tanggal_mutasi: hariIni,
+        alasan_mutasi: '',
+        selected_assets: [],
+        id_ruangan_tujuan: '',
+        id_pengguna_pj_tujuan: '',
+        items: [],
+        lampiran: [],
+    });
+
+    // 4. Form Usulan Penghapusan ke Kepala Unit
+    const formPenghapusan = useForm({
+        perihal: '',
+        dasar_usulan: 'Rusak berat / tidak ekonomis',
+        alasan_penghapusan: '',
+        selected_assets: [],
+        items: [],
+        lampiran: [],
+    });
+
+    // ─────────────────────────────────────────────────────────────
+    // HANDLER PENGADAAN
+    // ─────────────────────────────────────────────────────────────
     const tambahBarang = () => {
         formPengadaan.setData('items', [
             ...formPengadaan.data.items,
@@ -136,6 +177,95 @@ export default function Index({
         });
     };
 
+    // ─────────────────────────────────────────────────────────────
+    // HANDLER PERBAIKAN (MULTI-ASET & FOTO)
+    // ─────────────────────────────────────────────────────────────
+    const asetPerbaikanTerpilihIds = useMemo(() => {
+        return formPerbaikan.data.items.map((it) => String(it.id_aset)).filter(Boolean);
+    }, [formPerbaikan.data.items]);
+
+    const getAsetById = (id) => {
+        if (!id) return null;
+        return asetUnit.find((a) => String(a.id_aset) === String(id)) ?? null;
+    };
+
+    const tambahItemPerbaikan = () => {
+        formPerbaikan.setData('items', [...formPerbaikan.data.items, { ...templatePerbaikanItem }]);
+    };
+
+    const hapusItemPerbaikan = (index) => {
+        if (formPerbaikan.data.items.length <= 1) return;
+
+        if (previewsPerbaikan[index]?.url) {
+            URL.revokeObjectURL(previewsPerbaikan[index].url);
+        }
+
+        setPreviewsPerbaikan((prev) => {
+            const next = {};
+            let newIdx = 0;
+            formPerbaikan.data.items.forEach((_, i) => {
+                if (i !== index) {
+                    if (prev[i]) next[newIdx] = prev[i];
+                    newIdx++;
+                }
+            });
+            return next;
+        });
+
+        formPerbaikan.setData(
+            'items',
+            formPerbaikan.data.items.filter((_, i) => i !== index)
+        );
+    };
+
+    const updateItemPerbaikan = (index, field, value) => {
+        const newItems = [...formPerbaikan.data.items];
+        newItems[index] = { ...newItems[index], [field]: value };
+        formPerbaikan.setData('items', newItems);
+    };
+
+    const tanganiPilihFotoPerbaikan = (index, e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (!['image/jpeg', 'image/png', 'image/jpg', 'image/webp'].includes(file.type)) {
+            alert('Format berkas harus berupa gambar (JPG, PNG, atau WEBP).');
+            return;
+        }
+
+        if (file.size > 2 * 1024 * 1024) {
+            alert('Ukuran berkas melebihi batas maksimal 2 MB.');
+            return;
+        }
+
+        updateItemPerbaikan(index, 'foto_kerusakan', file);
+        setPreviewsPerbaikan((prev) => ({
+            ...prev,
+            [index]: {
+                url: URL.createObjectURL(file),
+                name: file.name,
+                size: file.size,
+            },
+        }));
+    };
+
+    const hapusFotoPerbaikan = (index) => {
+        updateItemPerbaikan(index, 'foto_kerusakan', null);
+        setPreviewsPerbaikan((prev) => {
+            const next = { ...prev };
+            if (next[index]?.url) URL.revokeObjectURL(next[index].url);
+            delete next[index];
+            return next;
+        });
+        if (fotoPerbaikanRefs.current[index]) {
+            fotoPerbaikanRefs.current[index].value = '';
+        }
+    };
+
+    const getErrorPerbaikan = (index, field) => {
+        return formPerbaikan.errors[`items.${index}.${field}`] || (index === 0 ? formPerbaikan.errors[field] : null);
+    };
+
     const kirimUsulanPerbaikan = (e) => {
         e.preventDefault();
         setKonfirmasiKirim('perbaikan');
@@ -143,10 +273,147 @@ export default function Index({
 
     const eksekusiKirimPerbaikan = () => {
         formPerbaikan.post(route('pegawai.usulan.perbaikan.store'), {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 setKonfirmasiKirim(null);
                 formPerbaikan.reset();
+                Object.values(previewsPerbaikan).forEach((p) => {
+                    if (p?.url) URL.revokeObjectURL(p.url);
+                });
+                setPreviewsPerbaikan({});
+            },
+            onError: () => setKonfirmasiKirim(null),
+        });
+    };
+
+    // ─────────────────────────────────────────────────────────────
+    // HANDLER MUTASI
+    // ─────────────────────────────────────────────────────────────
+    const asetUnitTersaringMutasi = useMemo(() => {
+        const kw = cariAsetMutasi.trim().toLowerCase();
+        if (!kw) return asetUnit;
+        return asetUnit.filter((a) => {
+            const teks = `${a.kode_aset} ${a.nama_barang} ${a.merek_tipe ?? ''} ${a.kategori ?? ''} ${a.ruangan_asal_nama ?? a.lokasi ?? ''} ${a.pj_asal_nama ?? ''}`.toLowerCase();
+            return teks.includes(kw);
+        });
+    }, [asetUnit, cariAsetMutasi]);
+
+    const asetMutasiTerpilihList = useMemo(() => {
+        return asetUnit.filter((a) => formMutasi.data.selected_assets.includes(a.id_aset));
+    }, [asetUnit, formMutasi.data.selected_assets]);
+
+    const handleToggleAsetMutasi = (idAset) => {
+        const sudahAda = formMutasi.data.selected_assets.includes(idAset);
+        const baru = sudahAda
+            ? formMutasi.data.selected_assets.filter((id) => id !== idAset)
+            : [...formMutasi.data.selected_assets, idAset];
+        formMutasi.setData('selected_assets', baru);
+    };
+
+    const handlePilihBerkasMutasi = (e) => {
+        const berkasBaru = Array.from(e.target.files || []);
+        if (berkasBaru.length > 0) {
+            formMutasi.setData('lampiran', [...formMutasi.data.lampiran, ...berkasBaru]);
+        }
+        if (berkasMutasiInputRef.current) {
+            berkasMutasiInputRef.current.value = '';
+        }
+    };
+
+    const hapusBerkasMutasi = (indeks) => {
+        formMutasi.setData(
+            'lampiran',
+            formMutasi.data.lampiran.filter((_, i) => i !== indeks)
+        );
+    };
+
+    const kirimUsulanMutasi = (e) => {
+        e.preventDefault();
+        setKonfirmasiKirim('mutasi');
+    };
+
+    const eksekusiKirimMutasi = () => {
+        const itemsPayload = formMutasi.data.selected_assets.map((idAset) => ({
+            id_aset: idAset,
+            id_ruangan_tujuan: formMutasi.data.id_ruangan_tujuan ? Number(formMutasi.data.id_ruangan_tujuan) : '',
+            id_pengguna_pj_tujuan: formMutasi.data.id_pengguna_pj_tujuan ? Number(formMutasi.data.id_pengguna_pj_tujuan) : null,
+        }));
+
+        formMutasi.transform((curr) => ({
+            ...curr,
+            items: itemsPayload,
+        }));
+
+        formMutasi.post(route('pegawai.usulan.mutasi.store'), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setKonfirmasiKirim(null);
+                formMutasi.reset();
+            },
+            onError: () => setKonfirmasiKirim(null),
+        });
+    };
+
+    // ─────────────────────────────────────────────────────────────
+    // HANDLER PENGHAPUSAN
+    // ─────────────────────────────────────────────────────────────
+    const asetUnitTersaringPenghapusan = useMemo(() => {
+        const kw = cariAsetPenghapusan.trim().toLowerCase();
+        if (!kw) return asetUnit;
+        return asetUnit.filter((a) => {
+            const teks = `${a.kode_aset} ${a.nama_barang} ${a.merek_tipe ?? ''} ${a.kategori ?? ''} ${a.kondisi ?? ''} ${a.ruangan_asal_nama ?? a.lokasi ?? ''}`.toLowerCase();
+            return teks.includes(kw);
+        });
+    }, [asetUnit, cariAsetPenghapusan]);
+
+    const handleToggleAsetPenghapusan = (idAset) => {
+        const sudahAda = formPenghapusan.data.selected_assets.includes(idAset);
+        const baru = sudahAda
+            ? formPenghapusan.data.selected_assets.filter((id) => id !== idAset)
+            : [...formPenghapusan.data.selected_assets, idAset];
+        formPenghapusan.setData('selected_assets', baru);
+    };
+
+    const handlePilihBerkasPenghapusan = (e) => {
+        const berkasBaru = Array.from(e.target.files || []);
+        if (berkasBaru.length > 0) {
+            formPenghapusan.setData('lampiran', [...formPenghapusan.data.lampiran, ...berkasBaru]);
+        }
+        if (berkasPenghapusanInputRef.current) {
+            berkasPenghapusanInputRef.current.value = '';
+        }
+    };
+
+    const hapusBerkasPenghapusan = (indeks) => {
+        formPenghapusan.setData(
+            'lampiran',
+            formPenghapusan.data.lampiran.filter((_, i) => i !== indeks)
+        );
+    };
+
+    const kirimUsulanPenghapusan = (e) => {
+        e.preventDefault();
+        setKonfirmasiKirim('penghapusan');
+    };
+
+    const eksekusiKirimPenghapusan = () => {
+        const itemsPayload = formPenghapusan.data.selected_assets.map((idAset) => ({
+            id_aset: idAset,
+        }));
+
+        formPenghapusan.transform((curr) => ({
+            ...curr,
+            items: itemsPayload,
+        }));
+
+        formPenghapusan.post(route('pegawai.usulan.penghapusan.store'), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: () => {
+                setKonfirmasiKirim(null);
+                formPenghapusan.reset();
             },
             onError: () => setKonfirmasiKirim(null),
         });
@@ -165,6 +432,9 @@ export default function Index({
 
     const ruanganTerpilih = ruanganUnit.find(
         (r) => String(r.id_ruangan) === String(formPengadaan.data.id_ruangan)
+    );
+    const ruanganTujuanMutasi = daftarRuangan.find(
+        (r) => String(r.id_ruangan) === String(formMutasi.data.id_ruangan_tujuan)
     );
 
     const langkah1Lengkap = Boolean(
@@ -192,7 +462,16 @@ export default function Index({
             render: (b) => (
                 <div>
                     <p className="font-mono text-sm font-semibold text-ink-900">{b.nomor_pengajuan}</p>
-                    <Badge nada={b.jenis_pengajuan === 'pengadaan' ? 'info' : 'peringatan'} className="mt-0.5">
+                    <Badge
+                        nada={
+                            b.jenis_pengajuan === 'pengadaan'
+                                ? 'info'
+                                : b.jenis_pengajuan === 'mutasi'
+                                  ? 'netral'
+                                  : 'peringatan'
+                        }
+                        className="mt-0.5"
+                    >
                         {b.jenis_label}
                     </Badge>
                 </div>
@@ -233,10 +512,10 @@ export default function Index({
 
             <PageHeader
                 breadcrumb={['FTI', 'Usulan aset ke unit']}
-                judul="Usulan pengadaan & perbaikan aset ke Kepala Unit"
-                deskripsi="Pengusulan kebutuhan aset baru atau perbaikan aset kepada Kepala Unit / Departemen untuk ditampung dan diajukan ke tingkat Fakultas."
+                judul="Usulan pengadaan, perbaikan, mutasi & penghapusan aset ke Kepala Unit"
+                deskripsi="Pengusulan kebutuhan aset baru, perbaikan aset, mutasi ruangan/PJ, atau penghapusan aset kepada Kepala Unit / Departemen untuk ditampung dan diajukan ke tingkat Fakultas."
             >
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
                         onClick={() => setJenisForm('pengadaan')}
@@ -259,10 +538,32 @@ export default function Index({
                     >
                         Usulan Perbaikan
                     </button>
+                    <button
+                        type="button"
+                        onClick={() => setJenisForm('mutasi')}
+                        className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                            jenisForm === 'mutasi'
+                                ? 'bg-brand-600 text-white shadow-sm'
+                                : 'border border-line bg-white text-ink-700 hover:bg-surface'
+                        }`}
+                    >
+                        Usulan Mutasi
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setJenisForm('penghapusan')}
+                        className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                            jenisForm === 'penghapusan'
+                                ? 'bg-brand-600 text-white shadow-sm'
+                                : 'border border-line bg-white text-ink-700 hover:bg-surface'
+                        }`}
+                    >
+                        Usulan Penghapusan
+                    </button>
                 </div>
             </PageHeader>
 
-            {/* Indikator Sub-Langkah Pengajuan (Sama persis dengan Pengajuan Pengadaan) */}
+            {/* Indikator Sub-Langkah Pengajuan */}
             {jenisForm === 'pengadaan' && (
                 <div className="mb-6 rounded-kartu border border-line bg-white p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -351,7 +652,7 @@ export default function Index({
                 <div className="space-y-6 lg:col-span-8">
                     {jenisForm === 'pengadaan' ? (
                         <form onSubmit={kirimUsulanPengadaan} className="space-y-6">
-                            {/* 1. Kartu Informasi Kebutuhan (Sama persis dengan Pengajuan Pengadaan) */}
+                            {/* 1. Kartu Informasi Kebutuhan */}
                             <Card
                                 judul="Informasi kebutuhan"
                                 deskripsi="Identitas pengusul, unit kerja, sumber pendanaan usulan, dan alasan pengadaan aset."
@@ -455,7 +756,7 @@ export default function Index({
                                 </IsiKartu>
                             </Card>
 
-                            {/* 2. Kartu Rincian Barang yang Diusulkan (Sama persis dengan Pengajuan Pengadaan) */}
+                            {/* 2. Kartu Rincian Barang yang Diusulkan */}
                             <Card
                                 judul="Rincian barang yang diusulkan"
                                 deskripsi="Daftar spesifikasi teknis barang, jumlah unit, dan estimasi harga satuan."
@@ -613,7 +914,7 @@ export default function Index({
                                 </IsiKartu>
                             </Card>
 
-                            {/* 3. Kartu Lampiran RAB dan Dokumen (Sama persis dengan Pengajuan Pengadaan) */}
+                            {/* 3. Kartu Lampiran RAB dan Dokumen */}
                             <Card
                                 judul="Lampiran RAB dan spesifikasi"
                                 deskripsi="Unggah dokumen pendukung seperti Rencana Anggaran Biaya (RAB), brosur spesifikasi teknis, atau surat penawaran (opsional, dapat dilengkapi Kepala Unit)."
@@ -707,152 +1008,757 @@ export default function Index({
                                 </PrimaryButton>
                             </div>
                         </form>
-                    ) : (
-                        <Card
-                            judul="Formulir usulan perbaikan aset ke Kepala Unit"
-                            deskripsi={`Disampaikan kepada Kepala Unit: ${kepalaUnit?.nama_lengkap ?? pegawai.unit_nama}`}
-                        >
-                            <IsiKartu>
-                                <form onSubmit={kirimUsulanPerbaikan} className="space-y-4">
+                    ) : jenisForm === 'perbaikan' ? (
+                        <form onSubmit={kirimUsulanPerbaikan} className="space-y-6">
+                            <Card
+                                judul={`Formulir usulan perbaikan aset (${formPerbaikan.data.items.length} Barang)`}
+                                deskripsi={`Disampaikan kepada Kepala Unit: ${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}. Anda dapat mengajukan satu atau beberapa aset sekaligus beserta foto kondisi kerusakan.`}
+                            >
+                                <IsiKartu className="space-y-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+                                        <p className="text-xs text-ink-600">
+                                            Pilih aset di unit Anda yang mengalami kerusakan. Gunakan kotak pencarian pada pilihan aset untuk mencari kode atau nama barang.
+                                        </p>
+                                        <SecondaryButton
+                                            type="button"
+                                            onClick={tambahItemPerbaikan}
+                                            className="text-xs border-brand-300 text-brand-700 hover:bg-brand-50"
+                                        >
+                                            + Tambah Barang
+                                        </SecondaryButton>
+                                    </div>
+
+                                    {formPerbaikan.errors.items && (
+                                        <Alert nada="bahaya">{formPerbaikan.errors.items}</Alert>
+                                    )}
+
+                                    {formPerbaikan.data.items.map((item, idx) => {
+                                        const asetItem = getAsetById(item.id_aset);
+                                        const previewItem = previewsPerbaikan[idx];
+
+                                        return (
+                                            <div
+                                                key={idx}
+                                                className="rounded-xl border border-line bg-surface/50 p-4 shadow-sm space-y-4"
+                                            >
+                                                <div className="flex items-center justify-between border-b border-line pb-2.5">
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
+                                                            {idx + 1}
+                                                        </span>
+                                                        <span className="text-sm font-semibold text-ink-900">
+                                                            Barang #{idx + 1}
+                                                        </span>
+                                                        {asetItem && (
+                                                            <Badge nada="info">{asetItem.nama_barang}</Badge>
+                                                        )}
+                                                    </div>
+
+                                                    {formPerbaikan.data.items.length > 1 && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => hapusItemPerbaikan(idx)}
+                                                            className="text-xs font-medium text-bahaya-600 hover:underline"
+                                                        >
+                                                            Hapus Barang Ini
+                                                        </button>
+                                                    )}
+                                                </div>
+
+                                                <Field
+                                                    label={`Pilih Aset Tetap #${idx + 1}`}
+                                                    required
+                                                    error={getErrorPerbaikan(idx, 'id_aset')}
+                                                >
+                                                    <SelectInput
+                                                        value={item.id_aset}
+                                                        onChange={(e) => updateItemPerbaikan(idx, 'id_aset', e.target.value)}
+                                                        className="w-full"
+                                                        required
+                                                    >
+                                                        <option value="">-- Pilih aset di unit Anda --</option>
+                                                        {asetUnit.map((a) => {
+                                                            const sudahDipilih =
+                                                                asetPerbaikanTerpilihIds.includes(String(a.id_aset)) &&
+                                                                String(item.id_aset) !== String(a.id_aset);
+                                                            return (
+                                                                <option
+                                                                    key={a.id_aset}
+                                                                    value={a.id_aset}
+                                                                    disabled={sudahDipilih}
+                                                                >
+                                                                    [{a.kode_aset}] {a.nama_barang} ({a.merek_tipe}) — {a.lokasi}
+                                                                    {sudahDipilih ? ' (Sudah dipilih)' : ''}
+                                                                </option>
+                                                            );
+                                                        })}
+                                                    </SelectInput>
+                                                </Field>
+
+                                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                                    <Field
+                                                        label="Tingkat kerusakan"
+                                                        error={getErrorPerbaikan(idx, 'tingkat_kerusakan')}
+                                                    >
+                                                        <SelectInput
+                                                            value={item.tingkat_kerusakan}
+                                                            onChange={(e) =>
+                                                                updateItemPerbaikan(idx, 'tingkat_kerusakan', e.target.value)
+                                                            }
+                                                            className="w-full"
+                                                        >
+                                                            <option value="kurang_baik">Rusak Ringan</option>
+                                                            <option value="rusak_berat">Rusak Berat</option>
+                                                        </SelectInput>
+                                                    </Field>
+
+                                                    <Field
+                                                        label="Lokasi fisik aset saat ini (opsional)"
+                                                        error={getErrorPerbaikan(idx, 'lokasi_fisik')}
+                                                    >
+                                                        <TextInput
+                                                            value={item.lokasi_fisik}
+                                                            onChange={(e) =>
+                                                                updateItemPerbaikan(idx, 'lokasi_fisik', e.target.value)
+                                                            }
+                                                            placeholder="Contoh: Ruang Dosen SI meja 3"
+                                                            className="w-full"
+                                                        />
+                                                    </Field>
+                                                </div>
+
+                                                <Field
+                                                    label="Deskripsi gejala / kerusakan"
+                                                    required
+                                                    error={getErrorPerbaikan(idx, 'deskripsi_kerusakan')}
+                                                >
+                                                    <textarea
+                                                        rows={3}
+                                                        value={item.deskripsi_kerusakan}
+                                                        onChange={(e) =>
+                                                            updateItemPerbaikan(idx, 'deskripsi_kerusakan', e.target.value)
+                                                        }
+                                                        placeholder="Jelaskan kendala atau kerusakan pada aset tersebut..."
+                                                        className="w-full rounded-lg border-line text-sm text-ink-900 focus:border-brand-600 focus:ring-brand-600"
+                                                        required
+                                                    />
+                                                </Field>
+
+                                                {/* Unggah Foto Kondisi Kerusakan */}
+                                                <div>
+                                                    <label className="block text-xs font-semibold text-ink-800 mb-1">
+                                                        Foto Kondisi Kerusakan Barang #{idx + 1} (Opsional)
+                                                    </label>
+                                                    <input
+                                                        ref={(el) => (fotoPerbaikanRefs.current[idx] = el)}
+                                                        type="file"
+                                                        accept="image/jpeg,image/png,image/jpg,image/webp"
+                                                        onChange={(e) => tanganiPilihFotoPerbaikan(idx, e)}
+                                                        className="hidden"
+                                                    />
+
+                                                    {!previewItem ? (
+                                                        <div
+                                                            onClick={() => fotoPerbaikanRefs.current[idx]?.click()}
+                                                            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-white p-4 text-center transition hover:border-brand-500 hover:bg-brand-50/20"
+                                                        >
+                                                            <span className="text-xs font-semibold text-brand-700 hover:underline">
+                                                                + Tambah foto kondisi yang harus diperbaiki
+                                                            </span>
+                                                            <p className="mt-0.5 text-[11px] text-ink-400">
+                                                                Format: JPG, PNG, WEBP (Maks. 2 MB)
+                                                            </p>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex flex-col gap-3 rounded-lg border border-line bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                                                            <div className="flex items-center gap-3">
+                                                                <img
+                                                                    src={previewItem.url}
+                                                                    alt="Pratinjau Foto Kerusakan"
+                                                                    className="h-14 w-14 rounded-md object-cover border border-line"
+                                                                />
+                                                                <div>
+                                                                    <div className="text-xs font-medium text-ink-900 truncate max-w-xs">
+                                                                        {previewItem.name}
+                                                                    </div>
+                                                                    <div className="text-[11px] text-ink-500">
+                                                                        {formatUkuranBerkas(previewItem.size)}
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                            <SecondaryButton
+                                                                type="button"
+                                                                onClick={() => hapusFotoPerbaikan(idx)}
+                                                                className="text-xs py-1 px-2.5"
+                                                            >
+                                                                Hapus Foto
+                                                            </SecondaryButton>
+                                                        </div>
+                                                    )}
+                                                    {getErrorPerbaikan(idx, 'foto_kerusakan') && (
+                                                        <p className="mt-1 text-xs font-medium text-bahaya-600">
+                                                            {getErrorPerbaikan(idx, 'foto_kerusakan')}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+
+                                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                                        <SecondaryButton
+                                            type="button"
+                                            onClick={tambahItemPerbaikan}
+                                            className="text-xs"
+                                        >
+                                            + Tambah Barang Lainnya
+                                        </SecondaryButton>
+                                        <PrimaryButton disabled={formPerbaikan.processing}>
+                                            {formPerbaikan.processing
+                                                ? 'Mengirim ke Kepala Unit...'
+                                                : `Kirim Laporan Perbaikan (${formPerbaikan.data.items.length} Barang)`}
+                                        </PrimaryButton>
+                                    </div>
+                                </IsiKartu>
+                            </Card>
+                        </form>
+                    ) : jenisForm === 'mutasi' ? (
+                        <form onSubmit={kirimUsulanMutasi} className="space-y-6">
+                            {/* Form Usulan Mutasi ke Kepala Unit */}
+                            <Card
+                                judul="1. Identitas usulan & pemilihan aset mutasi"
+                                deskripsi={`Sampaikan usulan perpindahan ruangan atau perubahan penanggung jawab aset kepada Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}).`}
+                            >
+                                <IsiKartu className="space-y-4">
                                     <Field
-                                        label="Pilih aset yang mengalami kerusakan"
-                                        required
-                                        error={formPerbaikan.errors.id_aset}
+                                        label="Perihal usulan mutasi"
+                                        wajib
+                                        error={formMutasi.errors.perihal}
+                                        petunjuk="Contoh: Pemindahan Proyektor & PC ke Lab System Development"
                                     >
-                                        <SelectInput
-                                            value={formPerbaikan.data.id_aset}
-                                            onChange={(e) => formPerbaikan.setData('id_aset', e.target.value)}
+                                        <TextInput
+                                            value={formMutasi.data.perihal}
+                                            onChange={(e) => formMutasi.setData('perihal', e.target.value)}
+                                            placeholder="Tuliskan perihal usulan mutasi aset..."
                                             className="w-full"
                                             required
-                                        >
-                                            <option value="">-- Pilih aset di unit Anda --</option>
-                                            {asetUnit.map((a) => (
-                                                <option key={a.id_aset} value={a.id_aset}>
-                                                    [{a.kode_aset}] {a.nama_barang} — {a.lokasi}
-                                                </option>
-                                            ))}
-                                        </SelectInput>
+                                        />
                                     </Field>
 
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        <Field label="Tingkat kerusakan">
+                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                        <Field
+                                            label="Jenis mutasi"
+                                            wajib
+                                            error={formMutasi.errors.jenis_mutasi}
+                                        >
                                             <SelectInput
-                                                value={formPerbaikan.data.tingkat_kerusakan}
-                                                onChange={(e) =>
-                                                    formPerbaikan.setData('tingkat_kerusakan', e.target.value)
-                                                }
+                                                value={formMutasi.data.jenis_mutasi}
+                                                onChange={(e) => formMutasi.setData('jenis_mutasi', e.target.value)}
                                                 className="w-full"
                                             >
-                                                <option value="kurang_baik">Rusak Ringan</option>
-                                                <option value="rusak_berat">Rusak Berat</option>
+                                                <option value="Antarruangan dalam fakultas">
+                                                    Antarruangan dalam fakultas
+                                                </option>
+                                                <option value="Perubahan penanggung jawab">
+                                                    Perubahan penanggung jawab
+                                                </option>
+                                                <option value="Antarunit kerja internal FTI">
+                                                    Antarunit kerja internal FTI
+                                                </option>
                                             </SelectInput>
                                         </Field>
 
-                                        <Field label="Lokasi fisik aset saat ini (opsional)">
+                                        <Field
+                                            label="Tanggal usulan pemindahan"
+                                            wajib
+                                            error={formMutasi.errors.tanggal_mutasi}
+                                        >
                                             <TextInput
-                                                value={formPerbaikan.data.lokasi_fisik}
-                                                onChange={(e) =>
-                                                    formPerbaikan.setData('lokasi_fisik', e.target.value)
-                                                }
-                                                placeholder="Contoh: Ruang Dosen SI meja 3"
+                                                type="date"
+                                                value={formMutasi.data.tanggal_mutasi}
+                                                onChange={(e) => formMutasi.setData('tanggal_mutasi', e.target.value)}
                                                 className="w-full"
+                                                required
                                             />
                                         </Field>
                                     </div>
 
+                                    {/* Pemilihan Aset dengan Fitur Search */}
+                                    <div className="border-t border-line pt-4 space-y-2.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
+                                                Pilih aset unit ({asetUnitTersaringMutasi.length} dari {asetUnit.length} aset) <span className="text-bahaya-600">*</span>
+                                            </label>
+                                            <span className="text-xs text-ink-500">
+                                                Terpilih: <strong>{formMutasi.data.selected_assets.length}</strong> aset
+                                            </span>
+                                        </div>
+
+                                        <SearchInput
+                                            value={cariAsetMutasi}
+                                            onChange={(e) => setCariAsetMutasi(e.target.value)}
+                                            placeholder="Cari kode aset, nama barang, merek, atau ruangan..."
+                                        />
+
+                                        {formMutasi.errors.items && (
+                                            <p className="text-xs font-medium text-bahaya-600">{formMutasi.errors.items}</p>
+                                        )}
+
+                                        {asetUnitTersaringMutasi.length === 0 ? (
+                                            <div className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-ink-500">
+                                                Tidak ada aset yang cocok dengan kata kunci pencarian.
+                                            </div>
+                                        ) : (
+                                            <div className="max-h-60 overflow-y-auto rounded-lg border border-line divide-y divide-line bg-surface/50">
+                                                {asetUnitTersaringMutasi.map((aset) => {
+                                                    const terpilih = formMutasi.data.selected_assets.includes(aset.id_aset);
+                                                    return (
+                                                        <div
+                                                            key={aset.id_aset}
+                                                            onClick={() => handleToggleAsetMutasi(aset.id_aset)}
+                                                            className={`flex cursor-pointer items-center justify-between p-3 text-xs transition-colors hover:bg-brand-50/50 ${
+                                                                terpilih ? 'bg-brand-50 font-medium' : ''
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-center gap-3">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={terpilih}
+                                                                    onChange={() => {}}
+                                                                    className="rounded border-line text-brand-600 focus:ring-brand-500"
+                                                                />
+                                                                <div>
+                                                                    <div className="flex flex-wrap items-center gap-2">
+                                                                        <span className="font-semibold text-ink-900">{aset.nama_barang}</span>
+                                                                        <Badge nada="netral">{aset.kode_aset}</Badge>
+                                                                        <Badge nada="info">{aset.kategori}</Badge>
+                                                                    </div>
+                                                                    <p className="mt-0.5 text-ink-500">
+                                                                        Lokasi: <strong>{aset.ruangan_asal_nama || aset.lokasi}</strong> • PJ: {aset.pj_asal_nama || '-'}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                            <span className="text-xs text-brand-700">
+                                                                {terpilih ? '✓ Dipilih' : '+ Pilih'}
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                </IsiKartu>
+                            </Card>
+
+                            <Card
+                                judul="2. Tujuan & alasan pemindahan"
+                                deskripsi="Tentukan ruangan tujuan, penanggung jawab baru, serta alasan mutasi aset."
+                            >
+                                <IsiKartu className="space-y-4">
+                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                        <Field
+                                            label="Lokasi ruangan tujuan"
+                                            wajib
+                                            error={formMutasi.errors['items.0.id_ruangan_tujuan']}
+                                        >
+                                            <SelectInput
+                                                value={formMutasi.data.id_ruangan_tujuan}
+                                                onChange={(e) => formMutasi.setData('id_ruangan_tujuan', e.target.value)}
+                                                className="w-full"
+                                                required
+                                            >
+                                                <option value="">-- Pilih ruangan tujuan --</option>
+                                                {daftarRuangan.map((r) => (
+                                                    <option key={r.id_ruangan} value={r.id_ruangan}>
+                                                        {r.label}
+                                                    </option>
+                                                ))}
+                                            </SelectInput>
+                                        </Field>
+
+                                        <Field
+                                            label="Penanggung jawab baru (opsional)"
+                                            error={formMutasi.errors['items.0.id_pengguna_pj_tujuan']}
+                                        >
+                                            <SelectInput
+                                                value={formMutasi.data.id_pengguna_pj_tujuan}
+                                                onChange={(e) => formMutasi.setData('id_pengguna_pj_tujuan', e.target.value)}
+                                                className="w-full"
+                                            >
+                                                <option value="">-- Tetap PJ lama / Ditentukan kemudian --</option>
+                                                {daftarPengguna.map((p) => (
+                                                    <option key={p.id_pengguna} value={p.id_pengguna}>
+                                                        {p.nama_lengkap} {p.nip ? `(NIP: ${p.nip})` : ''}
+                                                    </option>
+                                                ))}
+                                            </SelectInput>
+                                        </Field>
+                                    </div>
+
                                     <Field
-                                        label="Deskripsi gejala / kerusakan"
-                                        required
-                                        error={formPerbaikan.errors.deskripsi_kerusakan}
+                                        label="Alasan & pertimbangan mutasi"
+                                        wajib
+                                        error={formMutasi.errors.alasan_mutasi}
                                     >
                                         <textarea
                                             rows={3}
-                                            value={formPerbaikan.data.deskripsi_kerusakan}
-                                            onChange={(e) =>
-                                                formPerbaikan.setData('deskripsi_kerusakan', e.target.value)
-                                            }
-                                            placeholder="Jelaskan kendala atau kerusakan pada aset tersebut..."
+                                            value={formMutasi.data.alasan_mutasi}
+                                            onChange={(e) => formMutasi.setData('alasan_mutasi', e.target.value)}
+                                            placeholder="Jelaskan kebutuhan operasional dan alasan pemindahan aset tersebut..."
                                             className="w-full rounded-lg border-line text-sm text-ink-900 focus:border-brand-600 focus:ring-brand-600"
                                             required
                                         />
                                     </Field>
 
-                                    <div className="flex justify-end pt-2">
-                                        <PrimaryButton disabled={formPerbaikan.processing}>
-                                            {formPerbaikan.processing
+                                    {/* Lampiran Pendukung Mutasi (Opsional) */}
+                                    <div>
+                                        <label className="block text-xs font-semibold text-ink-800 mb-1">
+                                            Dokumen Pendukung Mutasi (Opsional)
+                                        </label>
+                                        <input
+                                            type="file"
+                                            ref={berkasMutasiInputRef}
+                                            multiple
+                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                            onChange={handlePilihBerkasMutasi}
+                                            className="hidden"
+                                            id="unggah-lampiran-mutasi"
+                                        />
+                                        <label
+                                            htmlFor="unggah-lampiran-mutasi"
+                                            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-surface/50 p-4 text-center transition hover:border-brand-400"
+                                        >
+                                            <span className="text-xs font-semibold text-brand-600 underline">
+                                                + Pilih berkas pendukung (opsional)
+                                            </span>
+                                            <span className="mt-0.5 text-[11px] text-ink-500">
+                                                PDF, JPG, PNG, DOCX (Maks. 10 MB)
+                                            </span>
+                                        </label>
+
+                                        {formMutasi.data.lampiran.length > 0 && (
+                                            <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-white">
+                                                {formMutasi.data.lampiran.map((file, idx) => (
+                                                    <li
+                                                        key={idx}
+                                                        className="flex items-center justify-between px-3 py-2 text-xs"
+                                                    >
+                                                        <span className="truncate font-medium text-ink-900">
+                                                            {file.name}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => hapusBerkasMutasi(idx)}
+                                                            className="text-bahaya-600 hover:underline"
+                                                        >
+                                                            Hapus
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+
+                                    <div className="flex justify-end border-t border-line pt-4">
+                                        <PrimaryButton
+                                            disabled={
+                                                formMutasi.processing ||
+                                                formMutasi.data.selected_assets.length === 0 ||
+                                                !formMutasi.data.id_ruangan_tujuan
+                                            }
+                                        >
+                                            {formMutasi.processing
                                                 ? 'Mengirim ke Kepala Unit...'
-                                                : 'Kirim Laporan ke Kepala Unit'}
+                                                : `Kirim Usulan Mutasi (${formMutasi.data.selected_assets.length} Aset)`}
                                         </PrimaryButton>
                                     </div>
-                                </form>
-                            </IsiKartu>
-                        </Card>
+                                </IsiKartu>
+                            </Card>
+                        </form>
+                    ) : (
+                        <form onSubmit={kirimUsulanPenghapusan} className="space-y-6">
+                            {/* Form Usulan Penghapusan ke Kepala Unit */}
+                            <Card
+                                judul="1. Identitas usulan & pemilihan aset penghapusan"
+                                deskripsi={`Sampaikan usulan penghapusan aset yang rusak berat atau sudah tidak layak pakai kepada Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}).`}
+                            >
+                                <IsiKartu className="space-y-4">
+                                    <Field
+                                        label="Perihal usulan penghapusan"
+                                        wajib
+                                        error={formPenghapusan.errors.perihal}
+                                        petunjuk="Contoh: Usulan Penghapusan PC Rusak Berat Lab Komputer"
+                                    >
+                                        <TextInput
+                                            value={formPenghapusan.data.perihal}
+                                            onChange={(e) => formPenghapusan.setData('perihal', e.target.value)}
+                                            placeholder="Tuliskan perihal usulan penghapusan aset..."
+                                            className="w-full"
+                                            required
+                                        />
+                                    </Field>
+
+                                    <Field
+                                        label="Dasar usulan penghapusan"
+                                        wajib
+                                        error={formPenghapusan.errors.dasar_usulan}
+                                    >
+                                        <SelectInput
+                                            value={formPenghapusan.data.dasar_usulan}
+                                            onChange={(e) => formPenghapusan.setData('dasar_usulan', e.target.value)}
+                                            className="w-full"
+                                        >
+                                            <option value="Rusak berat / tidak ekonomis">
+                                                Rusak berat / biaya perbaikan tidak ekonomis
+                                            </option>
+                                            <option value="Usia ekonomis habis / usang">
+                                                Usia ekonomis habis / teknologi usang
+                                            </option>
+                                            <option value="Tidak lagi digunakan unit">
+                                                Tidak lagi digunakan oleh unit kerja (berlebih)
+                                            </option>
+                                            <option value="Hilang / force majeure">
+                                                Hilang / terkena dampak bencana alam
+                                            </option>
+                                        </SelectInput>
+                                    </Field>
+
+                                    {/* Pemilihan Aset dengan Fitur Search */}
+                                    <div className="border-t border-line pt-4 space-y-2.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
+                                                Pilih aset unit ({asetUnitTersaringPenghapusan.length} dari {asetUnit.length} aset) <span className="text-bahaya-600">*</span>
+                                            </label>
+                                            <span className="text-xs text-ink-500">
+                                                Terpilih: <strong>{formPenghapusan.data.selected_assets.length}</strong> aset
+                                            </span>
+                                        </div>
+
+                                        <SearchInput
+                                            value={cariAsetPenghapusan}
+                                            onChange={(e) => setCariAsetPenghapusan(e.target.value)}
+                                            placeholder="Cari kode aset, nama barang, kondisi, atau ruangan..."
+                                        />
+
+                                        {formPenghapusan.errors.items && (
+                                            <p className="text-xs font-medium text-bahaya-600">{formPenghapusan.errors.items}</p>
+                                        )}
+
+                                        {asetUnitTersaringPenghapusan.length === 0 ? (
+                                            <div className="rounded-lg border border-dashed border-line p-6 text-center text-xs text-ink-500">
+                                                Tidak ada aset yang cocok dengan kata kunci pencarian.
+                                            </div>
+                                        ) : (
+                                            <div className="max-h-60 overflow-y-auto rounded-lg border border-line divide-y divide-line bg-surface/50">
+                                                {asetUnitTersaringPenghapusan.map((aset) => {
+                                                    const terpilih = formPenghapusan.data.selected_assets.includes(aset.id_aset);
+                                                    return (
+                                                        <div
+                                                            key={aset.id_aset}
+                                                            onClick={() => handleToggleAsetPenghapusan(aset.id_aset)}
+                                                            className={`flex cursor-pointer items-center justify-between p-3 text-xs transition-colors hover:bg-brand-50/50 ${
+                                                                terpilih ? 'bg-brand-50 font-medium' : ''
+                                                            }`}
+                                                        >
+                                                            <div className="flex items-center gap-3">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={terpilih}
+                                                                    onChange={() => {}}
+                                                                    className="rounded border-line text-brand-600 focus:ring-brand-500"
+                                                                />
+                                                                <div>
+                                                                    <div className="flex flex-wrap items-center gap-2">
+                                                                        <span className="font-semibold text-ink-900">{aset.nama_barang}</span>
+                                                                        <Badge nada="netral">{aset.kode_aset}</Badge>
+                                                                        <Badge nada={aset.kondisi === 'rusak_berat' ? 'bahaya' : 'peringatan'}>
+                                                                            {aset.kondisi}
+                                                                        </Badge>
+                                                                    </div>
+                                                                    <p className="mt-0.5 text-ink-500">
+                                                                        Lokasi: <strong>{aset.ruangan_asal_nama || aset.lokasi}</strong> • Nilai: {formatRupiah(aset.harga_perolehan)}
+                                                                    </p>
+                                                                </div>
+                                                            </div>
+                                                            <span className="text-xs text-brand-700">
+                                                                {terpilih ? '✓ Dipilih' : '+ Pilih'}
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <Field
+                                        label="Alasan penghapusan & penjelasan kondisi fisik"
+                                        wajib
+                                        error={formPenghapusan.errors.alasan_penghapusan}
+                                    >
+                                        <textarea
+                                            rows={3}
+                                            value={formPenghapusan.data.alasan_penghapusan}
+                                            onChange={(e) => formPenghapusan.setData('alasan_penghapusan', e.target.value)}
+                                            placeholder="Jelaskan kronologi kerusakan atau alasan penghapusan aset..."
+                                            className="w-full rounded-lg border-line text-sm text-ink-900 focus:border-brand-600 focus:ring-brand-600"
+                                            required
+                                        />
+                                    </Field>
+
+                                    {/* Lampiran Foto / Dokumen Penghapusan (Opsional) */}
+                                    <div>
+                                        <label className="block text-xs font-semibold text-ink-800 mb-1">
+                                            Foto Fisik Aset / Dokumen Pendukung (Opsional)
+                                        </label>
+                                        <input
+                                            type="file"
+                                            ref={berkasPenghapusanInputRef}
+                                            multiple
+                                            accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                                            onChange={handlePilihBerkasPenghapusan}
+                                            className="hidden"
+                                            id="unggah-lampiran-penghapusan"
+                                        />
+                                        <label
+                                            htmlFor="unggah-lampiran-penghapusan"
+                                            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-surface/50 p-4 text-center transition hover:border-brand-400"
+                                        >
+                                            <span className="text-xs font-semibold text-brand-600 underline">
+                                                + Pilih foto fisik atau dokumen pendukung (opsional)
+                                            </span>
+                                            <span className="mt-0.5 text-[11px] text-ink-500">
+                                                PDF, JPG, PNG, DOCX (Maks. 10 MB)
+                                            </span>
+                                        </label>
+
+                                        {formPenghapusan.data.lampiran.length > 0 && (
+                                            <ul className="mt-2 divide-y divide-line rounded-lg border border-line bg-white">
+                                                {formPenghapusan.data.lampiran.map((file, idx) => (
+                                                    <li
+                                                        key={idx}
+                                                        className="flex items-center justify-between px-3 py-2 text-xs"
+                                                    >
+                                                        <span className="truncate font-medium text-ink-900">
+                                                            {file.name}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => hapusBerkasPenghapusan(idx)}
+                                                            className="text-bahaya-600 hover:underline"
+                                                        >
+                                                            Hapus
+                                                        </button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+
+                                    <div className="flex justify-end border-t border-line pt-4">
+                                        <PrimaryButton
+                                            disabled={
+                                                formPenghapusan.processing ||
+                                                formPenghapusan.data.selected_assets.length === 0
+                                            }
+                                        >
+                                            {formPenghapusan.processing
+                                                ? 'Mengirim ke Kepala Unit...'
+                                                : `Kirim Usulan Penghapusan (${formPenghapusan.data.selected_assets.length} Aset)`}
+                                        </PrimaryButton>
+                                    </div>
+                                </IsiKartu>
+                            </Card>
+                        </form>
                     )}
                 </div>
 
-                {/* Kolom Kanan: Panel Ringkasan & Alur (4 Kolom — Sama persis dengan Pengajuan Pengadaan) */}
+                {/* Kolom Kanan: Panel Ringkasan & Alur (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
                     <Card
-                        judul="Ringkasan pengadaan"
-                        deskripsi="Rekapitulasi kuantitas dan estimasi anggaran"
+                        judul={
+                            jenisForm === 'pengadaan'
+                                ? 'Ringkasan pengadaan'
+                                : jenisForm === 'perbaikan'
+                                  ? 'Ringkasan perbaikan'
+                                  : jenisForm === 'mutasi'
+                                    ? 'Ringkasan mutasi'
+                                    : 'Ringkasan penghapusan'
+                        }
+                        deskripsi="Rekapitulasi usulan ke Kepala Unit"
                     >
                         <IsiKartu className="space-y-4">
-                            <InfoList
-                                item={[
-                                    { label: 'Pengusul', nilai: pegawai?.nama_lengkap ?? '-' },
-                                    { label: 'Kepala Unit Tujuan', nilai: kepalaUnit?.nama_lengkap ?? '-' },
-                                    { label: 'Unit', nilai: pegawai?.unit_nama ?? '-' },
-                                    { label: 'Jenis barang', nilai: `${formPengadaan.data.items.length} jenis` },
-                                    { label: 'Total kuantitas', nilai: `${totalUnit} unit` },
-                                    {
-                                        label: 'Lokasi tujuan',
-                                        nilai: ruanganTerpilih
-                                            ? `${ruanganTerpilih.nomor_ruangan} - ${ruanganTerpilih.nama_ruangan}`
-                                            : 'Belum ditentukan',
-                                    },
-                                ]}
-                            />
-
-                            <div className="rounded-lg border border-line bg-surface p-4">
-                                <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                    Total Estimasi Anggaran
-                                </p>
-                                <p className="mt-1 text-2xl font-bold tracking-tight text-brand-700">
-                                    {formatRupiah(totalEstimasi)}
-                                </p>
-                            </div>
+                            {jenisForm === 'pengadaan' ? (
+                                <>
+                                    <InfoList
+                                        item={[
+                                            { label: 'Pengusul', nilai: pegawai?.nama_lengkap ?? '-' },
+                                            { label: 'Kepala Unit Tujuan', nilai: kepalaUnit?.nama_lengkap ?? '-' },
+                                            { label: 'Unit', nilai: pegawai?.unit_nama ?? '-' },
+                                            { label: 'Jenis barang', nilai: `${formPengadaan.data.items.length} jenis` },
+                                            { label: 'Total kuantitas', nilai: `${totalUnit} unit` },
+                                            {
+                                                label: 'Lokasi tujuan',
+                                                nilai: ruanganTerpilih
+                                                    ? `${ruanganTerpilih.nomor_ruangan} - ${ruanganTerpilih.nama_ruangan}`
+                                                    : 'Belum ditentukan',
+                                            },
+                                        ]}
+                                    />
+                                    <div className="rounded-lg border border-line bg-surface p-4">
+                                        <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+                                            Total Estimasi Anggaran
+                                        </p>
+                                        <p className="mt-1 text-2xl font-bold tracking-tight text-brand-700">
+                                            {formatRupiah(totalEstimasi)}
+                                        </p>
+                                    </div>
+                                </>
+                            ) : jenisForm === 'perbaikan' ? (
+                                <InfoList
+                                    item={[
+                                        { label: 'Pengusul', nilai: pegawai?.nama_lengkap ?? '-' },
+                                        { label: 'Kepala Unit Tujuan', nilai: kepalaUnit?.nama_lengkap ?? '-' },
+                                        { label: 'Unit', nilai: pegawai?.unit_nama ?? '-' },
+                                        { label: 'Jumlah aset rusak', nilai: `${formPerbaikan.data.items.length} barang` },
+                                        {
+                                            label: 'Foto kondisi dilampirkan',
+                                            nilai: `${Object.keys(previewsPerbaikan).length} foto`,
+                                        },
+                                    ]}
+                                />
+                            ) : jenisForm === 'mutasi' ? (
+                                <InfoList
+                                    item={[
+                                        { label: 'Pengusul', nilai: pegawai?.nama_lengkap ?? '-' },
+                                        { label: 'Kepala Unit Tujuan', nilai: kepalaUnit?.nama_lengkap ?? '-' },
+                                        { label: 'Jenis Mutasi', nilai: formMutasi.data.jenis_mutasi },
+                                        {
+                                            label: 'Jumlah Aset',
+                                            nilai: `${formMutasi.data.selected_assets.length} aset`,
+                                        },
+                                        {
+                                            label: 'Ruangan Tujuan',
+                                            nilai: ruanganTujuanMutasi?.label ?? 'Belum dipilih',
+                                        },
+                                    ]}
+                                />
+                            ) : (
+                                <InfoList
+                                    item={[
+                                        { label: 'Pengusul', nilai: pegawai?.nama_lengkap ?? '-' },
+                                        { label: 'Kepala Unit Tujuan', nilai: kepalaUnit?.nama_lengkap ?? '-' },
+                                        { label: 'Dasar Usulan', nilai: formPenghapusan.data.dasar_usulan },
+                                        {
+                                            label: 'Jumlah Aset',
+                                            nilai: `${formPenghapusan.data.selected_assets.length} aset`,
+                                        },
+                                    ]}
+                                />
+                            )}
 
                             <Alert nada="info" className="text-xs leading-relaxed">
-                                Nilai yang tertera merupakan estimasi usulan anggaran yang akan ditinjau lebih dulu oleh
-                                Kepala Unit sebelum diajukan ke Fakultas.
+                                Usulan yang Anda kirim akan ditampung terlebih dahulu oleh Kepala Unit sebelum diajukan resmi ke tingkat Fakultas.
                             </Alert>
-                        </IsiKartu>
-                    </Card>
-
-                    <Card judul="Dokumen terlampir" deskripsi="Kelengkapan berkas usulan">
-                        <IsiKartu>
-                            {formPengadaan.data.lampiran.length === 0 ? (
-                                <div className="rounded-lg border border-dashed border-line p-4 text-center">
-                                    <p className="text-xs text-ink-500">Belum ada berkas lampiran yang dipilih.</p>
-                                    <p className="mt-1 text-[11px] text-ink-400">
-                                        Lampirkan RAB atau spesifikasi teknis untuk memudahkan pemeriksaan Kepala Unit.
-                                    </p>
-                                </div>
-                            ) : (
-                                <ul className="space-y-2 text-xs">
-                                    {formPengadaan.data.lampiran.map((file, idx) => (
-                                        <li
-                                            key={idx}
-                                            className="flex items-center justify-between rounded-lg bg-surface px-3 py-2 text-ink-900"
-                                        >
-                                            <span className="truncate font-medium">{file.name}</span>
-                                            <Badge nada="sukses" className="ml-2 shrink-0">
-                                                Siap kirim
-                                            </Badge>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
                         </IsiKartu>
                     </Card>
 
@@ -863,7 +1769,7 @@ export default function Index({
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600" />
                                     <p className="font-semibold text-ink-900">1. Usulan Anggota Unit (Pegawai/Dosen)</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Pegawai/Dosen mengisi kebutuhan barang dan estimasi anggaran.
+                                        Pegawai/Dosen menyampaikan usulan pengadaan, perbaikan, atau mutasi aset.
                                     </p>
                                 </li>
                                 <li className="relative">
@@ -881,14 +1787,14 @@ export default function Index({
                                         3. Verifikasi Fakultas (Operator & Kepala Kantor)
                                     </p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Pemeriksaan kelengkapan administrasi dan rekomendasi anggaran tingkat fakultas.
+                                        Pemeriksaan kelengkapan administrasi dan rekomendasi tingkat fakultas.
                                     </p>
                                 </li>
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">4. Keputusan Pimpinan Fakultas</p>
+                                    <p className="font-semibold text-ink-600">4. Keputusan Pimpinan / Eksekusi</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Persetujuan akhir oleh Dekan / Wakil Dekan untuk proses pemesanan.
+                                        Persetujuan akhir atau penugasan pengerjaan teknis.
                                     </p>
                                 </li>
                             </ol>
@@ -910,7 +1816,7 @@ export default function Index({
                     kosong={
                         <EmptyState
                             judul="Belum ada usulan yang disampaikan"
-                            deskripsi="Gunakan formulir di atas untuk menyampaikan usulan kebutuhan atau perbaikan aset ke Kepala Unit Anda."
+                            deskripsi="Gunakan formulir di atas untuk menyampaikan usulan kebutuhan, perbaikan, atau mutasi aset ke Kepala Unit Anda."
                         />
                     }
                 />
@@ -921,7 +1827,11 @@ export default function Index({
                 judul={
                     konfirmasiKirim === 'pengadaan'
                         ? 'Kirim usulan pengadaan ke Kepala Unit?'
-                        : 'Kirim laporan perbaikan aset ke Kepala Unit?'
+                        : konfirmasiKirim === 'perbaikan'
+                          ? 'Kirim laporan perbaikan aset ke Kepala Unit?'
+                          : konfirmasiKirim === 'mutasi'
+                            ? 'Kirim usulan mutasi aset ke Kepala Unit?'
+                            : 'Kirim usulan penghapusan aset ke Kepala Unit?'
                 }
                 pesan={`Usulan Anda akan diteruskan ke akun Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}) untuk ditinjau dan diajukan resmi ke tingkat Fakultas.`}
                 rincian={
@@ -936,19 +1846,57 @@ export default function Index({
                             <p>
                                 <strong>Estimasi Anggaran:</strong> {formatRupiah(totalEstimasi)}
                             </p>
+                        </div>
+                    ) : konfirmasiKirim === 'perbaikan' ? (
+                        <div className="space-y-1">
                             <p>
-                                <strong>Ruangan Penempatan:</strong>{' '}
-                                {ruanganTerpilih
-                                    ? `${ruanganTerpilih.nomor_ruangan} - ${ruanganTerpilih.nama_ruangan}`
-                                    : 'Sesuai Unit Pengusul'}
+                                <strong>Jumlah Aset Rusak:</strong> {formPerbaikan.data.items.length} barang
+                            </p>
+                            <p>
+                                <strong>Foto Kerusakan:</strong> {Object.keys(previewsPerbaikan).length} foto dilampirkan
                             </p>
                         </div>
-                    ) : null
+                    ) : konfirmasiKirim === 'mutasi' ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Perihal:</strong> {formMutasi.data.perihal || '-'}
+                            </p>
+                            <p>
+                                <strong>Jumlah Aset Dimutasi:</strong> {formMutasi.data.selected_assets.length} aset
+                            </p>
+                            <p>
+                                <strong>Ruangan Tujuan:</strong> {ruanganTujuanMutasi?.label ?? '-'}
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Perihal:</strong> {formPenghapusan.data.perihal || '-'}
+                            </p>
+                            <p>
+                                <strong>Dasar Usulan:</strong> {formPenghapusan.data.dasar_usulan}
+                            </p>
+                            <p>
+                                <strong>Jumlah Aset Dihapuskan:</strong> {formPenghapusan.data.selected_assets.length} aset
+                            </p>
+                        </div>
+                    )
                 }
                 labelKonfirmasi="Ya, Kirim ke Kepala Unit"
-                memproses={formPengadaan.processing || formPerbaikan.processing}
+                memproses={
+                    formPengadaan.processing ||
+                    formPerbaikan.processing ||
+                    formMutasi.processing ||
+                    formPenghapusan.processing
+                }
                 onKonfirmasi={
-                    konfirmasiKirim === 'pengadaan' ? eksekusiKirimPengadaan : eksekusiKirimPerbaikan
+                    konfirmasiKirim === 'pengadaan'
+                        ? eksekusiKirimPengadaan
+                        : konfirmasiKirim === 'perbaikan'
+                          ? eksekusiKirimPerbaikan
+                          : konfirmasiKirim === 'mutasi'
+                            ? eksekusiKirimMutasi
+                            : eksekusiKirimPenghapusan
                 }
                 onTutup={() => setKonfirmasiKirim(null)}
             />

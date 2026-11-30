@@ -44,10 +44,12 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
         biaya: '',
     });
 
-    // Form update realisasi
+    // Form edit jadwal pemeliharaan
     const formUpdate = useForm({
-        status: 'selesai',
-        tanggal_pelaksanaan: new Date().toISOString().split('T')[0],
+        id_aset: '',
+        jenis_pemeliharaan: '',
+        tanggal_jadwal: '',
+        id_pelaksana: '',
         uraian: '',
         biaya: '',
     });
@@ -85,9 +87,11 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
         formUpdate.reset();
         formUpdate.clearErrors();
         formUpdate.setData({
-            status: item.status === 'terjadwal' ? 'selesai' : item.status,
-            tanggal_pelaksanaan: item.tanggal_pelaksanaan !== '-' ? item.tanggal_pelaksanaan : new Date().toISOString().split('T')[0],
-            uraian: item.uraian !== '-' ? item.uraian : '',
+            id_aset: item.id_aset ? String(item.id_aset) : '',
+            jenis_pemeliharaan: item.jenis_pemeliharaan || '',
+            tanggal_jadwal: item.tanggal_jadwal_raw || '',
+            id_pelaksana: item.id_pelaksana ? String(item.id_pelaksana) : (daftarTeknisi[0]?.id_pengguna ? String(daftarTeknisi[0].id_pengguna) : ''),
+            uraian: item.uraian && item.uraian !== '-' ? item.uraian : '',
             biaya: item.biaya ? String(item.biaya) : '',
         });
         setModalUpdateBuka(true);
@@ -158,7 +162,7 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                     onClick={() => bukaModalUpdate(b)}
                     className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-surface"
                 >
-                    {b.status === 'selesai' ? 'Detail realisasi' : 'Perbarui realisasi'}
+                    {b.status === 'selesai' ? 'Detail' : 'Edit'}
                 </button>
             ),
         },
@@ -346,74 +350,154 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                 </div>
             </Modal>
 
-            {/* Modal Perbarui Realisasi Pemeliharaan */}
-            <Modal show={modalUpdateBuka} onClose={() => setModalUpdateBuka(false)} maxWidth="xl">
+            {/* Modal Edit Jadwal Pemeliharaan */}
+            <Modal show={modalUpdateBuka} onClose={() => setModalUpdateBuka(false)} maxWidth="2xl">
                 {targetItem && (
                     <div className="p-6">
-                        <div className="border-b border-line pb-4">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                Realisasi Pemeliharaan
-                            </span>
-                            <h3 className="text-xl font-bold text-ink-900">{targetItem.jenis_pemeliharaan}</h3>
-                            <p className="text-xs text-ink-600">
-                                Aset: {targetItem.nama_barang} ({targetItem.kode_aset})
-                            </p>
+                        <div className="flex items-start justify-between border-b border-line pb-4">
+                            <div>
+                                <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+                                    {targetItem.status === 'selesai' ? 'Detail Riwayat Pemeliharaan' : 'Edit Jadwal & Penugasan Pemeliharaan'}
+                                </span>
+                                <h3 className="text-xl font-bold text-ink-900">{targetItem.jenis_pemeliharaan}</h3>
+                                <p className="text-xs text-ink-600">
+                                    Aset: {targetItem.nama_barang} ({targetItem.kode_aset})
+                                </p>
+                            </div>
+                            <StatusText nada={targetItem.status_nada}>{targetItem.status_label}</StatusText>
                         </div>
 
-                        <form onSubmit={kirimUpdate} className="my-5 space-y-4">
-                            <Field label="Status Pemeliharaan">
-                                <SelectInput
-                                    className="block w-full"
-                                    value={formUpdate.data.status}
-                                    onChange={(e) => formUpdate.setData('status', e.target.value)}
-                                >
-                                    <option value="selesai">Selesai Dilaksanakan</option>
-                                    <option value="dalam_proses">Sedang Berjalan</option>
-                                    <option value="dibatalkan">Dibatalkan</option>
-                                </SelectInput>
-                            </Field>
-
-                            <Field label="Tanggal Pelaksanaan" htmlFor="tanggal_pelaksanaan">
-                                <TextInput
-                                    id="tanggal_pelaksanaan"
-                                    type="date"
-                                    className="block w-full"
-                                    value={formUpdate.data.tanggal_pelaksanaan}
-                                    onChange={(e) => formUpdate.setData('tanggal_pelaksanaan', e.target.value)}
-                                />
-                            </Field>
-
-                            <Field label="Uraian Hasil Pemeliharaan" htmlFor="uraian_update">
-                                <textarea
-                                    id="uraian_update"
-                                    rows={3}
-                                    className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
-                                    value={formUpdate.data.uraian}
-                                    onChange={(e) => formUpdate.setData('uraian', e.target.value)}
-                                    placeholder="Jelaskan tindakan yang telah selesai dikerjakan..."
-                                />
-                            </Field>
-
-                            <Field label="Biaya Riil / Pengeluaran (Rp)" htmlFor="biaya_update">
-                                <TextInput
-                                    id="biaya_update"
-                                    type="number"
-                                    className="block w-full"
-                                    value={formUpdate.data.biaya}
-                                    onChange={(e) => formUpdate.setData('biaya', e.target.value)}
-                                    placeholder="Contoh: 300000"
-                                />
-                            </Field>
-
-                            <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
-                                <SecondaryButton onClick={() => setModalUpdateBuka(false)} disabled={formUpdate.processing}>
-                                    Batal
-                                </SecondaryButton>
-                                <PrimaryButton disabled={formUpdate.processing}>
-                                    {formUpdate.processing ? 'Menyimpan...' : 'Simpan Realisasi'}
-                                </PrimaryButton>
+                        {targetItem.status === 'selesai' ? (
+                            <div className="my-5 space-y-3 text-xs">
+                                <div className="rounded-lg border border-line bg-surface p-4 space-y-2">
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Tanggal Jadwal:</span>
+                                        <span className="font-medium text-ink-900">{targetItem.tanggal_jadwal}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Tanggal Pelaksanaan Teknisi:</span>
+                                        <span className="font-medium text-ink-900">{targetItem.tanggal_pelaksanaan}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Teknisi Pelaksana:</span>
+                                        <span className="font-medium text-ink-900">{targetItem.pelaksana}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Biaya Realisasi:</span>
+                                        <span className="font-semibold text-brand-700">{formatRupiah(targetItem.biaya)}</span>
+                                    </div>
+                                    <div className="border-t border-line pt-2">
+                                        <span className="text-ink-500 block">Uraian Hasil Pemeliharaan Teknisi:</span>
+                                        <p className="mt-1 text-ink-900 whitespace-pre-wrap">{targetItem.uraian}</p>
+                                    </div>
+                                </div>
+                                <div className="flex justify-end border-t border-line pt-4">
+                                    <SecondaryButton onClick={() => setModalUpdateBuka(false)}>Tutup</SecondaryButton>
+                                </div>
                             </div>
-                        </form>
+                        ) : (
+                            <form onSubmit={kirimUpdate} className="my-5 space-y-4">
+                                <Field label="Pilih Aset yang Akan Dipelihara" htmlFor="id_aset_edit" error={formUpdate.errors.id_aset}>
+                                    <SelectInput
+                                        id="id_aset_edit"
+                                        className="block w-full"
+                                        value={formUpdate.data.id_aset}
+                                        onChange={(e) => formUpdate.setData('id_aset', e.target.value)}
+                                        required
+                                    >
+                                        <option value="">-- Pilih aset tetap --</option>
+                                        {daftarAset.map((a) => (
+                                            <option key={a.id_aset} value={a.id_aset}>
+                                                [{a.kode_aset}] {a.nama_barang} ({a.merek_tipe})
+                                            </option>
+                                        ))}
+                                    </SelectInput>
+                                </Field>
+
+                                <Field
+                                    label="Jenis Pemeliharaan"
+                                    htmlFor="jenis_pemeliharaan_edit"
+                                    error={formUpdate.errors.jenis_pemeliharaan}
+                                >
+                                    <TextInput
+                                        id="jenis_pemeliharaan_edit"
+                                        className="block w-full"
+                                        value={formUpdate.data.jenis_pemeliharaan}
+                                        onChange={(e) => formUpdate.setData('jenis_pemeliharaan', e.target.value)}
+                                        required
+                                    />
+                                </Field>
+
+                                <Field
+                                    label="Tanggal Jadwal Pelaksanaan"
+                                    htmlFor="tanggal_jadwal_edit"
+                                    error={formUpdate.errors.tanggal_jadwal}
+                                    petunjuk="Perubahan tanggal jadwal akan otomatis diperbarui di halaman tugas Teknisi."
+                                >
+                                    <TextInput
+                                        id="tanggal_jadwal_edit"
+                                        type="date"
+                                        className="block w-full"
+                                        value={formUpdate.data.tanggal_jadwal}
+                                        onChange={(e) => formUpdate.setData('tanggal_jadwal', e.target.value)}
+                                        required
+                                    />
+                                </Field>
+
+                                <Field
+                                    label="Teknisi Pelaksana"
+                                    htmlFor="id_pelaksana_edit"
+                                    error={formUpdate.errors.id_pelaksana}
+                                    petunjuk="Teknisi yang ditugaskan yang akan mengupdate status sedang dikerjakan / selesai."
+                                >
+                                    <SelectInput
+                                        id="id_pelaksana_edit"
+                                        className="block w-full"
+                                        value={formUpdate.data.id_pelaksana}
+                                        onChange={(e) => formUpdate.setData('id_pelaksana', e.target.value)}
+                                        required
+                                    >
+                                        <option value="">-- Pilih teknisi --</option>
+                                        {daftarTeknisi.map((t) => (
+                                            <option key={t.id_pengguna} value={t.id_pengguna}>
+                                                {t.nama_lengkap} (NIP: {t.nip || '-'})
+                                            </option>
+                                        ))}
+                                    </SelectInput>
+                                </Field>
+
+                                <Field label="Estimasi Anggaran (Opsional)" htmlFor="biaya_update" error={formUpdate.errors.biaya}>
+                                    <TextInput
+                                        id="biaya_update"
+                                        type="number"
+                                        className="block w-full"
+                                        value={formUpdate.data.biaya}
+                                        onChange={(e) => formUpdate.setData('biaya', e.target.value)}
+                                        placeholder="Contoh: 300000"
+                                    />
+                                </Field>
+
+                                <Field label="Uraian Rencana Kerja (Opsional)" htmlFor="uraian_update" error={formUpdate.errors.uraian}>
+                                    <textarea
+                                        id="uraian_update"
+                                        rows={3}
+                                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
+                                        value={formUpdate.data.uraian}
+                                        onChange={(e) => formUpdate.setData('uraian', e.target.value)}
+                                        placeholder="Rincian prosedur atau komponen yang akan diperiksa..."
+                                    />
+                                </Field>
+
+                                <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
+                                    <SecondaryButton onClick={() => setModalUpdateBuka(false)} disabled={formUpdate.processing}>
+                                        Batal
+                                    </SecondaryButton>
+                                    <PrimaryButton disabled={formUpdate.processing}>
+                                        {formUpdate.processing ? 'Memperbarui...' : 'Update'}
+                                    </PrimaryButton>
+                                </div>
+                            </form>
+                        )}
                     </div>
                 )}
             </Modal>

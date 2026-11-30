@@ -223,13 +223,36 @@ class MutasiController extends Controller
     }
 
     /**
+     * Cek apakah Kepala Unit berhak mengedit pengajuan mutasi ini (milik sendiri atau usulan pegawai di unitnya).
+     */
+    protected function berhakAksesMutasi(User $user, Pengajuan $pengajuan): bool
+    {
+        if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
+            return true;
+        }
+
+        if (! $user->id_unit) {
+            return false;
+        }
+
+        $pengajuan->loadMissing('pemohon.peran', 'pemohon.semuaPeran');
+        $pembuat = $pengajuan->pemohon;
+
+        if (! $pembuat || (int) $pembuat->id_unit !== (int) $user->id_unit) {
+            return false;
+        }
+
+        return ! $pembuat->hasRole('pemohon');
+    }
+
+    /**
      * Tampilkan formulir edit mutasi aset (untuk status 'draft' / perlu revisi).
      */
     public function edit(Request $request, Pengajuan $pengajuan): Response
     {
         $user = $request->user();
 
-        if ($pengajuan->id_pemohon !== $user->id_pengguna) {
+        if (! $this->berhakAksesMutasi($user, $pengajuan)) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah pengajuan mutasi ini.');
         }
 
@@ -423,19 +446,37 @@ class MutasiController extends Controller
                 $unitPengusul .= ' (' . $user->subUnit->nama_sub_unit . ')';
             }
 
+            $pengusulAwalLine = null;
+            if (preg_match('/^Pengusul Awal \(Pegawai\/Dosen\):\s*(.*)$/m', (string) $pengajuan->keterangan, $mPengusul)) {
+                $pengusulAwalLine = 'Pengusul Awal (Pegawai/Dosen): ' . trim($mPengusul[1]);
+            } elseif ((int) $pengajuan->id_pemohon !== (int) $user->id_pengguna) {
+                $pengajuan->loadMissing('pemohon');
+                if ($pengajuan->pemohon) {
+                    $pengusulAwalLine = "Pengusul Awal (Pegawai/Dosen): {$pengajuan->pemohon->nama_lengkap} (NIP: " . ($pengajuan->pemohon->nip ?? '-') . ')';
+                }
+            }
+
             $keteranganParts = [
                 "Perihal: {$request->input('perihal')}",
                 "Unit Pengusul: {$unitPengusul}",
-                "Jenis Mutasi: {$request->input('jenis_mutasi')}",
-                "Tanggal Usulan Pemindahan: {$request->input('tanggal_mutasi')}",
-                "Alasan & Manfaat: {$request->input('alasan_mutasi')}",
             ];
+            if ($pengusulAwalLine) {
+                $keteranganParts[] = $pengusulAwalLine;
+            }
+            $keteranganParts[] = "Jenis Mutasi: {$request->input('jenis_mutasi')}";
+            $keteranganParts[] = "Tanggal Usulan Pemindahan: {$request->input('tanggal_mutasi')}";
+            $keteranganParts[] = "Alasan & Manfaat: {$request->input('alasan_mutasi')}";
+
             $keterangan = implode("\n", $keteranganParts);
 
             // 1. Update tabel pengajuan
-            $pengajuan->update([
+            $updatePayload = [
                 'keterangan' => $keterangan,
-            ]);
+            ];
+            if ($statusTujuan === 'diajukan' && (int) $pengajuan->id_pemohon !== (int) $user->id_pengguna) {
+                $updatePayload['id_pemohon'] = $user->id_pengguna;
+            }
+            $pengajuan->update($updatePayload);
 
             // 2. Sync item_mutasi
             ItemMutasi::where('id_pengajuan', $pengajuan->id_pengajuan)->delete();

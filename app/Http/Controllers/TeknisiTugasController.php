@@ -31,7 +31,7 @@ class TeknisiTugasController extends Controller
         $queryPerbaikan = ItemPerbaikan::query()
             ->where('id_teknisi', $user->id_pengguna)
             ->whereIn('status_perbaikan', ['dalam_perbaikan', 'diperiksa'])
-            ->with(['aset.kategori', 'pengajuan.pemohon.unit']);
+            ->with(['aset.kategori', 'pengajuan.pemohon.unit', 'vendor']);
 
         if ($request->filled('q') && $tabAktif === 'perbaikan') {
             $keyword = '%' . $request->q . '%';
@@ -216,6 +216,13 @@ class TeknisiTugasController extends Controller
             ]);
         }
 
+        // 2B. Cegah perubahan status sebelum tanggal jadwal pelaksanaan tiba
+        if ($pemeliharaan->tanggal_jadwal && now()->startOfDay()->lt($pemeliharaan->tanggal_jadwal->copy()->startOfDay())) {
+            return back()->withErrors([
+                'status' => 'Status pemeliharaan belum dapat diubah sebelum tanggal jadwal pelaksanaan (' . $pemeliharaan->tanggal_jadwal->format('d M Y') . ').',
+            ]);
+        }
+
         // 3. Validasi input
         $isSelesai = $request->input('status') === 'selesai';
         $validated = $request->validate([
@@ -281,7 +288,7 @@ class TeknisiTugasController extends Controller
         $queryPerbaikan = ItemPerbaikan::query()
             ->where('id_teknisi', $user->id_pengguna)
             ->where('status_perbaikan', 'selesai')
-            ->with(['aset.kategori', 'pengajuan.pemohon.unit']);
+            ->with(['aset.kategori', 'pengajuan.pemohon.unit', 'vendor']);
 
         if ($request->filled('q') && $tabAktif === 'perbaikan') {
             $keyword = '%' . $request->q . '%';
@@ -351,6 +358,8 @@ class TeknisiTugasController extends Controller
             'foto_url' => $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null,
             'estimasi_biaya' => (float) ($item->estimasi_biaya ?? 0),
             'biaya_aktual' => (float) ($item->biaya_aktual ?? 0),
+            'perlu_vendor' => (bool) $item->perlu_vendor,
+            'nama_vendor' => $item->vendor?->nama_vendor,
             'hasil_pemeriksaan' => $item->hasil_pemeriksaan,
             'hasil_perbaikan' => $item->hasil_perbaikan,
             'status_perbaikan' => $item->status_perbaikan,
@@ -378,6 +387,8 @@ class TeknisiTugasController extends Controller
             default => ucfirst(str_replace('_', ' ', $p->status)),
         };
 
+        $belumJadwal = $p->tanggal_jadwal && now()->startOfDay()->lt($p->tanggal_jadwal->copy()->startOfDay());
+
         return [
             'id_pemeliharaan' => $p->id_pemeliharaan,
             'id_aset' => $p->id_aset,
@@ -394,6 +405,7 @@ class TeknisiTugasController extends Controller
             'status' => $p->status,
             'status_label' => $statusLabel,
             'status_nada' => $statusNada,
+            'bisa_dikerjakan' => ! $belumJadwal,
             'uraian' => $p->uraian ?? '',
             'biaya' => (float) ($p->biaya ?? 0),
         ];

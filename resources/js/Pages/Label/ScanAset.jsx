@@ -31,8 +31,81 @@ export default function ScanAset({
     ];
 
     const isiHalaman = (
-        <div className="space-y-6">
-            {/* Header Kartu Hasil Pindai QR */}
+        <>
+            <style>{`
+                @page {
+                    size: A4 portrait;
+                    margin: 10mm;
+                }
+                @media print {
+                    body * {
+                        visibility: hidden !important;
+                    }
+                    #area-cetak-kartu-riwayat,
+                    #area-cetak-kartu-riwayat * {
+                        visibility: visible !important;
+                    }
+                    #area-cetak-kartu-riwayat {
+                        position: absolute !important;
+                        left: 0 !important;
+                        top: 0 !important;
+                        width: 100% !important;
+                        max-width: 100% !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        background: #ffffff !important;
+                    }
+                    #area-cetak-kartu-riwayat .print\\:hidden {
+                        display: none !important;
+                    }
+                    #area-cetak-kartu-riwayat .kartu-cetak-utuh {
+                        break-inside: avoid !important;
+                        page-break-inside: avoid !important;
+                        margin-bottom: 12px !important;
+                        box-shadow: none !important;
+                    }
+                    #area-cetak-kartu-riwayat .pembungkus-tabel-cetak {
+                        overflow: visible !important;
+                    }
+                    #area-cetak-kartu-riwayat table {
+                        width: 100% !important;
+                        table-layout: auto !important;
+                        border-collapse: collapse !important;
+                    }
+                    #area-cetak-kartu-riwayat th,
+                    #area-cetak-kartu-riwayat td {
+                        white-space: normal !important;
+                        word-break: break-word !important;
+                        padding: 6px 8px !important;
+                        font-size: 10.5px !important;
+                    }
+                    #area-cetak-kartu-riwayat tr {
+                        break-inside: avoid !important;
+                        page-break-inside: avoid !important;
+                    }
+                }
+            `}</style>
+
+            <div id="area-cetak-kartu-riwayat" className="space-y-6">
+                {/* Kop Cetak Resmi (Hanya muncul saat Dicetak / PDF) */}
+                <div className="hidden print:block border-b-2 border-ink-900 pb-3 mb-4">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-brand-700">
+                                Universitas Andalas • Fakultas Teknologi Informasi
+                            </p>
+                            <h1 className="text-lg font-extrabold text-ink-900">
+                                KARTU RIWAYAT &amp; IDENTITAS ASET TETAP
+                            </h1>
+                        </div>
+                        <div className="text-right text-xs text-ink-600">
+                            <p className="font-mono font-bold text-sm text-ink-900">{aset.kode_aset}</p>
+                            <p>Dicetak: {waktuPindai}</p>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Header Kartu Hasil Pindai QR */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center print:hidden">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -146,13 +219,13 @@ export default function ScanAset({
             )}
 
             {/* Kartu Identitas Lengkap & Lokasi Penempatan */}
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                {/* Kolom Kiri (2/3): Identitas & Spesifikasi */}
-                <Card className="p-6 lg:col-span-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 print:grid-cols-3">
+                {/* Kolom Kiri (2/3): 1. Identitas & Kondisi Aset */}
+                <Card className="kartu-cetak-utuh p-6 lg:col-span-2 print:col-span-2">
                     <div className="flex flex-col justify-between gap-4 border-b border-line pb-4 sm:flex-row sm:items-center">
                         <div>
-                            <h2 className="text-base font-bold text-ink-900">Identitas &amp; Spesifikasi Aset</h2>
-                            <p className="text-xs text-ink-500">Data resmi inventaris aset tetap Fakultas Teknologi Informasi</p>
+                            <h2 className="text-base font-bold text-ink-900">1. Identitas &amp; Kondisi Aset</h2>
+                            <p className="text-xs text-ink-500">Kode aset, merek/tipe, nomor seri, kategori, tahun perolehan, kondisi, dan status aktif</p>
                         </div>
                         <div className="flex items-center gap-2">
                             <Badge nada={aset.kondisi_nada}>{aset.kondisi_label}</Badge>
@@ -162,62 +235,65 @@ export default function ScanAset({
 
                     <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3.5 text-sm sm:grid-cols-2">
                         <div>
-                            <dt className="text-xs font-medium text-ink-500">Kode Inventaris &amp; NUP</dt>
-                            <dd className="mt-0.5 font-mono font-bold text-ink-900">
-                                {aset.kode_aset} <span className="font-sans text-xs font-normal text-ink-500">(NUP: {aset.nup})</span>
-                            </dd>
+                            <dt className="text-xs font-medium text-ink-500">Kode Aset</dt>
+                            <dd className="mt-0.5 font-mono font-bold text-ink-900">{aset.kode_aset}</dd>
                         </div>
                         <div>
-                            <dt className="text-xs font-medium text-ink-500">Nama Barang</dt>
+                            <dt className="text-xs font-medium text-ink-500">Nama Aset</dt>
                             <dd className="mt-0.5 font-semibold text-ink-900">{aset.nama_barang}</dd>
                         </div>
                         <div>
-                            <dt className="text-xs font-medium text-ink-500">Kategori Aset</dt>
-                            <dd className="mt-0.5 text-ink-900">{aset.kategori} ({aset.kode_kategori})</dd>
+                            <dt className="text-xs font-medium text-ink-500">Merek / Tipe</dt>
+                            <dd className="mt-0.5 text-ink-900">{aset.merek_tipe}</dd>
                         </div>
                         <div>
-                            <dt className="text-xs font-medium text-ink-500">Merek / Tipe &amp; Nomor Seri</dt>
-                            <dd className="mt-0.5 text-ink-900">
-                                {aset.merek_tipe} • <span className="font-mono text-xs text-ink-600">SN: {aset.nomor_seri}</span>
+                            <dt className="text-xs font-medium text-ink-500">Nomor Seri</dt>
+                            <dd className="mt-0.5 font-mono text-ink-900">{aset.nomor_seri}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-ink-500">Kategori</dt>
+                            <dd className="mt-0.5 text-ink-900">{aset.kategori}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-ink-500">Tahun Perolehan</dt>
+                            <dd className="mt-0.5 text-ink-900">{aset.tahun_perolehan}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-medium text-ink-500">Kondisi</dt>
+                            <dd className="mt-0.5">
+                                <Badge nada={aset.kondisi_nada}>{aset.kondisi_label}</Badge>
                             </dd>
                         </div>
                         <div>
-                            <dt className="text-xs font-medium text-ink-500">Tahun &amp; Sumber Perolehan</dt>
-                            <dd className="mt-0.5 text-ink-900">{aset.tahun_perolehan} • {aset.sumber_dana}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-xs font-medium text-ink-500">Nilai Perolehan &amp; Nilai Buku</dt>
-                            <dd className="mt-0.5 text-ink-900">
-                                <span className="font-semibold">{aset.harga_perolehan_label}</span>{' '}
-                                <span className="text-xs text-ink-500">(Nilai Buku: {aset.nilai_buku_label})</span>
-                            </dd>
-                        </div>
-                        <div className="sm:col-span-2">
-                            <dt className="text-xs font-medium text-ink-500">Spesifikasi / Catatan Teknis</dt>
-                            <dd className="mt-0.5 rounded-lg bg-surface p-2.5 text-xs leading-relaxed text-ink-800">
-                                {aset.spesifikasi_catatan}
+                            <dt className="text-xs font-medium text-ink-500">Status Aktif</dt>
+                            <dd className="mt-0.5">
+                                <Badge nada={aset.status_nada}>{aset.status_label}</Badge>
                             </dd>
                         </div>
                     </dl>
                 </Card>
 
-                {/* Kolom Kanan (1/3): Lokasi Saat Ini & QR Code */}
-                <Card className="flex flex-col justify-between p-6">
+                {/* Kolom Kanan (1/3): 2. Lokasi & Penanggung Jawab Saat Ini */}
+                <Card className="kartu-cetak-utuh flex flex-col justify-between p-6">
                     <div>
                         <h2 className="border-b border-line pb-3 text-base font-bold text-ink-900">
-                            Penempatan &amp; Penanggung Jawab
+                            2. Lokasi &amp; Penanggung Jawab Saat Ini
                         </h2>
                         <dl className="mt-4 space-y-3 text-sm">
                             <div>
-                                <dt className="text-xs font-medium text-ink-500">Ruangan Saat Ini</dt>
+                                <dt className="text-xs font-medium text-ink-500">Ruangan</dt>
                                 <dd className="mt-0.5 font-bold text-brand-700">{aset.lokasi_aktif}</dd>
                             </div>
                             <div>
-                                <dt className="text-xs font-medium text-ink-500">Gedung &amp; Unit Kerja</dt>
-                                <dd className="mt-0.5 text-ink-900">{aset.gedung_aktif} • {aset.unit_aktif}</dd>
+                                <dt className="text-xs font-medium text-ink-500">Gedung &amp; Lantai</dt>
+                                <dd className="mt-0.5 text-ink-900">{aset.gedung_aktif}</dd>
                             </div>
                             <div>
-                                <dt className="text-xs font-medium text-ink-500">Penanggung Jawab (PJ)</dt>
+                                <dt className="text-xs font-medium text-ink-500">Unit / Departemen</dt>
+                                <dd className="mt-0.5 text-ink-900">{aset.unit_aktif}</dd>
+                            </div>
+                            <div>
+                                <dt className="text-xs font-medium text-ink-500">Dosen / Pegawai Penanggung Jawab</dt>
                                 <dd className="mt-0.5 font-semibold text-ink-900">
                                     {aset.penanggung_jawab}
                                     {aset.nip_pj !== '-' && (
@@ -225,26 +301,7 @@ export default function ScanAset({
                                     )}
                                 </dd>
                             </div>
-                            <div>
-                                <dt className="text-xs font-medium text-ink-500">Ditempatkan Sejak</dt>
-                                <dd className="mt-0.5 text-ink-900">{aset.tanggal_penempatan_aktif}</dd>
-                            </div>
                         </dl>
-                    </div>
-
-                    <div className="mt-5 flex items-center gap-3.5 rounded-xl border border-line bg-surface/60 p-3">
-                        <div className="rounded-lg border border-line bg-white p-1.5">
-                            <QrCode value={aset.url_scan} size={64} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-brand-700">
-                                QR Penelusuran Aset
-                            </p>
-                            <p className="font-mono text-xs font-bold text-ink-900 truncate">{aset.kode_aset}</p>
-                            <p className="mt-0.5 text-[11px] text-ink-500">
-                                {riwayatPerbaikan.length} perbaikan • {riwayatPemeliharaan.length} pemeliharaan • {riwayatPenempatan.length} penempatan
-                            </p>
-                        </div>
                     </div>
                 </Card>
             </div>
@@ -270,16 +327,16 @@ export default function ScanAset({
                 })}
             </div>
 
-            {/* 1. TABEL STATUS & RIWAYAT PERBAIKAN ASET */}
+            {/* 3. TABEL RIWAYAT PERBAIKAN & PEMELIHARAAN ASET */}
             {(tabAktif === 'semua' || tabAktif === 'perbaikan') && (
-                <Card className="p-6">
+                <Card className="kartu-cetak-utuh p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3.5">
                         <div>
                             <h2 className="text-base font-bold text-ink-900">
-                                Status &amp; Riwayat Perbaikan Aset
+                                3. Riwayat Perbaikan &amp; Pemeliharaan
                             </h2>
                             <p className="text-xs text-ink-500">
-                                Catatan pengajuan kerusakan, status persetujuan, teknisi/vendor pelaksana, dan hasil perbaikan
+                                Catatan kerusakan, teknisi yang menangani, tanggal, dan status pengerjaan
                             </p>
                         </div>
                         <Badge nada={riwayatPerbaikan.length > 0 ? 'info' : 'netral'}>
@@ -292,7 +349,7 @@ export default function ScanAset({
                             Belum ada riwayat kerusakan atau perbaikan pada aset ini.
                         </div>
                     ) : (
-                        <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+                        <div className="pembungkus-tabel-cetak mt-4 overflow-x-auto rounded-lg border border-line">
                             <table className="min-w-full divide-y divide-line text-left text-xs">
                                 <thead className="bg-surface font-semibold uppercase tracking-wider text-ink-500">
                                     <tr>
@@ -346,7 +403,7 @@ export default function ScanAset({
 
             {/* 2. TABEL RIWAYAT PEMELIHARAAN BERKALA */}
             {(tabAktif === 'semua' || tabAktif === 'pemeliharaan') && (
-                <Card className="p-6">
+                <Card className="kartu-cetak-utuh p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3.5">
                         <div>
                             <h2 className="text-base font-bold text-ink-900">
@@ -366,7 +423,7 @@ export default function ScanAset({
                             Belum ada catatan pemeliharaan berkala untuk aset ini.
                         </div>
                     ) : (
-                        <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+                        <div className="pembungkus-tabel-cetak mt-4 overflow-x-auto rounded-lg border border-line">
                             <table className="min-w-full divide-y divide-line text-left text-xs">
                                 <thead className="bg-surface font-semibold uppercase tracking-wider text-ink-500">
                                     <tr>
@@ -403,16 +460,16 @@ export default function ScanAset({
                 </Card>
             )}
 
-            {/* 3. TABEL RIWAYAT PENEMPATAN & PERPINDAHAN LOKASI (MUTASI) */}
+            {/* 4. TABEL RIWAYAT PENEMPATAN & MUTASI RUANGAN */}
             {(tabAktif === 'semua' || tabAktif === 'penempatan') && (
-                <Card className="p-6">
+                <Card className="kartu-cetak-utuh p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3.5">
                         <div>
                             <h2 className="text-base font-bold text-ink-900">
-                                Riwayat Penempatan &amp; Perpindahan Lokasi (Mutasi)
+                                4. Riwayat Penempatan &amp; Mutasi Ruangan
                             </h2>
                             <p className="text-xs text-ink-500">
-                                Jejak perpindahan ruangan dan perubahan penanggung jawab aset dari awal perolehan hingga saat ini
+                                Jejak perpindahan ruangan dan pergantian penanggung jawab
                             </p>
                         </div>
                         <Badge nada="info">{riwayatPenempatan.length} riwayat lokasi</Badge>
@@ -423,7 +480,7 @@ export default function ScanAset({
                             Belum ada riwayat penempatan ruangan yang tercatat.
                         </div>
                     ) : (
-                        <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+                        <div className="pembungkus-tabel-cetak mt-4 overflow-x-auto rounded-lg border border-line">
                             <table className="min-w-full divide-y divide-line text-left text-xs">
                                 <thead className="bg-surface font-semibold uppercase tracking-wider text-ink-500">
                                     <tr>
@@ -477,7 +534,7 @@ export default function ScanAset({
                         </div>
                         <Badge nada="peringatan">{riwayatPenghapusan.length} catatan</Badge>
                     </div>
-                    <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+                    <div className="pembungkus-tabel-cetak mt-4 overflow-x-auto rounded-lg border border-line">
                         <table className="min-w-full divide-y divide-line text-left text-xs">
                             <thead className="bg-surface font-semibold uppercase tracking-wider text-ink-500">
                                 <tr>
@@ -503,7 +560,8 @@ export default function ScanAset({
                     </div>
                 </Card>
             )}
-        </div>
+            </div>
+        </>
     );
 
     if (sudahLogin) {

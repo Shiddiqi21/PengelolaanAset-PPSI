@@ -11,6 +11,7 @@ use App\Models\ItemPenghapusan;
 use App\Models\Pengajuan;
 use App\Models\PenempatanAset;
 use App\Models\RiwayatStatusPengajuan;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\PengajuanStatusService;
 use Carbon\Carbon;
@@ -203,13 +204,36 @@ class PenghapusanController extends Controller
     }
 
     /**
+     * Cek apakah Kepala Unit berhak mengedit usulan penghapusan ini (milik sendiri atau usulan pegawai di unitnya).
+     */
+    protected function berhakAksesPenghapusan(User $user, Pengajuan $pengajuan): bool
+    {
+        if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
+            return true;
+        }
+
+        if (! $user->id_unit) {
+            return false;
+        }
+
+        $pengajuan->loadMissing('pemohon.peran', 'pemohon.semuaPeran');
+        $pembuat = $pengajuan->pemohon;
+
+        if (! $pembuat || (int) $pembuat->id_unit !== (int) $user->id_unit) {
+            return false;
+        }
+
+        return ! $pembuat->hasRole('pemohon');
+    }
+
+    /**
      * Tampilkan formulir edit usulan penghapusan (status 'draft' / perlu revisi).
      */
     public function edit(Request $request, Pengajuan $pengajuan): Response
     {
         $user = $request->user();
 
-        if ($pengajuan->id_pemohon !== $user->id_pengguna) {
+        if (! $this->berhakAksesPenghapusan($user, $pengajuan)) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah usulan penghapusan ini.');
         }
 
@@ -373,18 +397,36 @@ class PenghapusanController extends Controller
                 $unitPengusul .= ' (' . $user->subUnit->nama_sub_unit . ')';
             }
 
+            $pengusulAwalLine = null;
+            if (preg_match('/^Pengusul Awal \(Pegawai\/Dosen\):\s*(.*)$/m', (string) $pengajuan->keterangan, $mPengusul)) {
+                $pengusulAwalLine = 'Pengusul Awal (Pegawai/Dosen): ' . trim($mPengusul[1]);
+            } elseif ((int) $pengajuan->id_pemohon !== (int) $user->id_pengguna) {
+                $pengajuan->loadMissing('pemohon');
+                if ($pengajuan->pemohon) {
+                    $pengusulAwalLine = "Pengusul Awal (Pegawai/Dosen): {$pengajuan->pemohon->nama_lengkap} (NIP: " . ($pengajuan->pemohon->nip ?? '-') . ')';
+                }
+            }
+
             $keteranganParts = [
                 "Perihal: {$request->input('perihal')}",
                 "Unit Pengusul: {$unitPengusul}",
-                "Dasar Usulan: {$request->input('dasar_usulan')}",
-                "Alasan & Penjelasan Kondisi: {$request->input('alasan_penghapusan')}",
             ];
+            if ($pengusulAwalLine) {
+                $keteranganParts[] = $pengusulAwalLine;
+            }
+            $keteranganParts[] = "Dasar Usulan: {$request->input('dasar_usulan')}";
+            $keteranganParts[] = "Alasan & Penjelasan Kondisi: {$request->input('alasan_penghapusan')}";
+
             $keterangan = implode("\n", $keteranganParts);
 
             // 1. Update tabel pengajuan
-            $pengajuan->update([
+            $updatePayload = [
                 'keterangan' => $keterangan,
-            ]);
+            ];
+            if ($statusTujuan === 'diajukan' && (int) $pengajuan->id_pemohon !== (int) $user->id_pengguna) {
+                $updatePayload['id_pemohon'] = $user->id_pengguna;
+            }
+            $pengajuan->update($updatePayload);
 
             // 2. Sync item_penghapusan
             ItemPenghapusan::where('id_pengajuan', $pengajuan->id_pengajuan)->delete();
