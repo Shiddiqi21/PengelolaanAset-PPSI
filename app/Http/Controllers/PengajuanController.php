@@ -1190,20 +1190,31 @@ class PengajuanController extends Controller
                 'harga_satuan' => $item->jumlah > 0 ? (float) $item->estimasi_anggaran / $item->jumlah : (float) $item->estimasi_anggaran,
                 'subtotal' => (float) $item->estimasi_anggaran,
             ])->values(),
-            'perbaikan' => $pengajuan->itemPerbaikan->map(fn ($item) => [
-                'id' => $item->id_item_perbaikan,
-                'kategori' => 'Perbaikan Aset',
-                'nama_barang' => $item->aset?->nama_barang ?? "Aset #{$item->id_aset}",
-                'kode_aset' => $item->aset?->kode_aset ?? '-',
-                'merek_tipe' => $item->aset?->merek_tipe ?? '-',
-                'kondisi' => $item->aset?->kondisi ?? '-',
-                'spesifikasi' => $item->deskripsi_kerusakan,
-                'foto_url' => $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null,
-                'status_perbaikan' => $item->status_perbaikan,
-                'jumlah' => 1,
-                'harga_satuan' => (float) ($item->estimasi_biaya ?? 0),
-                'subtotal' => (float) ($item->estimasi_biaya ?? 0),
-            ])->values(),
+            'perbaikan' => $pengajuan->itemPerbaikan->map(function ($item) {
+                $aset = $item->aset;
+                $penempatan = $aset?->penempatanAktif;
+                $ruangan = $penempatan?->ruangan;
+                $lokasiRuangan = $ruangan
+                    ? ($ruangan->gedung ? "{$ruangan->gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan)
+                    : null;
+
+                return [
+                    'id' => $item->id_item_perbaikan,
+                    'kategori' => 'Perbaikan Aset',
+                    'nama_barang' => $aset?->nama_barang ?? "Aset #{$item->id_aset}",
+                    'kode_aset' => $aset?->kode_aset ?? '-',
+                    'merek_tipe' => $aset?->merek_tipe ?? '-',
+                    'kondisi' => $aset?->kondisi ?? '-',
+                    'lokasi_ruangan' => $lokasiRuangan,
+                    'spesifikasi' => $item->deskripsi_kerusakan,
+                    'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
+                    'foto_url' => $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null,
+                    'status_perbaikan' => $item->status_perbaikan ?? 'menunggu',
+                    'jumlah' => 1,
+                    'harga_satuan' => (float) ($item->estimasi_biaya ?? 0),
+                    'subtotal' => (float) ($item->estimasi_biaya ?? 0),
+                ];
+            })->values(),
             'mutasi' => $pengajuan->itemMutasi->map(fn ($item) => [
                 'id' => $item->id_item_mutasi,
                 'kategori' => 'Mutasi Aset',
@@ -1240,6 +1251,8 @@ class PengajuanController extends Controller
             'riwayatStatus.pengguna.peran',
             'itemPengadaan.kategori',
             'itemPerbaikan.aset.kategori',
+            'itemPerbaikan.aset.penempatanAktif.ruangan.gedung',
+            'itemPerbaikan.teknisi',
             'itemMutasi.aset.kategori',
             'itemMutasi.aset.penempatanAktif.ruangan.gedung',
             'itemMutasi.aset.penempatanAktif.penanggungJawab',
@@ -1463,20 +1476,41 @@ class PengajuanController extends Controller
                 'harga_satuan' => $item->jumlah > 0 ? (float) $item->estimasi_anggaran / $item->jumlah : (float) $item->estimasi_anggaran,
                 'subtotal' => (float) $item->estimasi_anggaran,
             ])->values(),
-            'perbaikan' => $pengajuan->itemPerbaikan->map(fn ($item) => [
-                'id' => $item->id_item_perbaikan,
-                'id_aset' => $item->id_aset,
-                'kode_aset' => $item->aset?->kode_aset ?? '-',
-                'kategori' => $item->aset?->kategori?->nama_kategori ?? 'Perbaikan Aset',
-                'nama_barang' => $item->aset?->nama_barang ?? "Aset #{$item->id_aset}",
-                'spesifikasi' => $item->deskripsi_kerusakan,
-                'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
-                'kondisi' => $item->aset?->kondisi ?? '-',
-                'jumlah' => 1,
-                'harga_satuan' => (float) $item->estimasi_biaya,
-                'subtotal' => (float) $item->estimasi_biaya,
-                'estimasi_biaya' => (float) $item->estimasi_biaya,
-            ])->values(),
+            'perbaikan' => $pengajuan->itemPerbaikan->map(function ($item) {
+                $aset = $item->aset;
+                $penempatan = $aset?->penempatanAktif;
+                $ruangan = $penempatan?->ruangan;
+                $lokasiRuangan = $ruangan
+                    ? ($ruangan->gedung ? "{$ruangan->gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan)
+                    : null;
+
+                $fotoUrl = $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null;
+
+                return [
+                    'id' => $item->id_item_perbaikan,
+                    'id_item_perbaikan' => $item->id_item_perbaikan,
+                    'id_aset' => $item->id_aset,
+                    'kode_aset' => $aset?->kode_aset ?? '-',
+                    'nama_barang' => $aset?->nama_barang ?? "Aset #{$item->id_aset}",
+                    'merek_tipe' => $aset?->merek_tipe ?? '-',
+                    'kategori' => $aset?->kategori?->nama_kategori ?? 'Perbaikan Aset',
+                    'kondisi' => $aset?->kondisi ?? '-',
+                    'lokasi_ruangan' => $lokasiRuangan,
+                    'spesifikasi' => $item->deskripsi_kerusakan,
+                    'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
+                    'foto_url' => $fotoUrl,
+                    'foto_kerusakan_path' => $item->foto_kerusakan_path,
+                    'status_perbaikan' => $item->status_perbaikan ?? 'menunggu',
+                    'teknisi_nama' => $item->teknisi?->nama_lengkap,
+                    'hasil_pemeriksaan' => $item->hasil_pemeriksaan,
+                    'hasil_perbaikan' => $item->hasil_perbaikan,
+                    'biaya_aktual' => (float) ($item->biaya_aktual ?? 0),
+                    'estimasi_biaya' => (float) ($item->estimasi_biaya ?? 0),
+                    'harga_satuan' => (float) ($item->estimasi_biaya ?? 0),
+                    'subtotal' => (float) ($item->estimasi_biaya ?? 0),
+                    'jumlah' => 1,
+                ];
+            })->values(),
             'mutasi' => $pengajuan->itemMutasi->map(function ($item) use ($mutasiMeta) {
                 $penempatanAktif = $item->aset?->penempatanAktif;
                 $ruanganAsalObj = $penempatanAktif?->ruangan;

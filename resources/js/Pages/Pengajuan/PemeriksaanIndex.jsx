@@ -528,31 +528,33 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                 )}
                             </div>
 
-                            {/* Dokumen Terlampir */}
-                            <div className="rounded-lg border border-line p-3">
-                                <p className="mb-2 text-xs font-semibold text-ink-600">
-                                    Dokumen Lampiran ({targetPengajuan.dokumen?.length || 0}):
-                                </p>
-                                {!targetPengajuan.dokumen || targetPengajuan.dokumen.length === 0 ? (
-                                    <p className="text-xs text-ink-400">Tidak ada berkas dokumen lampiran yang diunggah.</p>
-                                ) : (
-                                    <ul className="divide-y divide-line rounded border border-line bg-white text-xs">
-                                        {targetPengajuan.dokumen.map((doc) => (
-                                            <li key={doc.id_dokumen} className="flex items-center justify-between p-2.5">
-                                                <span className="font-medium text-ink-900 truncate max-w-xs">{doc.nama_file}</span>
-                                                <a
-                                                    href={doc.url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="font-semibold text-brand-600 hover:underline"
-                                                >
-                                                    Unduh / Buka berkas ↗
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </div>
+                            {/* Dokumen Terlampir (Hanya tampil untuk jenis pengajuan yang membutuhkan dokumen lampiran) */}
+                            {targetPengajuan.jenis_pengajuan !== 'perbaikan' && (
+                                <div className="rounded-lg border border-line p-3">
+                                    <p className="mb-2 text-xs font-semibold text-ink-600">
+                                        Dokumen Lampiran ({targetPengajuan.dokumen?.length || 0}):
+                                    </p>
+                                    {!targetPengajuan.dokumen || targetPengajuan.dokumen.length === 0 ? (
+                                        <p className="text-xs text-ink-400">Tidak ada berkas dokumen lampiran yang diunggah.</p>
+                                    ) : (
+                                        <ul className="divide-y divide-line rounded border border-line bg-white text-xs">
+                                            {targetPengajuan.dokumen.map((doc) => (
+                                                <li key={doc.id_dokumen} className="flex items-center justify-between p-2.5">
+                                                    <span className="font-medium text-ink-900 truncate max-w-xs">{doc.nama_file}</span>
+                                                    <a
+                                                        href={doc.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="font-semibold text-brand-600 hover:underline"
+                                                    >
+                                                        Unduh / Buka berkas ↗
+                                                    </a>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            )}
 
                             {/* Riwayat Proses */}
                             <div className="rounded-lg border border-line p-3">

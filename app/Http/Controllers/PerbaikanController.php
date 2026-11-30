@@ -76,7 +76,20 @@ class PerbaikanController extends Controller
             ->limit(10)
             ->get()
             ->map(function (Pengajuan $p) {
-                $item = $p->itemPerbaikan->first();
+                $items = $p->itemPerbaikan;
+                $itemPertama = $items->first();
+                $totalItem = $items->count();
+
+                $namaBarang = $itemPertama?->aset?->nama_barang ?? 'Aset tidak ditemukan';
+                if ($totalItem > 1) {
+                    $namaBarang .= ' (+' . ($totalItem - 1) . ' barang lainnya)';
+                }
+
+                $kodeAset = $itemPertama?->aset?->kode_aset ?? '-';
+                if ($totalItem > 1) {
+                    $kodeAset .= ' (' . $totalItem . ' aset)';
+                }
+
                 $nadaStatus = match ($p->status) {
                     'selesai' => 'sukses',
                     'diproses' => 'info',
@@ -88,9 +101,10 @@ class PerbaikanController extends Controller
                     'id_pengajuan' => $p->id_pengajuan,
                     'nomor_pengajuan' => $p->nomor_pengajuan,
                     'tanggal' => $p->tanggal_pengajuan ? $p->tanggal_pengajuan->translatedFormat('d M Y') : '-',
-                    'nama_barang' => $item?->aset?->nama_barang ?? 'Aset tidak ditemukan',
-                    'kode_aset' => $item?->aset?->kode_aset ?? '-',
-                    'deskripsi_kerusakan' => $item?->deskripsi_kerusakan ?? '-',
+                    'nama_barang' => $namaBarang,
+                    'kode_aset' => $kodeAset,
+                    'deskripsi_kerusakan' => $itemPertama?->deskripsi_kerusakan ?? '-',
+                    'jumlah_barang' => $totalItem,
                     'status' => ucfirst(str_replace('_', ' ', $p->status)),
                     'nada' => $nadaStatus,
                     'href' => route('pemohon.pengajuan.show', $p->id_pengajuan, false),
@@ -116,41 +130,46 @@ class PerbaikanController extends Controller
     {
         $user = $request->user()->load(['unit', 'subUnit']);
         $validated = $request->validated();
+        $items = $validated['items'] ?? [];
 
-        $asetCek = Aset::query()->findOrFail($validated['id_aset']);
+        // Validasi setiap aset yang diajukan
+        foreach ($items as $idx => $item) {
+            $asetCek = Aset::query()->find($item['id_aset']);
 
-        if ($asetCek->status_aset !== 'aktif') {
-            return back()->withErrors([
-                'id_aset' => 'Hanya aset berstatus aktif yang dapat diajukan perbaikannya.',
-            ])->withInput();
-        }
+            if (! $asetCek || $asetCek->status_aset !== 'aktif') {
+                return back()->withErrors([
+                    "items.{$idx}.id_aset" => 'Hanya aset berstatus aktif yang dapat diajukan perbaikannya.',
+                ])->withInput();
+            }
 
-        $masihAktif = ItemPerbaikan::query()
-            ->where('id_aset', $asetCek->id_aset)
-            ->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan'])
-            ->exists();
-
-        if ($masihAktif) {
-            return back()->withErrors([
-                'id_aset' => 'Aset ini masih memiliki pengajuan atau proses perbaikan yang sedang berjalan.',
-            ])->withInput();
-        }
-
-        if (! empty($user->id_unit)) {
-            $diUnitPemohon = $asetCek->penempatan()
-                ->whereNull('tanggal_selesai')
-                ->whereHas('ruangan', fn ($qr) => $qr->where('id_unit', $user->id_unit))
+            $masihAktif = ItemPerbaikan::query()
+                ->where('id_aset', $asetCek->id_aset)
+                ->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan'])
                 ->exists();
 
-            if (! $diUnitPemohon) {
+            if ($masihAktif) {
                 return back()->withErrors([
-                    'id_aset' => 'Aset yang dipilih bukan milik unit kerja Anda.',
+                    "items.{$idx}.id_aset" => "Aset '{$asetCek->nama_barang}' masih memiliki pengajuan atau proses perbaikan yang sedang berjalan.",
                 ])->withInput();
+            }
+
+            if (! empty($user->id_unit)) {
+                $diUnitPemohon = $asetCek->penempatan()
+                    ->whereNull('tanggal_selesai')
+                    ->whereHas('ruangan', fn ($qr) => $qr->where('id_unit', $user->id_unit))
+                    ->exists();
+
+                if (! $diUnitPemohon) {
+                    return back()->withErrors([
+                        "items.{$idx}.id_aset" => "Aset '{$asetCek->nama_barang}' bukan milik unit kerja Anda.",
+                    ])->withInput();
+                }
             }
         }
 
-        $pengajuan = DB::transaction(function () use ($request, $user, $validated) {
+        $pengajuan = DB::transaction(function () use ($request, $user, $validated, $items) {
             $nomorPengajuan = $this->generateNomorPengajuan();
+            $itemCount = count($items);
 
             // Susun keterangan pengajuan
             $unitPengusul = $user->unit?->nama_unit ?? '-';
@@ -158,19 +177,22 @@ class PerbaikanController extends Controller
                 $unitPengusul .= " ({$user->subUnit->nama_sub_unit})";
             }
 
-            // Ambil data aset untuk keterangan dan pencatatan
-            $aset = Aset::find($validated['id_aset']);
-            $namaAset = $aset ? "{$aset->nama_barang} ({$aset->kode_aset})" : "Aset #{$validated['id_aset']}";
+            // Ambil data aset pertama untuk ringkasan perihal
+            $asetPertama = Aset::find($items[0]['id_aset']);
+            $namaAsetPertama = $asetPertama ? "{$asetPertama->nama_barang} ({$asetPertama->kode_aset})" : "Aset #{$items[0]['id_aset']}";
+
+            if ($itemCount > 1) {
+                $perihal = "Perbaikan {$namaAsetPertama} dan " . ($itemCount - 1) . " barang lainnya ({$itemCount} barang)";
+            } else {
+                $perihal = "Perbaikan {$namaAsetPertama}";
+            }
 
             $keteranganParts = [
-                "Perihal: Perbaikan {$namaAset}",
+                "Perihal: {$perihal}",
+                "Jumlah Barang: {$itemCount} barang",
                 "Unit Pengusul: {$unitPengusul}",
                 "Pengusul: {$user->nama_lengkap} (NIP: " . ($user->nip ?? '-') . ")",
             ];
-
-            if (! empty($validated['lokasi_fisik'])) {
-                $keteranganParts[] = "Lokasi Fisik Terkini: {$validated['lokasi_fisik']}";
-            }
 
             if (! empty($validated['keterangan'])) {
                 $keteranganParts[] = "Catatan Tambahan: {$validated['keterangan']}";
@@ -188,43 +210,53 @@ class PerbaikanController extends Controller
                 'status' => 'diajukan',
             ]);
 
-            // 2. Unggah foto bukti kerusakan jika ada
-            $fotoPath = null;
-            if ($request->hasFile('foto_kerusakan')) {
-                $fotoPath = $request->file('foto_kerusakan')->store('kerusakan', 'public');
+            // 2. Simpan setiap item_perbaikan
+            foreach ($items as $idx => $itemData) {
+                $fotoPath = null;
+                if ($request->hasFile("items.{$idx}.foto_kerusakan")) {
+                    $fotoPath = $request->file("items.{$idx}.foto_kerusakan")->store('kerusakan', 'public');
+                } elseif (isset($itemData['foto_kerusakan']) && $itemData['foto_kerusakan'] instanceof \Illuminate\Http\UploadedFile) {
+                    $fotoPath = $itemData['foto_kerusakan']->store('kerusakan', 'public');
+                }
+
+                $deskripsi = $itemData['deskripsi_kerusakan'];
+                if (! empty($itemData['lokasi_fisik'])) {
+                    $deskripsi .= "\n[Lokasi fisik: {$itemData['lokasi_fisik']}]";
+                }
+
+                ItemPerbaikan::query()->create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'id_aset' => $itemData['id_aset'],
+                    'deskripsi_kerusakan' => $deskripsi,
+                    'foto_kerusakan_path' => $fotoPath,
+                    'status_perbaikan' => 'menunggu',
+                ]);
+
+                // Perbarui kondisi aset jika pengusul memilih rusak_berat atau kurang_baik
+                if (! empty($itemData['tingkat_kerusakan'])) {
+                    Aset::query()
+                        ->where('id_aset', $itemData['id_aset'])
+                        ->update(['kondisi' => $itemData['tingkat_kerusakan']]);
+                }
             }
 
-            // 3. Simpan tabel item_perbaikan
-            ItemPerbaikan::query()->create([
-                'id_pengajuan' => $pengajuan->id_pengajuan,
-                'id_aset' => $validated['id_aset'],
-                'deskripsi_kerusakan' => $validated['deskripsi_kerusakan'],
-                'foto_kerusakan_path' => $fotoPath,
-                'status_perbaikan' => 'menunggu',
-            ]);
-
-            // 4. Catat riwayat status pengajuan pertama
+            // 3. Catat riwayat status pengajuan pertama
             RiwayatStatusPengajuan::query()->create([
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_pengguna' => $user->id_pengguna,
                 'status_baru' => 'diajukan',
-                'catatan' => 'Pengajuan perbaikan diajukan oleh pemohon',
+                'catatan' => $itemCount > 1
+                    ? "Pengajuan perbaikan diajukan oleh pemohon ({$itemCount} barang)"
+                    : 'Pengajuan perbaikan diajukan oleh pemohon',
                 'waktu' => now(),
             ]);
 
-            // 5. Perbarui kondisi aset jika pengusul memilih rusak_berat
-            if (! empty($validated['tingkat_kerusakan'])) {
-                Aset::query()
-                    ->where('id_aset', $validated['id_aset'])
-                    ->update(['kondisi' => $validated['tingkat_kerusakan']]);
-            }
-
-            // Catat log aktivitas
+            // 4. Catat log aktivitas
             ActivityLogger::record(
                 'buat_pengajuan_perbaikan',
                 'pengajuan',
                 $pengajuan->id_pengajuan,
-                "Pengajuan perbaikan aset {$nomorPengajuan} berhasil diajukan oleh {$user->nama_lengkap}",
+                "Pengajuan perbaikan aset {$nomorPengajuan} ({$itemCount} barang) berhasil diajukan oleh {$user->nama_lengkap}",
                 $user->id_pengguna
             );
 

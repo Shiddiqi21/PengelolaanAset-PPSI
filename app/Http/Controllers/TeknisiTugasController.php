@@ -129,9 +129,6 @@ class TeknisiTugasController extends Controller
             if ($isSelesai) {
                 $kondisiAkhir = $validated['kondisi_akhir'] ?? 'baik';
 
-                // Perbarui status pengajuan menjadi selesai
-                $pengajuan->update(['status' => 'selesai']);
-
                 // Kembalikan aset ke status aktif dengan kondisi hasil verifikasi teknisi
                 $itemPerbaikan->aset()->update([
                     'kondisi' => $kondisiAkhir,
@@ -145,19 +142,41 @@ class TeknisiTugasController extends Controller
                     default => $kondisiAkhir,
                 };
 
-                RiwayatStatusPengajuan::query()->create([
-                    'id_pengajuan' => $pengajuan->id_pengajuan,
-                    'id_pengguna' => $user->id_pengguna,
-                    'status_baru' => 'selesai',
-                    'catatan' => 'Perbaikan aset telah selesai ditangani oleh teknisi fakultas (' . $user->nama_lengkap . "). Kondisi akhir aset: {$labelKondisi}. Tindakan: " . $validated['hasil_perbaikan'],
-                    'waktu' => now(),
-                ]);
+                // Cek apakah seluruh item perbaikan dalam pengajuan ini sudah selesai
+                $masihAdaBelumSelesai = $pengajuan->itemPerbaikan()
+                    ->where('id_item_perbaikan', '!=', $itemPerbaikan->id_item_perbaikan)
+                    ->where('status_perbaikan', '!=', 'selesai')
+                    ->exists();
+
+                if (! $masihAdaBelumSelesai) {
+                    $pengajuan->update(['status' => 'selesai']);
+
+                    RiwayatStatusPengajuan::query()->create([
+                        'id_pengajuan' => $pengajuan->id_pengajuan,
+                        'id_pengguna' => $user->id_pengguna,
+                        'status_baru' => 'selesai',
+                        'catatan' => 'Semua perbaikan aset telah selesai ditangani oleh teknisi (' . $user->nama_lengkap . "). Tindakan terakhir pada {$itemPerbaikan->aset?->nama_barang}: " . $validated['hasil_perbaikan'],
+                        'waktu' => now(),
+                    ]);
+                } else {
+                    $pengajuan->update(['status' => 'diproses']);
+
+                    RiwayatStatusPengajuan::query()->create([
+                        'id_pengajuan' => $pengajuan->id_pengajuan,
+                        'id_pengguna' => $user->id_pengguna,
+                        'status_baru' => 'diproses',
+                        'catatan' => "Perbaikan aset {$itemPerbaikan->aset?->nama_barang} telah diselesaikan oleh teknisi (" . $user->nama_lengkap . "). Kondisi akhir: {$labelKondisi}. Menunggu penyelesaian barang lainnya.",
+                        'waktu' => now(),
+                    ]);
+                }
             } else {
+                $pengajuan->update(['status' => 'diproses']);
+
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_pengguna' => $user->id_pengguna,
                     'status_baru' => 'diproses',
-                    'catatan' => 'Pembaruan progres pengerjaan teknisi (' . $user->nama_lengkap . '). Hasil pemeriksaan: ' . ($validated['hasil_pemeriksaan'] ?? '-'),
+                    'catatan' => 'Pembaruan progres pengerjaan teknisi (' . $user->nama_lengkap . ') untuk aset ' . ($itemPerbaikan->aset?->nama_barang ?? '') . '. Hasil pemeriksaan: ' . ($validated['hasil_pemeriksaan'] ?? '-'),
                     'waktu' => now(),
                 ]);
             }

@@ -102,31 +102,59 @@ function TabelItem({ pengajuan }) {
             <div className="overflow-x-auto px-4 pb-4">
                 <table className="min-w-full text-sm">
                     <thead>
-                        <tr className="border-b border-line text-left text-xs font-semibold text-ink-500">
-                            <th className="py-2.5 pr-3">No</th>
-                            <th className="py-2.5 px-3">Aset</th>
+                        <tr className="border-b border-line text-left text-xs font-semibold text-ink-500 uppercase tracking-wider text-[11px]">
+                            <th className="py-2.5 pr-2 w-8">No</th>
+                            <th className="py-2.5 px-3">Identitas Aset</th>
                             <th className="py-2.5 px-3">Deskripsi Kerusakan</th>
-                            <th className="py-2.5 px-3">Foto</th>
+                            <th className="py-2.5 px-3">Kondisi Aset</th>
+                            <th className="py-2.5 px-3">Foto Kerusakan</th>
                             <th className="py-2.5 px-3 text-center">Status Perbaikan</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                         {pengajuan.items.map((it, idx) => (
-                            <tr key={it.id ?? idx} className="align-top">
-                                <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
+                            <tr key={it.id ?? idx} className="align-top hover:bg-surface/30">
+                                <td className="py-3 pr-2 text-ink-400 font-mono text-xs">{idx + 1}</td>
                                 <td className="py-3 px-3">
                                     <p className="font-semibold text-ink-900">{it.nama_barang}</p>
                                     <p className="text-xs text-ink-500 font-mono">{it.kode_aset}</p>
-                                    <p className="text-xs text-ink-400">{it.merek_tipe}</p>
+                                    {it.merek_tipe && it.merek_tipe !== '-' && (
+                                        <p className="text-xs text-ink-500">{it.merek_tipe}</p>
+                                    )}
+                                    {it.lokasi_ruangan && (
+                                        <p className="text-[11px] text-ink-500 mt-1">
+                                            Ruangan: <span className="font-medium text-ink-700">{it.lokasi_ruangan}</span>
+                                        </p>
+                                    )}
                                 </td>
-                                <td className="py-3 px-3 text-xs text-ink-700 max-w-xs">
-                                    {it.spesifikasi || '-'}
+                                <td className="py-3 px-3 text-xs text-ink-700 max-w-xs leading-relaxed">
+                                    <p className="whitespace-pre-wrap">{it.deskripsi_kerusakan || it.spesifikasi || '-'}</p>
+                                </td>
+                                <td className="py-3 px-3">
+                                    <Badge
+                                        nada={
+                                            it.kondisi === 'baik'
+                                                ? 'sukses'
+                                                : it.kondisi === 'kurang_baik'
+                                                  ? 'peringatan'
+                                                  : 'bahaya'
+                                        }
+                                        className="text-[11px] uppercase"
+                                    >
+                                        {(it.kondisi || 'kurang_baik').replace('_', ' ')}
+                                    </Badge>
                                 </td>
                                 <td className="py-3 px-3">
                                     {it.foto_url ? (
                                         <a href={it.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
-                                            <img src={it.foto_url} alt="Foto Kerusakan" className="h-14 w-14 rounded object-cover border border-line group-hover:opacity-90" />
-                                            <span className="block text-[10px] text-brand-600 group-hover:underline mt-0.5">Lihat foto ↗</span>
+                                            <img
+                                                src={it.foto_url}
+                                                alt={`Foto Kerusakan ${it.nama_barang}`}
+                                                className="h-16 w-16 rounded-lg object-cover border border-line group-hover:opacity-90 shadow-sm"
+                                            />
+                                            <span className="block text-[11px] text-brand-600 group-hover:underline mt-1 font-medium">
+                                                Buka foto ↗
+                                            </span>
                                         </a>
                                     ) : (
                                         <span className="text-xs italic text-ink-400">Tidak ada foto</span>
@@ -134,6 +162,17 @@ function TabelItem({ pengajuan }) {
                                 </td>
                                 <td className="py-3 px-3 text-center">
                                     <StatusPerbaikanBadge status={it.status_perbaikan} />
+                                    {it.teknisi_nama && (
+                                        <p className="text-[11px] text-ink-500 mt-1">
+                                            Teknisi: <span className="font-medium text-ink-800">{it.teknisi_nama}</span>
+                                        </p>
+                                    )}
+                                    {it.hasil_perbaikan && (
+                                        <div className="mt-1.5 text-[11px] text-sukses-800 bg-sukses-50 rounded p-1.5 max-w-xs text-left border border-sukses-200">
+                                            <span className="font-semibold block text-[10px] uppercase text-sukses-700">Tindakan:</span>
+                                            {it.hasil_perbaikan}
+                                        </div>
+                                    )}
                                 </td>
                             </tr>
                         ))}
@@ -608,50 +647,52 @@ export default function Show({ pengajuan, modePegawai = false }) {
                         </Card>
                     )}
 
-                    {/* 3. Dokumen Terlampir */}
-                    <Card
-                        judul="Dokumen terlampir"
-                        deskripsi="Berkas proposal, RAB, atau spesifikasi teknis pendukung."
-                    >
-                        <IsiKartu>
-                            {pengajuan.dokumen.length === 0 ? (
-                                <p className="text-xs text-ink-500">
-                                    Tidak ada dokumen lampiran yang diunggah pada pengajuan ini.
-                                </p>
-                            ) : (
-                                <ul className="divide-y divide-line rounded-lg border border-line bg-white">
-                                    {pengajuan.dokumen.map((doc) => (
-                                        <li
-                                            key={doc.id_dokumen}
-                                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-                                        >
-                                            <div className="flex items-center gap-2">
-                                                <Badge nada="info" className="uppercase">
-                                                    {doc.nama_file.split('.').pop()}
-                                                </Badge>
-                                                <span className="font-medium text-ink-900">
-                                                    {doc.nama_file}
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center gap-3">
-                                                <span className="text-xs text-ink-500">
-                                                    {doc.tanggal_unggah}
-                                                </span>
-                                                <a
-                                                    href={doc.url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="text-xs font-semibold text-brand-600 hover:underline"
-                                                >
-                                                    Unduh / Buka berkas ↗
-                                                </a>
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </IsiKartu>
-                    </Card>
+                    {/* 3. Dokumen Terlampir (Hanya tampil untuk jenis pengajuan yang membutuhkan dokumen) */}
+                    {pengajuan.jenis_pengajuan !== 'perbaikan' && (
+                        <Card
+                            judul="Dokumen terlampir"
+                            deskripsi="Berkas proposal, RAB, atau spesifikasi teknis pendukung."
+                        >
+                            <IsiKartu>
+                                {pengajuan.dokumen.length === 0 ? (
+                                    <p className="text-xs text-ink-500">
+                                        Tidak ada dokumen lampiran yang diunggah pada pengajuan ini.
+                                    </p>
+                                ) : (
+                                    <ul className="divide-y divide-line rounded-lg border border-line bg-white">
+                                        {pengajuan.dokumen.map((doc) => (
+                                            <li
+                                                key={doc.id_dokumen}
+                                                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <Badge nada="info" className="uppercase">
+                                                        {doc.nama_file.split('.').pop()}
+                                                    </Badge>
+                                                    <span className="font-medium text-ink-900">
+                                                        {doc.nama_file}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-xs text-ink-500">
+                                                        {doc.tanggal_unggah}
+                                                    </span>
+                                                    <a
+                                                        href={doc.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="text-xs font-semibold text-brand-600 hover:underline"
+                                                    >
+                                                        Unduh / Buka berkas ↗
+                                                    </a>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </IsiKartu>
+                        </Card>
+                    )}
                 </div>
 
                 {/* Kolom Kanan: Status & Lini Masa (4 Kolom) */}
