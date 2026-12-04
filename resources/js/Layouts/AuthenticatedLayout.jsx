@@ -19,13 +19,31 @@ import { useState } from 'react';
  */
 export default function AuthenticatedLayout({ children }) {
     const [menuTerbuka, setMenuTerbuka] = useState(false);
+    const [sidebarTerbuka, setSidebarTerbuka] = useState(() => {
+        if (typeof window === 'undefined') return true;
+        return window.localStorage.getItem('sim_aset_sidebar_open') !== 'false';
+    });
     const { auth, tanggal, peranAktif } = usePage().props;
+
+    const toggleSidebarDesktop = () => {
+        setSidebarTerbuka((sebelumnya) => {
+            const baru = !sebelumnya;
+            if (typeof window !== 'undefined') {
+                window.localStorage.setItem('sim_aset_sidebar_open', String(baru));
+            }
+            return baru;
+        });
+    };
 
     return (
         <div className="min-h-screen bg-surface">
-            {/* Sidebar tetap untuk layar lebar */}
-            <div className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-[246px]">
-                <Sidebar />
+            {/* Sidebar untuk layar lebar (dapat dibuka/ditutup) */}
+            <div
+                className={`hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-[246px] lg:transition-transform lg:duration-200 lg:ease-in-out ${
+                    sidebarTerbuka ? 'lg:translate-x-0' : 'lg:-translate-x-full'
+                }`}
+            >
+                <Sidebar onTutup={toggleSidebarDesktop} />
             </div>
 
             {/* Laci menu untuk layar kecil */}
@@ -50,25 +68,47 @@ export default function AuthenticatedLayout({ children }) {
                         leaveTo="-translate-x-full"
                     >
                         <DialogPanel className="fixed inset-y-0 left-0 flex w-[270px] max-w-[85vw]">
-                            <Sidebar onPilih={() => setMenuTerbuka(false)} />
+                            <Sidebar onPilih={() => setMenuTerbuka(false)} onTutup={() => setMenuTerbuka(false)} />
                         </DialogPanel>
                     </TransitionChild>
                 </Dialog>
             </Transition>
 
-            <div className="lg:pl-[246px]">
+            <div className={`transition-[padding] duration-200 ease-in-out ${sidebarTerbuka ? 'lg:pl-[246px]' : 'lg:pl-0'}`}>
                 <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-line bg-white px-4 sm:px-8">
                     <div className="flex items-center gap-3">
+                        {/* Tombol buka menu untuk layar kecil */}
                         <button
                             type="button"
                             onClick={() => setMenuTerbuka(true)}
                             className="-ml-2 rounded-lg p-2 text-ink-600 hover:bg-surface lg:hidden"
+                            title="Buka menu"
                         >
                             <span className="sr-only">Buka menu</span>
                             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
                         </button>
+
+                        {/* Tombol buka/tutup sidebar untuk layar lebar */}
+                        <button
+                            type="button"
+                            onClick={toggleSidebarDesktop}
+                            className="hidden -ml-2 rounded-lg p-2 text-ink-600 transition hover:bg-surface hover:text-ink-900 lg:inline-flex"
+                            title={sidebarTerbuka ? 'Tutup sidebar' : 'Buka sidebar'}
+                            aria-label={sidebarTerbuka ? 'Tutup sidebar' : 'Buka sidebar'}
+                        >
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="16" rx="2" />
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4v16" />
+                                {sidebarTerbuka ? (
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="m15 10-2 2 2 2" />
+                                ) : (
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="m13 10 2 2-2 2" />
+                                )}
+                            </svg>
+                        </button>
+
                         <p className="text-sm text-ink-600">
                             <span>Portal aset</span>
                             {peranAktif && (
@@ -115,12 +155,12 @@ export default function AuthenticatedLayout({ children }) {
     );
 }
 
-function Sidebar({ onPilih }) {
+function Sidebar({ onPilih, onTutup }) {
     const { menu = [] } = usePage().props;
 
     return (
         <div className="flex w-full flex-col border-r border-line bg-white">
-            <div className="px-[22px] pb-1 pt-7">
+            <div className="flex items-start justify-between gap-2 px-[22px] pb-1 pt-7">
                 <div className="flex items-center gap-2.5">
                     <ApplicationLogo className="h-9 w-9 shrink-0" />
                     <div>
@@ -128,6 +168,19 @@ function Sidebar({ onPilih }) {
                         <p className="mt-1 text-[10px] uppercase tracking-wide text-ink-500">Universitas Andalas</p>
                     </div>
                 </div>
+                {onTutup && (
+                    <button
+                        type="button"
+                        onClick={onTutup}
+                        className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-ink-400 transition hover:bg-surface hover:text-ink-700"
+                        title="Tutup sidebar"
+                        aria-label="Tutup sidebar"
+                    >
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                        </svg>
+                    </button>
+                )}
             </div>
 
             <div className="px-[22px] pt-6">

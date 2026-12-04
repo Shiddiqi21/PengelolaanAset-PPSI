@@ -104,9 +104,9 @@ class PeranDanAdminSeeder extends Seeder
         // [username, email, nip, nama_lengkap, peran_utama, unit, sub_unit, peran_tambahan]
         // Data riil Tenaga Kependidikan & Tenaga Pendidik FTI Universitas Andalas
         $akun = [
-            // 1. OPERATOR ASET FAKULTAS & KASI ASET
-            ['admin', 'operatoraset@fti.unand.ac.id', null, 'Staf Operator Aset FTI', PeranNama::OPERATOR, $fakultas, $tataUsaha, []],
-            ['kasiaset', 'rikibasra@fti.unand.ac.id', null, 'Riki Basra, A.Md', PeranNama::KASI_ASET, $fakultas, $tataUsaha, []],
+            // 1. KASI ASET (Kepala Seksi Keuangan & Aset) & OPERATOR ASET FAKULTAS
+            ['kasiaset', 'widyaastuti@fti.unand.ac.id', '198404202010122004', 'Widya Astuti, SE., M.Si', PeranNama::KASI_ASET, $fakultas, $tataUsaha, []],
+            ['admin', 'rikibasra@fti.unand.ac.id', null, 'Riki Basra, A.Md', PeranNama::OPERATOR, $fakultas, $tataUsaha, []],
 
             // 2. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
             ['pimpinan', 'lusisusanti@fti.unand.ac.id', '197608152006042040', 'Prof. Dr. Lusi Susanti, S.T., M.Eng.', PeranNama::PIMPINAN_1, $fakultas, $tataUsaha, []],

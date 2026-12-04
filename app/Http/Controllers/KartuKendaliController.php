@@ -5,17 +5,80 @@ namespace App\Http\Controllers;
 use App\Models\PenempatanAset;
 use App\Models\Ruangan;
 use App\Models\User;
+use App\Support\PeranNama;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class KartuKendaliController extends Controller
 {
     /**
-     * Tampilkan lembar Kartu Kendali Ruangan (DBR) sesuai desain Figma.
+     * Tampilkan lembar Daftar Inventaris Ruangan (DIR) / Kartu Kendali Ruangan resmi FTI UNAND.
      */
     public function index(Request $request): Response
+    {
+        $data = $this->siapkanDataDir($request);
+
+        return Inertia::render('KartuKendali/Index', $data);
+    }
+
+    /**
+     * Unduh / cetak PDF resmi Daftar Inventaris Ruangan (DIR) siap tempel di ruangan.
+     */
+    public function cetakPdf(Request $request): HttpResponse
+    {
+        $data = $this->siapkanDataDir($request);
+        $mode = $request->query('mode_tabel', 'dir');
+
+        $pdf = Pdf::loadView('pdf.dir', [
+            ...$data,
+            'modeTabel' => $mode === 'rinci' ? 'rinci' : 'dir',
+        ])->setPaper('a4', 'portrait');
+
+        $kode = $data['ruanganAktif']['kode_ruangan'] ?? 'FTI';
+        $tahun = $data['tahunDir'];
+        $namaFile = 'DIR_' . str_replace(['/', '\\', ' '], '_', $kode) . "_{$tahun}.pdf";
+
+        if ($request->query('mode') === 'unduh') {
+            return $pdf->download($namaFile);
+        }
+
+        return $pdf->stream($namaFile);
+    }
+
+    /**
+     * Perbarui Kode UPB dan Unit Pemakai Barang (UPB) ruangan langsung dari halaman DIR.
+     */
+    public function updateIdentitas(Request $request, Ruangan $ruangan): RedirectResponse
+    {
+        $validated = $request->validate([
+            'kode_upb' => ['nullable', 'string', 'max:30'],
+            'unit_pemakai' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        $ruangan->update([
+            'kode_upb' => filled($validated['kode_upb'] ?? null) ? trim((string) $validated['kode_upb']) : '018',
+            'unit_pemakai' => filled($validated['unit_pemakai'] ?? null) ? trim((string) $validated['unit_pemakai']) : null,
+        ]);
+
+        return redirect()
+            ->route('kartu-kendali.index', [
+                'ruangan' => $ruangan->id_ruangan,
+                'tanggal' => $request->input('tanggal') ?: null,
+            ])
+            ->with('status', "Identitas DIR untuk ruangan {$ruangan->nama_ruangan} berhasil diperbarui.");
+    }
+
+    /**
+     * Siapkan seluruh data DIR (baik mode agregat DIR resmi maupun rincian per kode aset).
+     *
+     * @return array<string, mixed>
+     */
+    private function siapkanDataDir(Request $request): array
     {
         $daftarRuangan = Ruangan::query()
             ->with(['gedung', 'unit', 'subUnit'])
@@ -23,12 +86,14 @@ class KartuKendaliController extends Controller
             ->get()
             ->map(function (Ruangan $r) {
                 $kode = $r->kodeRuangan();
-                $label = "{$kode} • ".($r->nama_ruangan ?: "Ruangan {$r->nomor_ruangan}");
+                $label = "{$kode} • " . ($r->nama_ruangan ?: "Ruangan {$r->nomor_ruangan}");
 
                 return [
                     'id_ruangan' => $r->id_ruangan,
                     'nomor_ruangan' => $r->nomor_ruangan,
                     'kode_ruangan' => $kode,
+                    'kode_upb' => $r->kode_upb ?: '018',
+                    'unit_pemakai' => $r->unit_pemakai ?: ($r->unit?->nama_unit ?? 'Fakultas Teknologi Informasi'),
                     'nama_ruangan' => $r->nama_ruangan,
                     'label' => $label,
                     'gedung' => $r->gedung?->nama_gedung ?? 'Gedung FTI',
@@ -37,7 +102,6 @@ class KartuKendaliController extends Controller
                 ];
             });
 
-        // Tentukan ruangan yang dipilih
         $idTerpilih = $request->query('ruangan') ?? $request->query('id_ruangan');
 
         $ruanganAktif = null;
@@ -45,7 +109,6 @@ class KartuKendaliController extends Controller
             $ruanganAktif = $daftarRuangan->firstWhere('id_ruangan', (int) $idTerpilih);
         }
 
-        // Jika belum ada pilihan, utamakan Lab. Sistem Informasi (FTI-201) atau ruangan pertama yang memiliki aset
         if (! $ruanganAktif && $daftarRuangan->isNotEmpty()) {
             $labSi = $daftarRuangan->firstWhere('kode_ruangan', 'FTI-201');
             $ruanganDenganAset = PenempatanAset::query()
@@ -57,7 +120,6 @@ class KartuKendaliController extends Controller
                 ?? $daftarRuangan->first();
         }
 
-        // Ambil penempatan aktif untuk ruangan terpilih
         $penempatan = $ruanganAktif
             ? PenempatanAset::query()
                 ->where('id_ruangan', $ruanganAktif['id_ruangan'])
@@ -66,14 +128,35 @@ class KartuKendaliController extends Controller
                 ->get()
             : collect();
 
-        // Cari Penanggung Jawab
         $pjUser = $penempatan->first()?->penanggungJawab
             ?? User::where('username', 'pemohon')->first();
-
         $namaPj = $pjUser?->nama_lengkap ?? 'Ricky Akbar';
 
-        // Tanggal posisi: default tanggal hari ini (posisi aset terkini saat dokumen dicetak/dilihat)
-        // Mendukung parameter ?tanggal=YYYY-MM-DD jika ingin melihat arsip posisi tanggal tertentu
+        // Pejabat penandatangan resmi DIR FTI UNAND:
+        // Kiri: Penanggung Jawab UAKPB (Wakil Dekan II)
+        // Kanan: Penanggung Jawab Ruangan (Kepala Seksi Keuangan & Aset)
+        $wadek2 = User::query()
+            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_2))
+            ->first();
+        $kasiAset = User::query()
+            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::KASI_ASET))
+            ->first();
+
+        $penandatangan = [
+            'uakpb' => [
+                'judul' => 'Penanggung Jawab UAKPB,',
+                'jabatan' => 'Wakil Dekan II',
+                'nama' => $wadek2?->nama_lengkap ?? 'Husnil Kamil, M.T.',
+                'nip' => $wadek2?->nip ?? '198201182008121002',
+            ],
+            'pj_ruangan' => [
+                'judul' => 'Penanggung Jawab Ruangan',
+                'jabatan' => 'Kepala Seksi Keuangan & Aset',
+                'nama' => $kasiAset?->nama_lengkap ?? 'Widya Astuti, SE., M.Si',
+                'nip' => $kasiAset?->nip ?? '198404202010122004',
+            ],
+        ];
+
         $tanggalCarbon = $request->filled('tanggal')
             ? Carbon::parse($request->query('tanggal'))
             : Carbon::now();
@@ -83,19 +166,17 @@ class KartuKendaliController extends Controller
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
             9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
         ];
-        $tanggalPosisi = $tanggalCarbon->day.' '.($namaBulanIndo[$tanggalCarbon->month] ?? $tanggalCarbon->format('F')).' '.$tanggalCarbon->year;
+        $tanggalPosisi = $tanggalCarbon->day . ' ' . ($namaBulanIndo[$tanggalCarbon->month] ?? $tanggalCarbon->format('F')) . ' ' . $tanggalCarbon->year;
 
-        // Nomor Romawi untuk bulan
         $romawiBulan = [
             1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI',
             7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII',
         ];
         $bulanRomawi = $romawiBulan[$tanggalCarbon->month] ?? 'X';
-
         $nomorKodeRuang = $ruanganAktif ? ($ruanganAktif['kode_ruangan'] ?? 'FTI-201') : 'FTI-201';
-        $nomorDokumen = "KKR/{$nomorKodeRuang}/{$bulanRomawi}/{$tanggalCarbon->year}";
+        $nomorDokumen = "DIR/{$nomorKodeRuang}/{$bulanRomawi}/{$tanggalCarbon->year}";
 
-        // Format data daftar aset
+        // 1. Format rincian per kode aset
         $daftarAset = $penempatan->map(function ($p) {
             $aset = $p->aset;
             $nama = $aset?->nama_barang ?? '-';
@@ -103,11 +184,18 @@ class KartuKendaliController extends Controller
             $sedangDiperbaiki = $aset?->status_aset === 'dalam_perbaikan'
                 || ($aset && $aset->perbaikan->whereIn('status_perbaikan', ['menunggu', 'dalam_perbaikan'])->isNotEmpty());
 
+            $kondisiLabel = match ($aset?->kondisi) {
+                'baik' => 'Baik',
+                'kurang_baik', 'rusak_ringan' => 'Kurang Baik',
+                'rusak_berat' => 'Rusak Berat',
+                default => ucfirst($aset?->kondisi ?? 'Baik'),
+            };
+
             $keterangan = match (true) {
                 $sedangDiperbaiki => 'Dalam perbaikan',
                 $aset?->status_aset === 'dimutasi' => 'Mutasi belum dilaksanakan',
                 $p->keterangan && $p->keterangan !== 'Penempatan awal inventaris FTI' => $p->keterangan,
-                default => 'Digunakan',
+                default => $kondisiLabel,
             };
 
             return [
@@ -115,34 +203,53 @@ class KartuKendaliController extends Controller
                 'id_aset' => $aset?->id_aset,
                 'kode_aset' => $aset?->kode_aset ?? '-',
                 'nama_barang' => $nama,
-                'tahun' => $aset?->tahun_perolehan ?? '-',
+                'merek_tipe' => $aset?->merek_tipe ?? '',
+                'tahun' => $aset?->tahun_perolehan ? (string) $aset->tahun_perolehan : '',
                 'jumlah' => '1 unit',
                 'kondisi' => $aset?->kondisi ?? 'baik',
-                'kondisi_label' => match ($aset?->kondisi) {
-                    'baik' => 'Baik',
-                    'kurang_baik', 'rusak_ringan' => 'Rusak ringan',
-                    'rusak_berat' => 'Rusak berat',
-                    default => ucfirst($aset?->kondisi ?? 'Baik'),
-                },
+                'kondisi_label' => $kondisiLabel,
                 'keterangan' => $keterangan,
             ];
         })->values();
 
-        // Nama operator yang sedang login
+        // 2. Format DIR resmi (agregat per Nama Barang + Merk/Type + Tahun Perolehan + Kondisi)
+        $daftarAsetDir = $daftarAset
+            ->groupBy(function ($item) {
+                return mb_strtolower(trim($item['nama_barang']))
+                    . '|' . mb_strtolower(trim((string) $item['merek_tipe']))
+                    . '|' . trim((string) $item['tahun'])
+                    . '|' . mb_strtolower(trim((string) $item['kondisi_label']));
+            })
+            ->map(function ($grup) {
+                $pertama = $grup->first();
+
+                return [
+                    'nama_barang' => $pertama['nama_barang'],
+                    'merek_tipe' => $pertama['merek_tipe'] ?: '',
+                    'tahun_perolehan' => $pertama['tahun'] ?: '',
+                    'jumlah' => $grup->count(),
+                    'keterangan' => $pertama['kondisi_label'],
+                ];
+            })
+            ->values();
+
         $operatorNama = auth()->user()?->nama_lengkap ?? 'Riki Basra, A.Md';
 
-        return Inertia::render('KartuKendali/Index', [
+        return [
             'daftarRuangan' => $daftarRuangan,
             'ruanganAktif' => $ruanganAktif,
             'penanggungJawab' => $namaPj,
+            'penandatangan' => $penandatangan,
             'daftarAset' => $daftarAset,
+            'daftarAsetDir' => $daftarAsetDir,
             'tanggalPosisi' => $tanggalPosisi,
+            'tahunDir' => $tanggalCarbon->year,
             'nomorDokumen' => $nomorDokumen,
             'operatorNama' => $operatorNama,
             'filter' => [
                 'ruangan' => $ruanganAktif ? (string) $ruanganAktif['id_ruangan'] : '',
                 'tanggal' => $request->query('tanggal', ''),
             ],
-        ]);
+        ];
     }
 }

@@ -90,6 +90,8 @@ Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara)
 
     Route::get('/cetak-label', [CetakLabelController::class, 'index'])->name('label.index');
     Route::get('/kartu-kendali', [KartuKendaliController::class, 'index'])->name('kartu-kendali.index');
+    Route::get('/kartu-kendali/pdf', [KartuKendaliController::class, 'cetakPdf'])->name('kartu-kendali.pdf');
+    Route::patch('/kartu-kendali/{ruangan}/identitas', [KartuKendaliController::class, 'updateIdentitas'])->whereNumber('ruangan')->name('kartu-kendali.identitas.update');
 
     // Arsip BAST
     Route::get('/arsip-bast', [BastController::class, 'index'])->name('bast.index');

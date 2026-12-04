@@ -65,6 +65,32 @@ class KartuKendaliTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('KartuKendali/Index')
             ->where('ruanganAktif.id_ruangan', $ruangan->id_ruangan)
+            ->has('daftarAsetDir')
+            ->where('penandatangan.uakpb.nama', 'Husnil Kamil, M.T.')
+            ->where('penandatangan.pj_ruangan.nama', 'Widya Astuti, SE., M.Si')
         );
+    }
+
+    public function test_operator_can_update_dir_identitas_and_download_dir_pdf(): void
+    {
+        $operator = User::where('username', 'admin')->first();
+        $ruangan = Ruangan::firstOrFail();
+
+        $this->actingAs($operator)
+            ->withSession(['_token' => 'dir-token'])
+            ->patch(route('kartu-kendali.identitas.update', $ruangan->id_ruangan), [
+                '_token' => 'dir-token',
+                'kode_upb' => '018',
+                'unit_pemakai' => 'Wakil Dekan 2',
+            ])
+            ->assertRedirect();
+
+        $ruangan->refresh();
+        $this->assertSame('018', $ruangan->kode_upb);
+        $this->assertSame('Wakil Dekan 2', $ruangan->unit_pemakai);
+
+        $this->actingAs($operator)
+            ->get(route('kartu-kendali.pdf', ['ruangan' => $ruangan->id_ruangan, 'mode_tabel' => 'dir']))
+            ->assertOk();
     }
 }

@@ -21,9 +21,10 @@ class SeederTest extends TestCase
         $this->assertSame(8, Peran::count());
         $this->assertSame(49, User::count());
         $this->assertTrue(User::where('username', 'admin')->first()->isOperator());
-        $this->assertSame('Staf Operator Aset FTI', User::where('username', 'admin')->first()->nama_lengkap);
+        $this->assertSame('Riki Basra, A.Md', User::where('username', 'admin')->first()->nama_lengkap);
         $this->assertTrue(User::where('username', 'kasiaset')->first()->isKasiAset());
-        $this->assertSame('Riki Basra, A.Md', User::where('username', 'kasiaset')->first()->nama_lengkap);
+        $this->assertSame('Widya Astuti, SE., M.Si', User::where('username', 'kasiaset')->first()->nama_lengkap);
+        $this->assertSame('198404202010122004', User::where('username', 'kasiaset')->first()->nip);
         $this->assertTrue(User::where('username', 'pimpinan')->first()->isDekan());
         $this->assertSame('Prof. Dr. Lusi Susanti, S.T., M.Eng.', User::where('username', 'pimpinan')->first()->nama_lengkap);
         $this->assertTrue(User::where('username', 'husnilkamil')->first()->isWadek2());
