@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StorePenerimaanRequest;
 use App\Models\Aset;
+use App\Models\Dokumen;
 use App\Models\ItemPenerimaan;
 use App\Models\KategoriAset;
 use App\Models\PenerimaanAset;
@@ -17,6 +18,7 @@ use App\Services\PengajuanStatusService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -143,6 +145,8 @@ class PenerimaanController extends Controller
             ->orderByDesc('id_penerimaan')
             ->paginate(10)
             ->withQueryString();
+
+        $this->sematkanDokumenBukti($riwayatPenerimaan);
 
         $daftarVendor = Vendor::query()
             ->withCount(['penerimaanAset', 'perbaikan', 'pemeliharaan'])
@@ -436,6 +440,24 @@ class PenerimaanController extends Controller
                 );
             }
 
+            // Simpan dokumen bukti nota / surat jalan khusus Mode 1 (Penerimaan Pengadaan) bila diunggah
+            if ($request->hasFile('bukti_nota')) {
+                $file = $request->file('bukti_nota');
+                $ekstensi = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
+                $namaSimpan = "penerimaan-{$penerimaan->id_penerimaan}-" . Str::uuid() . ".{$ekstensi}";
+                $pathBukti = $file->storeAs('penerimaan', $namaSimpan, 'public');
+
+                Dokumen::create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'id_aset' => null,
+                    'id_pengunggah' => $user->id_pengguna,
+                    'jenis_dokumen' => 'lainnya',
+                    'nama_file' => mb_substr($file->getClientOriginalName(), 0, 150),
+                    'path_file' => $pathBukti,
+                    'tanggal_unggah' => now(),
+                ]);
+            }
+
             ActivityLogger::record(
                 'verifikasi_penerimaan',
                 'penerimaan_aset',
@@ -500,6 +522,8 @@ class PenerimaanController extends Controller
             ->paginate(10)
             ->withQueryString();
 
+        $this->sematkanDokumenBukti($daftarPenerimaan);
+
         $statistik = [
             'menunggu' => PenerimaanAset::query()->where('status_monitoring_kasi', 'menunggu')->count(),
             'terverifikasi' => PenerimaanAset::query()->where('status_monitoring_kasi', 'terverifikasi')->count(),
@@ -551,5 +575,45 @@ class PenerimaanController extends Controller
         );
 
         return redirect()->back()->with('status', "Hasil monitoring penerimaan ({$penerimaan->nomor_nota}) berhasil disimpan.");
+    }
+
+    /**
+     * Pasangkan referensi dokumen bukti nota / surat jalan (dari tabel dokumen) ke tiap baris penerimaan.
+     */
+    private function sematkanDokumenBukti($paginator): void
+    {
+        $ids = $paginator->getCollection()->pluck('id_penerimaan')->filter()->values();
+        if ($ids->isEmpty()) {
+            return;
+        }
+
+        $dokumenList = Dokumen::query()
+            ->where('jenis_dokumen', 'lainnya')
+            ->where('path_file', 'like', 'penerimaan/penerimaan-%')
+            ->orderByDesc('id_dokumen')
+            ->get(['id_dokumen', 'id_pengajuan', 'nama_file', 'path_file', 'tanggal_unggah']);
+
+        $dokumenPerPenerimaan = [];
+        foreach ($dokumenList as $dok) {
+            if (preg_match('#^penerimaan/penerimaan-(\d+)-#', (string) $dok->path_file, $match)) {
+                $idPen = (int) $match[1];
+                if (! isset($dokumenPerPenerimaan[$idPen]) && $ids->contains($idPen)) {
+                    $dokumenPerPenerimaan[$idPen] = [
+                        'id_dokumen' => $dok->id_dokumen,
+                        'nama_file' => $dok->nama_file,
+                        'url' => route('dokumen.unduh', $dok->id_dokumen),
+                    ];
+                }
+            }
+        }
+
+        $paginator->getCollection()->transform(function ($penerimaan) use ($dokumenPerPenerimaan) {
+            $penerimaan->setAttribute(
+                'dokumen_bukti',
+                $dokumenPerPenerimaan[$penerimaan->id_penerimaan] ?? null
+            );
+
+            return $penerimaan;
+        });
     }
 }

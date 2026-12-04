@@ -11,6 +11,7 @@ use App\Models\PenerimaanAset;
 use App\Models\Pengajuan;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\BastDocumentService;
 use App\Support\PeranNama;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -24,7 +25,13 @@ use Inertia\Response;
 
 class BastController extends Controller
 {
-    private const DASAR_HUKUM_DEFAULT = 'Berdasarkan Peraturan Rektor Nomor 10 Tahun 2023 tentang Pengelolaan Kekayaan Berupa Barang Milik Universitas Andalas.';
+    private const DASAR_HUKUM_DEFAULT = BastDocumentService::DASAR_HUKUM_DEFAULT;
+
+    public function __construct(
+        protected ?BastDocumentService $bastDocumentService = null
+    ) {
+        $this->bastDocumentService = $bastDocumentService ?? app(BastDocumentService::class);
+    }
 
     /**
      * Tampilkan meja kerja Pembuatan dan Arsip BAST fleksibel untuk seluruh kondisi siklus aset.
@@ -62,7 +69,7 @@ class BastController extends Controller
                     'nip' => $u->nip ?? '',
                     'jabatan' => $jabatan,
                     'unit' => $u->unit
-                        ? "{$u->unit->nama_unit} — Fakultas Teknologi Informasi Universitas Andalas"
+                        ? "{$u->unit->nama_unit}, Fakultas Teknologi Informasi Universitas Andalas"
                         : 'Fakultas Teknologi Informasi Universitas Andalas',
                     'peran' => $u->peran?->nama_peran ?? '',
                 ];
@@ -115,6 +122,15 @@ class BastController extends Controller
         $daftarBast = $queryBast->orderByDesc('id_bast')
             ->paginate(10)
             ->withQueryString();
+
+        $daftarBast->getCollection()->transform(function (BeritaAcara $item) {
+            $item->setAttribute(
+                'keterangan_ringkas',
+                $this->bastDocumentService->susunKeteranganRingkas($item)
+            );
+
+            return $item;
+        });
 
         // 2A. Penerimaan Pengadaan & Penerimaan Hibah Langsung yang belum memiliki BAST
         $semuaPenerimaanSiap = PenerimaanAset::query()
@@ -213,8 +229,8 @@ class BastController extends Controller
                     'pihak_kedua_unit_default' => 'Fakultas Teknologi Informasi Universitas Andalas',
                     'pihak_kedua_selaku_default' => 'Pemegang/Pengguna Barang Milik UNAND',
                     'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
-                    'keterangan_default' => "Serah terima barang pengadaan (Nota {$pen->nomor_nota})"
-                        . ($pen->metode_perolehan ? " — Metode Perolehan: {$pen->metode_perolehan}" : ''),
+                    'keterangan_default' => "serah terima barang pengadaan berdasarkan Nota {$pen->nomor_nota}"
+                        . ($pen->metode_perolehan ? ", metode perolehan {$pen->metode_perolehan}" : ''),
                     'items' => $formatItemPenerimaan($pen),
                 ];
             });
@@ -250,8 +266,8 @@ class BastController extends Controller
                     'pihak_kedua_unit_default' => $wadek2['unit'],
                     'pihak_kedua_selaku_default' => 'Penanggung Jawab Barang Milik UNAND (Penerima Hibah)',
                     'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
-                    'keterangan_default' => "Penerimaan langsung barang hibah ({$pen->nomor_nota})"
-                        . ($pen->metode_perolehan ? " — Metode Perolehan: {$pen->metode_perolehan}" : ''),
+                    'keterangan_default' => "penerimaan langsung barang hibah berdasarkan dokumen {$pen->nomor_nota}"
+                        . ($pen->metode_perolehan ? ", metode perolehan {$pen->metode_perolehan}" : ''),
                     'items' => $formatItemPenerimaan($pen),
                 ];
             });
@@ -296,7 +312,7 @@ class BastController extends Controller
                     'pihak_kedua_default' => $pjBaru?->nama_lengkap ?? '',
                     'pihak_kedua_nip_default' => $pjBaru?->nip ?? '',
                     'pihak_kedua_jabatan_default' => 'Penanggung Jawab Penerima',
-                    'pihak_kedua_unit_default' => $ruanganTujuan . ' — Fakultas Teknologi Informasi Universitas Andalas',
+                    'pihak_kedua_unit_default' => $ruanganTujuan . ', Fakultas Teknologi Informasi Universitas Andalas',
                     'pihak_kedua_selaku_default' => "Pemegang/Pengguna Barang Tujuan ({$ruanganTujuan})",
                     'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
                     'keterangan_default' => "Pemindahan fisik aset berdasarkan pengajuan mutasi {$p->nomor_pengajuan}",
@@ -342,7 +358,7 @@ class BastController extends Controller
 
                 if ($isHibahKeluar) {
                     $formatTemplate = 'transfer_keluar';
-                    $judulDefault = 'BERITA ACARA TRANSFER KELUAR – TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI';
+                    $judulDefault = 'BERITA ACARA TRANSFER KELUAR DAN TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI';
                     $p1Nama = $dekan['nama'];
                     $p1Nip = $dekan['nip'];
                     $p1Jabatan = $dekan['jabatan'];
@@ -393,7 +409,7 @@ class BastController extends Controller
                     $p2Unit = $wadek2['unit'];
                     $p2Selaku = 'Penanggung Jawab Barang Milik UNAND';
                     $label = "Pengembalian ke Fakultas: {$p->nomor_pengajuan} ({$tindakLanjutLabel})";
-                    $ketDefault = "Pengembalian aset dari {$unitPengusul} ke Fakultas ({$p->nomor_pengajuan}) — Tindak lanjut: {$tindakLanjutLabel}";
+                    $ketDefault = "pengembalian aset dari {$unitPengusul} ke Fakultas berdasarkan Pengajuan {$p->nomor_pengajuan}, tindak lanjut {$tindakLanjutLabel}";
                 }
 
                 return [
@@ -574,83 +590,16 @@ class BastController extends Controller
     }
 
     /**
-     * Unduh atau cetak dokumen PDF BAST resmi (Langkah 2) mengikuti standar resmi FTI UNAND.
+     * Unduh atau cetak dokumen PDF BAST resmi (Langkah 2) mengikuti standar tata naskah dinas FTI UNAND.
      */
     public function cetakPdf(Request $request, BeritaAcara $beritaAcara): HttpResponse
     {
-        Carbon::setLocale('id');
+        $data = $this->bastDocumentService->siapkanDataDokumen(
+            $beritaAcara,
+            $this->ambilPejabatDefault()
+        );
 
-        $beritaAcara->load([
-            'items.aset',
-            'penerimaan.vendor',
-            'pengajuan.pemohon.unit',
-            'pengajuan.itemPenghapusan',
-        ]);
-
-        $tanggal = Carbon::parse($beritaAcara->tanggal_bast);
-
-        $namaHari = $tanggal->translatedFormat('l');
-        $tanggalHari = $this->terbilang((int) $tanggal->format('d'));
-        $namaBulan = $tanggal->translatedFormat('F');
-        $tahunTeks = $this->terbilang((int) $tanggal->format('Y'));
-        $tanggalFormatLengkap = $tanggal->format('j-n-Y');
-        $tanggalIndoPanjang = $tanggal->translatedFormat('d F Y');
-
-        $referensiParts = [];
-        if ($beritaAcara->penerimaan) {
-            $referensiParts[] = "Nota / Tanda Terima {$beritaAcara->penerimaan->nomor_nota}";
-            if ($beritaAcara->penerimaan->metode_perolehan) {
-                $referensiParts[] = "Metode Perolehan: {$beritaAcara->penerimaan->metode_perolehan}";
-            }
-        }
-        if ($beritaAcara->pengajuan) {
-            $referensiParts[] = "Pengajuan {$beritaAcara->pengajuan->nomor_pengajuan}";
-            $itemHps = $beritaAcara->pengajuan->itemPenghapusan?->first();
-            if ($itemHps && $itemHps->jalur_penghapusan) {
-                $referensiParts[] = 'Tindak Lanjut: ' . ucfirst(str_replace('_', ' ', $itemHps->jalur_penghapusan));
-                if ($itemHps->nilai_penjualan) {
-                    $referensiParts[] = 'Harga Lelang: Rp ' . number_format((float) $itemHps->nilai_penjualan, 0, ',', '.');
-                }
-            }
-        }
-        $referensiTeks = ! empty($referensiParts) ? implode(' • ', $referensiParts) : null;
-
-        $judulDokumen = $beritaAcara->judul_bast ?: match ($beritaAcara->jenis_bast) {
-            'penerimaan' => 'BERITA ACARA SERAH TERIMA (BAST)',
-            'hibah' => 'BERITA ACARA SERAH TERIMA BARANG HIBAH',
-            'mutasi' => 'BERITA ACARA SERAH TERIMA MUTASI ASET',
-            'pengembalian', 'penghapusan' => 'BERITA ACARA PENGEMBALIAN BARANG MILIK UNAND',
-            'transfer_keluar' => 'BERITA ACARA TRANSFER KELUAR – TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI',
-            'penjualan', 'lelang' => 'BERITA ACARA SERAH TERIMA ASET LELANG',
-            default => 'BERITA ACARA SERAH TERIMA (BAST)',
-        };
-
-        $dasarHukum = $beritaAcara->dasar_hukum ?: self::DASAR_HUKUM_DEFAULT;
-
-        $ketentuanBaris = [];
-        if ($beritaAcara->ketentuan) {
-            $ketentuanBaris = array_values(array_filter(
-                array_map('trim', preg_split('/\r\n|\r|\n/', $beritaAcara->ketentuan)),
-                fn ($line) => $line !== ''
-            ));
-        }
-
-        $pdf = Pdf::loadView('pdf.bast', [
-            'bast' => $beritaAcara,
-            'judulDokumen' => $judulDokumen,
-            'formatTemplate' => $beritaAcara->format_template ?: ($beritaAcara->jenis_bast === 'transfer_keluar' ? 'transfer_keluar' : 'serah_terima'),
-            'dasarHukum' => $dasarHukum,
-            'ketentuanBaris' => $ketentuanBaris,
-            'pejabatDefault' => $this->ambilPejabatDefault(),
-            'namaHari' => $namaHari,
-            'tanggalHari' => $tanggalHari,
-            'tanggalAngka' => (int) $tanggal->format('d'),
-            'namaBulan' => $namaBulan,
-            'tahunTeks' => $tahunTeks,
-            'tanggalFormatLengkap' => $tanggalFormatLengkap,
-            'tanggalIndoPanjang' => $tanggalIndoPanjang,
-            'referensiTeks' => $referensiTeks,
-        ])->setPaper('a4', 'portrait');
+        $pdf = Pdf::loadView('pdf.bast', $data)->setPaper('a4', 'portrait');
 
         $namaFile = 'BAST_' . str_replace(['/', '\\', ' '], '_', $beritaAcara->nomor_bast) . '.pdf';
 
@@ -756,29 +705,5 @@ class BastController extends Controller
         }
 
         return sprintf('BAST-%s-%04d', $tahun, $urutan);
-    }
-
-    private function terbilang(int $angka): string
-    {
-        $angka = abs($angka);
-        $bilangan = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
-
-        if ($angka < 12) {
-            return $bilangan[$angka];
-        } elseif ($angka < 20) {
-            return $this->terbilang($angka - 10) . ' belas';
-        } elseif ($angka < 100) {
-            return $this->terbilang((int) ($angka / 10)) . ' puluh' . ($angka % 10 ? ' ' . $this->terbilang($angka % 10) : '');
-        } elseif ($angka < 200) {
-            return 'seratus' . ($angka % 100 ? ' ' . $this->terbilang($angka % 100) : '');
-        } elseif ($angka < 1000) {
-            return $this->terbilang((int) ($angka / 100)) . ' ratus' . ($angka % 100 ? ' ' . $this->terbilang($angka % 100) : '');
-        } elseif ($angka < 2000) {
-            return 'seribu' . ($angka % 1000 ? ' ' . $this->terbilang($angka % 1000) : '');
-        } elseif ($angka < 1000000) {
-            return $this->terbilang((int) ($angka / 1000)) . ' ribu' . ($angka % 1000 ? ' ' . $this->terbilang($angka % 1000) : '');
-        }
-
-        return (string) $angka;
     }
 }

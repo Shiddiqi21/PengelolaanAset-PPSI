@@ -34,6 +34,21 @@ function formatTanggal(tanggalString) {
     }
 }
 
+function formatTanggalDokumen(tanggalString) {
+    if (!tanggalString) return '-';
+    try {
+        const d = new Date(tanggalString);
+        return new Intl.DateTimeFormat('id-ID', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        }).format(d);
+    } catch {
+        return tanggalString;
+    }
+}
+
 function formatRupiah(nominal) {
     if (nominal === null || nominal === undefined || nominal === '') return '-';
     const angka = Number(nominal);
@@ -182,7 +197,7 @@ export default function BastIndex({
                 return {
                     format_template: 'transfer_keluar',
                     judul_bast:
-                        'BERITA ACARA TRANSFER KELUAR – TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI',
+                        'BERITA ACARA TRANSFER KELUAR DAN TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI',
                     pihak_pertama: dekan.nama,
                     pihak_pertama_nip: dekan.nip,
                     pihak_pertama_jabatan: dekan.jabatan,
@@ -579,32 +594,25 @@ export default function BastIndex({
                     >
                         Pratinjau
                     </button>
-                    <a
-                        href={route('bast.pdf', row.id_bast) + '?mode=unduh'}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded bg-surface px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 border border-line"
-                    >
-                        PDF
-                    </a>
-                    {row.status === 'draft' ? (
-                        <button
-                            type="button"
-                            onClick={() => handleBukaModalArsip(row)}
-                            className="rounded bg-amber-500 px-2 py-1 text-xs font-semibold text-white hover:bg-amber-600"
-                        >
-                            Unggah Arsip
-                        </button>
-                    ) : row.dokumen ? (
-                        <a
-                            href={route('dokumen.unduh', row.dokumen.id_dokumen)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-                        >
-                            Scan Arsip
-                        </a>
-                    ) : null}
+                    {row.status === 'draft' && (
+                        <>
+                            <a
+                                href={route('bast.pdf', row.id_bast) + '?mode=unduh'}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="rounded bg-surface px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 border border-line"
+                            >
+                                PDF
+                            </a>
+                            <button
+                                type="button"
+                                onClick={() => handleBukaModalArsip(row)}
+                                className="rounded bg-amber-500 px-2 py-1 text-xs font-semibold text-white hover:bg-amber-600"
+                            >
+                                Unggah Arsip
+                            </button>
+                        </>
+                    )}
                 </div>
             ),
         },
@@ -876,49 +884,13 @@ export default function BastIndex({
 
             {/* KARTU BAWAH — Pratinjau Dokumen Resmi BAST */}
             <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h3 className="text-base font-bold text-ink-900">
-                            Pratinjau Dokumen Berita Acara
-                        </h3>
-                        <p className="text-xs text-ink-500">
-                            Format surat resmi sesuai standar BAST Fakultas Teknologi Informasi Universitas Andalas.
-                        </p>
-                    </div>
-
-                    {bastTerpilih && (
-                        <div className="flex items-center gap-2">
-                            <a
-                                href={route('bast.pdf', bastTerpilih.id_bast) + '?mode=unduh'}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-800 shadow-xs hover:bg-surface"
-                            >
-                                <span>📄</span>
-                                <span>Unduh PDF BAST</span>
-                            </a>
-
-                            {bastTerpilih.status === 'draft' ? (
-                                <PrimaryButton
-                                    type="button"
-                                    onClick={() => handleBukaModalArsip(bastTerpilih)}
-                                    className="text-xs"
-                                >
-                                    Unggah BAST Bertanda Tangan
-                                </PrimaryButton>
-                            ) : bastTerpilih.dokumen ? (
-                                <a
-                                    href={route('dokumen.unduh', bastTerpilih.dokumen.id_dokumen)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
-                                >
-                                    <span>📎</span>
-                                    <span>Unduh Arsip Final</span>
-                                </a>
-                            ) : null}
-                        </div>
-                    )}
+                <div>
+                    <h3 className="text-base font-bold text-ink-900">
+                        Pratinjau Dokumen Berita Acara
+                    </h3>
+                    <p className="text-xs text-ink-500">
+                        Format surat resmi sesuai standar BAST Fakultas Teknologi Informasi Universitas Andalas.
+                    </p>
                 </div>
 
                 {!bastTerpilih ? (
@@ -933,20 +905,11 @@ export default function BastIndex({
                 ) : (
                     <Card className="overflow-hidden border border-brand-200 shadow-md">
                         {bastTerpilih.status === 'draft' && (
-                            <div className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-xs text-amber-900 flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <span className="font-bold text-amber-700">⚠️ Status Draf:</span>
-                                    <span>
-                                        Dokumen belum diarsipkan final. Unduh PDF resmi, bubuhkan tanda tangan para pihak, lalu unggah scan arsip final.
-                                    </span>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => handleBukaModalArsip(bastTerpilih)}
-                                    className="font-bold text-amber-800 hover:underline shrink-0"
-                                >
-                                    Unggah Sekarang →
-                                </button>
+                            <div className="border-b border-amber-200 bg-amber-50 px-6 py-3 text-xs text-amber-900 flex items-center gap-2">
+                                <span className="font-bold text-amber-700 shrink-0">⚠️ Status Draf:</span>
+                                <span>
+                                    Dokumen belum diarsipkan final. Unduh PDF resmi melalui kolom aksi pada tabel di atas, bubuhkan tanda tangan para pihak, lalu unggah scan arsip final.
+                                </span>
                             </div>
                         )}
 
@@ -964,75 +927,132 @@ export default function BastIndex({
                             </div>
                         )}
 
-                        {/* Lembar Surat Resmi */}
-                        <div className="bg-white p-8 md:p-12 text-ink-900 font-serif leading-relaxed text-xs space-y-5 max-w-4xl mx-auto shadow-inner my-4 rounded border border-line">
-                            {/* KOP SURAT */}
-                            <div className="relative flex items-center justify-center border-b-4 border-double border-ink-900 pb-3">
-                                <img
-                                    src="/images/logo-fti-ikon.png"
-                                    alt="Logo FTI Universitas Andalas"
-                                    className="h-14 w-14 shrink-0 object-contain sm:absolute sm:left-2"
-                                />
-                                <div className="text-center">
-                                    <p className="text-[11px] uppercase tracking-wider text-ink-800">
-                                        Kementerian Pendidikan Tinggi, Sains dan Teknologi
-                                    </p>
-                                    <p className="text-[12px] font-bold uppercase tracking-wider text-ink-900">
-                                        Universitas Andalas
-                                    </p>
-                                    <h2 className="text-sm font-bold uppercase text-ink-900 tracking-wide mt-0.5">
-                                        Fakultas Teknologi Informasi
-                                    </h2>
-                                    <p className="text-[10px] text-ink-600 mt-0.5">
-                                        Kampus Universitas Andalas, Limau Manis, Padang - 25163
-                                    </p>
-                                    <p className="text-[10px] italic text-ink-500">
-                                        website: http://fti.unand.ac.id • email: sekretariat@it.unand.ac.id
-                                    </p>
+                        {bastTerpilih.status === 'selesai' && bastTerpilih.dokumen ? (
+                            (() => {
+                                const scanUrl = route('dokumen.unduh', bastTerpilih.dokumen.id_dokumen);
+                                const namaBerkas = (
+                                    bastTerpilih.dokumen.nama_file ||
+                                    bastTerpilih.dokumen.path_file ||
+                                    ''
+                                ).toLowerCase();
+                                const isPdf = namaBerkas.endsWith('.pdf');
+                                const isGambar = /\.(jpe?g|png|webp|gif)$/.test(namaBerkas);
+
+                                return (
+                                    <div className="bg-surface/40 p-4 md:p-6">
+                                        {isPdf ? (
+                                            <iframe
+                                                src={scanUrl}
+                                                title={`Pratinjau Scan BAST ${bastTerpilih.nomor_bast}`}
+                                                className="w-full h-[780px] rounded border border-line bg-white shadow-xs"
+                                            />
+                                        ) : isGambar ? (
+                                            <div className="flex justify-center">
+                                                <img
+                                                    src={scanUrl}
+                                                    alt={`Scan BAST ${bastTerpilih.nomor_bast}`}
+                                                    className="max-w-full max-h-[780px] rounded border border-line bg-white object-contain shadow-xs"
+                                                />
+                                            </div>
+                                        ) : (
+                                            <div className="rounded-lg border border-line bg-white p-8 text-center space-y-3">
+                                                <p className="text-sm font-semibold text-ink-900">
+                                                    Berkas Arsip BAST: {bastTerpilih.dokumen.nama_file}
+                                                </p>
+                                                <p className="text-xs text-ink-500">
+                                                    Format berkas tidak dapat ditampilkan langsung di pratinjau. Klik tombol di bawah untuk membuka atau mengunduh berkas.
+                                                </p>
+                                                <a
+                                                    href={scanUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="inline-flex items-center rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                                                >
+                                                    Buka Scan Arsip
+                                                </a>
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })()
+                        ) : (
+                            /* Lembar Surat Resmi (Mode Draf) */
+                            <div
+                                style={{ fontFamily: "'Times New Roman', Times, serif" }}
+                                className="bg-white p-8 md:p-10 text-black leading-snug text-[14px] space-y-3.5 max-w-4xl mx-auto shadow-inner my-4 rounded border border-line"
+                            >
+                            {/* KOP SURAT RESMI UNIVERSITAS ANDALAS / FTI (Garis tebal 2.5pt di atas, garis tipis 0.75pt di bawah) */}
+                            <div className="border-b border-black pb-0">
+                                <div className="border-b-[3px] border-black pb-2 mb-[2px] flex items-center gap-4">
+                                    <div className="w-[74px] shrink-0 flex items-center justify-start">
+                                        <img
+                                            src="/images/logo-unand.png"
+                                            alt="Logo Universitas Andalas"
+                                            className="w-[70px] h-auto object-contain"
+                                        />
+                                    </div>
+                                    <div className="flex-1 text-center leading-tight text-black">
+                                        <p className="text-[14.5px] font-normal uppercase">
+                                            KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI
+                                        </p>
+                                        <p className="text-[17px] font-bold uppercase mt-0.5">
+                                            UNIVERSITAS ANDALAS
+                                        </p>
+                                        <p className="text-[16px] font-bold uppercase mt-0.5">
+                                            FAKULTAS TEKNOLOGI INFORMASI
+                                        </p>
+                                        <p className="text-[12px] font-normal mt-0.5">
+                                            Kampus Universitas Andalas, Limau Manis, Padang - 25163
+                                        </p>
+                                        <p className="text-[12px] font-normal">
+                                            website: http://fti.unand.ac.id &nbsp; email: sekretariat@it.unand.ac.id
+                                        </p>
+                                    </div>
+                                    <div className="hidden sm:block w-[74px] shrink-0" aria-hidden="true" />
                                 </div>
                             </div>
 
                             {/* JUDUL & NOMOR */}
-                            <div className="text-center space-y-0.5">
-                                <h3 className="text-sm font-bold uppercase tracking-wide">
-                                    {bastTerpilih.judul_bast || 'BERITA ACARA SERAH TERIMA (BAST)'}
+                            <div className="text-center space-y-0.5 pt-1">
+                                <h3 className="text-[15px] font-bold uppercase">
+                                    {(bastTerpilih.judul_bast || 'BERITA ACARA SERAH TERIMA (BAST)').replace(/\s*[—–]\s*/g, ' DAN ')}
                                 </h3>
-                                <p className="text-xs font-semibold text-ink-700">
+                                <p className="text-[14px]">
                                     Nomor: {bastTerpilih.nomor_bast}
                                 </p>
                             </div>
 
                             {/* NARASI TANGGAL */}
                             <p className="text-justify leading-normal">
-                                Pada hari ini <strong>{formatTanggal(bastTerpilih.tanggal_bast)}</strong>, kami yang bertanda tangan di bawah ini:
+                                Pada hari ini <strong>{formatTanggalDokumen(bastTerpilih.tanggal_bast)}</strong>, kami yang bertanda tangan di bawah ini:
                             </p>
 
                             {/* PIHAK PERTAMA */}
-                            <div className="space-y-1 text-xs">
+                            <div className="space-y-0.5">
                                 <div className="grid grid-cols-12 gap-1">
-                                    <span className="col-span-3 text-ink-600">Nama</span>
+                                    <span className="col-span-3">Nama</span>
                                     <span className="col-span-1 text-center">:</span>
-                                    <span className="col-span-8 font-bold text-ink-900">{bastTerpilih.pihak_pertama}</span>
+                                    <span className="col-span-8 font-bold">{bastTerpilih.pihak_pertama}</span>
                                 </div>
                                 {bastTerpilih.pihak_pertama_nip && (
                                     <div className="grid grid-cols-12 gap-1">
-                                        <span className="col-span-3 text-ink-600">NIP</span>
+                                        <span className="col-span-3">NIP</span>
                                         <span className="col-span-1 text-center">:</span>
-                                        <span className="col-span-8 font-mono">{bastTerpilih.pihak_pertama_nip}</span>
+                                        <span className="col-span-8">{bastTerpilih.pihak_pertama_nip}</span>
                                     </div>
                                 )}
                                 {bastTerpilih.pihak_pertama_jabatan && (
                                     <div className="grid grid-cols-12 gap-1">
-                                        <span className="col-span-3 text-ink-600">Jabatan</span>
+                                        <span className="col-span-3">Jabatan</span>
                                         <span className="col-span-1 text-center">:</span>
                                         <span className="col-span-8">{bastTerpilih.pihak_pertama_jabatan}</span>
                                     </div>
                                 )}
                                 {bastTerpilih.pihak_pertama_unit && (
                                     <div className="grid grid-cols-12 gap-1">
-                                        <span className="col-span-3 text-ink-600">Unit Kerja</span>
+                                        <span className="col-span-3">Unit Kerja</span>
                                         <span className="col-span-1 text-center">:</span>
-                                        <span className="col-span-8">{bastTerpilih.pihak_pertama_unit}</span>
+                                        <span className="col-span-8">{bastTerpilih.pihak_pertama_unit.replace(/\s*[—–]\s*/g, ', ')}</span>
                                     </div>
                                 )}
                                 <p className="pt-1 text-justify">
@@ -1042,31 +1062,31 @@ export default function BastIndex({
                             </div>
 
                             {/* PIHAK KEDUA */}
-                            <div className="space-y-1 text-xs">
+                            <div className="space-y-0.5">
                                 <div className="grid grid-cols-12 gap-1">
-                                    <span className="col-span-3 text-ink-600">Nama</span>
+                                    <span className="col-span-3">Nama</span>
                                     <span className="col-span-1 text-center">:</span>
-                                    <span className="col-span-8 font-bold text-ink-900">{bastTerpilih.pihak_kedua}</span>
+                                    <span className="col-span-8 font-bold">{bastTerpilih.pihak_kedua}</span>
                                 </div>
                                 {bastTerpilih.pihak_kedua_nip && (
                                     <div className="grid grid-cols-12 gap-1">
-                                        <span className="col-span-3 text-ink-600">NIP</span>
+                                        <span className="col-span-3">NIP</span>
                                         <span className="col-span-1 text-center">:</span>
-                                        <span className="col-span-8 font-mono">{bastTerpilih.pihak_kedua_nip}</span>
+                                        <span className="col-span-8">{bastTerpilih.pihak_kedua_nip}</span>
                                     </div>
                                 )}
                                 {bastTerpilih.pihak_kedua_jabatan && (
                                     <div className="grid grid-cols-12 gap-1">
-                                        <span className="col-span-3 text-ink-600">Jabatan</span>
+                                        <span className="col-span-3">Jabatan</span>
                                         <span className="col-span-1 text-center">:</span>
                                         <span className="col-span-8">{bastTerpilih.pihak_kedua_jabatan}</span>
                                     </div>
                                 )}
                                 {bastTerpilih.pihak_kedua_unit && (
                                     <div className="grid grid-cols-12 gap-1">
-                                        <span className="col-span-3 text-ink-600">Unit Kerja</span>
+                                        <span className="col-span-3">Unit Kerja</span>
                                         <span className="col-span-1 text-center">:</span>
-                                        <span className="col-span-8">{bastTerpilih.pihak_kedua_unit}</span>
+                                        <span className="col-span-8">{bastTerpilih.pihak_kedua_unit.replace(/\s*[—–]\s*/g, ', ')}</span>
                                     </div>
                                 )}
                                 <p className="pt-1 text-justify">
@@ -1075,58 +1095,67 @@ export default function BastIndex({
                                 </p>
                             </div>
 
-                            {/* DASAR HUKUM */}
+                            {/* DASAR HUKUM & KESEPAKATAN */}
                             <p className="text-justify leading-normal">
                                 {bastTerpilih.dasar_hukum || DASAR_HUKUM_DEFAULT}
                             </p>
 
-                            {bastTerpilih.keterangan && (
-                                <p className="text-justify leading-normal text-ink-700">
-                                    Keterangan: {bastTerpilih.keterangan}
-                                </p>
-                            )}
+                            <p className="text-justify leading-normal">
+                                <strong>PIHAK PERTAMA</strong> dan <strong>PIHAK KEDUA</strong> sepakat melakukan serah terima Barang Milik UNAND
+                                {bastTerpilih.keterangan_ringkas ? `, ${bastTerpilih.keterangan_ringkas},` : ''} dengan ketentuan sebagai berikut:
+                            </p>
+
+                            <p className="text-justify leading-normal">
+                                1. <strong>PIHAK PERTAMA</strong> menyerahkan Barang Milik UNAND kepada <strong>PIHAK KEDUA</strong> berupa:
+                            </p>
 
                             {/* TABEL RINCIAN BARANG */}
-                            <div className="overflow-x-auto font-sans">
-                                <table className="w-full border-collapse border border-ink-400 text-xs">
+                            <div className="overflow-x-auto">
+                                <table className="w-full table-fixed border-collapse border border-black text-[12.5px]">
                                     <thead>
-                                        <tr className="bg-surface/80 text-ink-800">
-                                            <th className="border border-ink-400 px-2 py-1.5 text-center w-8">No</th>
-                                            <th className="border border-ink-400 px-2 py-1.5 text-center">Kode Aset</th>
-                                            <th className="border border-ink-400 px-2.5 py-1.5 text-left">Nama Barang &amp; Merk/Type</th>
-                                            <th className="border border-ink-400 px-2 py-1.5 text-center">Jml</th>
-                                            <th className="border border-ink-400 px-2 py-1.5 text-center">Thn Buat</th>
-                                            <th className="border border-ink-400 px-2 py-1.5 text-center">Thn Perolehan</th>
-                                            <th className="border border-ink-400 px-2 py-1.5 text-right">Nilai (Rp)</th>
-                                            <th className="border border-ink-400 px-2 py-1.5 text-center">Kondisi</th>
+                                        <tr className="bg-gray-100 text-black">
+                                            <th className="border border-black px-1.5 py-1 text-center w-[5%]">No.</th>
+                                            <th className="border border-black px-1.5 py-1 text-center w-[15%]">Kode Aset</th>
+                                            <th className="border border-black px-2 py-1 text-left w-[31%]">Nama Barang &amp; Merk/Type</th>
+                                            <th className="border border-black px-1.5 py-1 text-center w-[8%]">Jml</th>
+                                            <th className="border border-black px-1.5 py-1 text-center w-[7%]">Thn Buat</th>
+                                            <th className="border border-black px-1.5 py-1 text-center w-[9%]">Thn Perolehan</th>
+                                            <th className="border border-black px-1.5 py-1 text-right w-[15%]">Nilai (Rp)</th>
+                                            <th className="border border-black px-1.5 py-1 text-center w-[10%]">Kondisi</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {(bastTerpilih.items || []).map((it, idx) => (
                                             <tr key={it.id_item_bast || idx}>
-                                                <td className="border border-ink-400 px-2 py-1 text-center">{idx + 1}</td>
-                                                <td className="border border-ink-400 px-2 py-1 font-mono text-center text-[11px]">
-                                                    {it.kode_aset || '-'}
-                                                </td>
-                                                <td className="border border-ink-400 px-2.5 py-1">
-                                                    <strong>{it.nama_barang}</strong>
-                                                    {it.spesifikasi && (
-                                                        <p className="text-[10px] text-ink-600">{it.spesifikasi}</p>
+                                                <td className="border border-black px-1.5 py-1 text-center">{idx + 1}</td>
+                                                <td className="border border-black px-1.5 py-1 text-center break-words text-[11.5px]">
+                                                    <div>{it.kode_aset || '-'}</div>
+                                                    {it.nomor_seri && (
+                                                        <div className="text-[11px] text-gray-700">S/N: {it.nomor_seri}</div>
                                                     )}
                                                 </td>
-                                                <td className="border border-ink-400 px-2 py-1 text-center">
+                                                <td className="border border-black px-2 py-1 break-words">
+                                                    <strong>{it.nama_barang}</strong>
+                                                    {it.spesifikasi && (
+                                                        <p className="text-[11.5px] text-gray-800">{it.spesifikasi}</p>
+                                                    )}
+                                                    {it.keterangan && (
+                                                        <p className="text-[11px] italic text-gray-700">Ket: {it.keterangan}</p>
+                                                    )}
+                                                </td>
+                                                <td className="border border-black px-1.5 py-1 text-center">
                                                     {it.jumlah} {it.satuan || 'unit'}
                                                 </td>
-                                                <td className="border border-ink-400 px-2 py-1 text-center">
+                                                <td className="border border-black px-1.5 py-1 text-center">
                                                     {it.tahun_pembuatan || it.aset?.tahun_perolehan || '-'}
                                                 </td>
-                                                <td className="border border-ink-400 px-2 py-1 text-center">
+                                                <td className="border border-black px-1.5 py-1 text-center">
                                                     {it.tahun_perolehan || it.aset?.tahun_perolehan || '-'}
                                                 </td>
-                                                <td className="border border-ink-400 px-2 py-1 text-right font-mono">
+                                                <td className="border border-black px-1.5 py-1 text-right">
                                                     {formatRupiah(it.nilai_perolehan ?? it.aset?.harga_perolehan)}
                                                 </td>
-                                                <td className="border border-ink-400 px-2 py-1 text-center capitalize">
+                                                <td className="border border-black px-1.5 py-1 text-center capitalize">
                                                     {(it.kondisi || 'baik').replace('_', ' ')}
                                                 </td>
                                             </tr>
@@ -1135,55 +1164,75 @@ export default function BastIndex({
                                 </table>
                             </div>
 
+                            <p className="text-justify leading-normal">
+                                2. <strong>PIHAK KEDUA</strong> telah menerima Barang Milik UNAND yang diserahkan oleh <strong>PIHAK PERTAMA</strong> sesuai rincian di atas setelah dilakukan pengecekan fisik.
+                            </p>
+
+                            {bastTerpilih.ketentuan &&
+                                bastTerpilih.ketentuan
+                                    .split(/\r?\n/)
+                                    .map((line) => line.trim())
+                                    .filter(Boolean)
+                                    .map((line, idxKet) => (
+                                        <p key={idxKet} className="text-justify leading-normal">
+                                            {idxKet + 3}. {line}
+                                        </p>
+                                    ))}
+
+                            <p className="text-justify leading-normal pt-1">
+                                Demikian Berita Acara Serah Terima Barang Milik UNAND ini dibuat dan ditandatangani untuk dipergunakan sebagaimana mestinya.
+                            </p>
+
                             {/* BLOK TANDA TANGAN */}
-                            <div className="grid grid-cols-2 gap-8 text-center pt-6">
+                            <div className="grid grid-cols-2 gap-8 text-center pt-4">
                                 <div>
-                                    <p className="font-bold text-ink-900">PIHAK PERTAMA</p>
-                                    <p className="text-[11px] text-ink-600">
+                                    <p className="font-bold">PIHAK PERTAMA</p>
+                                    <p>
                                         {bastTerpilih.format_template === 'transfer_keluar' && bastTerpilih.pihak_pertama_jabatan
                                             ? `${bastTerpilih.pihak_pertama_jabatan},`
                                             : 'Yang Menyerahkan,'}
                                     </p>
-                                    <div className="h-16"></div>
-                                    <p className="font-bold text-ink-900">{bastTerpilih.pihak_pertama}</p>
+                                    <div className="h-14"></div>
+                                    <p className="font-bold">{bastTerpilih.pihak_pertama}</p>
                                     {bastTerpilih.pihak_pertama_nip && (
-                                        <p className="text-[11px] text-ink-600">NIP. {bastTerpilih.pihak_pertama_nip}</p>
+                                        <p>NIP. {bastTerpilih.pihak_pertama_nip}</p>
                                     )}
                                 </div>
 
                                 <div>
-                                    <p className="font-bold text-ink-900">PIHAK KEDUA</p>
-                                    <p className="text-[11px] text-ink-600">
+                                    <p className="font-bold">PIHAK KEDUA</p>
+                                    <p>
                                         {bastTerpilih.format_template === 'transfer_keluar' && bastTerpilih.pihak_kedua_jabatan
                                             ? `${bastTerpilih.pihak_kedua_jabatan},`
                                             : 'Yang Menerima,'}
                                     </p>
-                                    <div className="h-16"></div>
-                                    <p className="font-bold text-ink-900">{bastTerpilih.pihak_kedua}</p>
+                                    <div className="h-14"></div>
+                                    <p className="font-bold">{bastTerpilih.pihak_kedua}</p>
                                     {bastTerpilih.pihak_kedua_nip && (
-                                        <p className="text-[11px] text-ink-600">NIP. {bastTerpilih.pihak_kedua_nip}</p>
+                                        <p>NIP. {bastTerpilih.pihak_kedua_nip}</p>
                                     )}
                                 </div>
                             </div>
 
                             {bastTerpilih.tampilkan_mengetahui && (
-                                <div className="text-center pt-4 border-t border-line">
-                                    <p className="text-[11px] text-ink-600">Mengetahui,</p>
-                                    <p className="font-bold text-ink-900">
+                                <div className="text-center pt-4">
+                                    <p>Mengetahui,</p>
+                                    <p className="font-bold">
                                         {bastTerpilih.mengetahui_jabatan || 'Wakil Dekan II Fakultas Teknologi Informasi Universitas Andalas'}
                                     </p>
                                     <div className="h-14"></div>
-                                    <p className="font-bold text-ink-900 underline">
+                                    <p className="font-bold underline">
                                         {bastTerpilih.mengetahui_nama || wadek2.nama}
                                     </p>
                                     {(bastTerpilih.mengetahui_nip || wadek2.nip) && (
-                                        <p className="text-[11px] text-ink-600">
+                                        <p>
                                             NIP. {bastTerpilih.mengetahui_nip || wadek2.nip}
                                         </p>
                                     )}
                                 </div>
                             )}
-                        </div>
+                            </div>
+                        )}
                     </Card>
                 )}
             </div>

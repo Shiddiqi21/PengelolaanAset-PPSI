@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Aset;
+use App\Models\Dokumen;
 use App\Models\Gedung;
 use App\Models\ItemPengadaan;
 use App\Models\ItemPenerimaan;
@@ -19,6 +20,8 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Support\PeranNama;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class PenerimaanAsetTest extends TestCase
@@ -579,5 +582,85 @@ class PenerimaanAsetTest extends TestCase
 
         $pdfResponse = $this->actingAs($operator)->get(route('bast.pdf', $bast->id_bast));
         $pdfResponse->assertOk();
+    }
+
+    public function test_unggah_bukti_nota_opsional_khusus_penerimaan_pengadaan_dan_tampil_di_riwayat(): void
+    {
+        Storage::fake('public');
+
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $vendor = $this->buatVendor();
+        $pengajuan = $this->buatPengadaan($pemohon, 'disetujui_pimpinan', 1);
+        $item = $pengajuan->itemPengadaan->first();
+
+        // 1. Validasi gagal jika format berkas bukan PDF/JPG/PNG
+        $berkasSalah = UploadedFile::fake()->create('nota.txt', 100, 'text/plain');
+        $this->actingAs($operator)
+            ->post(route('penerimaan.store'), [
+                'jenis_penerimaan' => 'pengadaan',
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_vendor' => $vendor->id_vendor,
+                'metode_perolehan' => 'E-Purchasing',
+                'tanggal_terima' => '2026-04-10',
+                'nomor_nota' => 'SJ-SALAH-001',
+                'bukti_nota' => $berkasSalah,
+                'items' => [
+                    [
+                        'id_item_pengadaan' => $item->id_item_pengadaan,
+                        'jumlah_diterima' => 1,
+                        'spesifikasi_diterima' => 'Core i7',
+                        'hasil_verifikasi' => 'sesuai',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('bukti_nota');
+
+        // 2. Unggah bukti nota PDF yang valid pada mode Penerimaan Pengadaan
+        $berkasNota = UploadedFile::fake()->create('surat_jalan_vendor.pdf', 512, 'application/pdf');
+        $this->actingAs($operator)
+            ->post(route('penerimaan.store'), [
+                'jenis_penerimaan' => 'pengadaan',
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_vendor' => $vendor->id_vendor,
+                'metode_perolehan' => 'E-Purchasing',
+                'tanggal_terima' => '2026-04-10',
+                'nomor_nota' => 'SJ-BUKTI-001',
+                'bukti_nota' => $berkasNota,
+                'items' => [
+                    [
+                        'id_item_pengadaan' => $item->id_item_pengadaan,
+                        'jumlah_diterima' => 1,
+                        'spesifikasi_diterima' => 'Core i7',
+                        'hasil_verifikasi' => 'sesuai',
+                    ],
+                ],
+            ])
+            ->assertRedirect(route('penerimaan.index'));
+
+        $penerimaan = PenerimaanAset::where('nomor_nota', 'SJ-BUKTI-001')->firstOrFail();
+        $dokumen = Dokumen::query()
+            ->where('id_pengajuan', $pengajuan->id_pengajuan)
+            ->where('nama_file', 'surat_jalan_vendor.pdf')
+            ->first();
+
+        $this->assertNotNull($dokumen);
+        $this->assertEquals('lainnya', $dokumen->jenis_dokumen);
+        $this->assertStringStartsWith("penerimaan/penerimaan-{$penerimaan->id_penerimaan}-", $dokumen->path_file);
+        Storage::disk('public')->assertExists($dokumen->path_file);
+
+        // 3. Pastikan bukti nota muncul pada riwayat penerimaan & dapat diakses melalui route dokumen.unduh
+        $this->actingAs($operator)
+            ->get(route('penerimaan.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Penerimaan/Index')
+                ->where('riwayatPenerimaan.data.0.dokumen_bukti.id_dokumen', $dokumen->id_dokumen)
+                ->where('riwayatPenerimaan.data.0.dokumen_bukti.nama_file', 'surat_jalan_vendor.pdf')
+            );
+
+        $this->actingAs($operator)
+            ->get(route('dokumen.unduh', $dokumen->id_dokumen))
+            ->assertOk();
     }
 }
