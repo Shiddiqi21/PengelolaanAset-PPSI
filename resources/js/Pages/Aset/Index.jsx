@@ -526,16 +526,19 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
             />
 
             <Modal show={modalImpor} maxWidth="md" onClose={() => setModalImpor(false)}>
-                <form onSubmit={kirimImpor} className="p-6">
-                    <h2 className="text-lg font-semibold text-ink-900">Impor data inventaris aset</h2>
-                    <p className="mt-1.5 text-sm text-ink-600">
-                        Unggah berkas CSV dengan urutan kolom:{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">
-                            kode_aset, nama_barang, kode_kategori, merek_tipe, nomor_seri, tahun_perolehan, harga_perolehan, kondisi, status_aset, nama_ruangan
-                        </code>
-                    </p>
+                <form onSubmit={kirimImpor} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <div className="shrink-0 border-b border-slate-100 px-6 py-4">
+                        <h2 className="text-lg font-semibold text-ink-900">Impor data inventaris aset</h2>
+                    </div>
 
-                    <div className="mt-4">
+                    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+                        <p className="text-sm text-ink-600">
+                            Unggah berkas CSV dengan urutan kolom:{' '}
+                            <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">
+                                kode_aset, nama_barang, kode_kategori, merek_tipe, nomor_seri, tahun_perolehan, harga_perolehan, kondisi, status_aset, nama_ruangan
+                            </code>
+                        </p>
+
                         <Field label="Berkas CSV" htmlFor="berkas-impor" error={imporForm.errors.berkas}>
                             <input
                                 id="berkas-impor"
@@ -548,7 +551,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                         </Field>
                     </div>
 
-                    <div className="mt-6 flex justify-end gap-2.5">
+                    <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
                         <SecondaryButton type="button" onClick={() => setModalImpor(false)}>
                             Batal
                         </SecondaryButton>

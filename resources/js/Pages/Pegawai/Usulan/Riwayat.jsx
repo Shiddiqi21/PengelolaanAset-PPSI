@@ -26,7 +26,7 @@ const JENIS_META = {
     pengadaan: { label: 'Pengadaan', nada: 'info' },
     perbaikan: { label: 'Perbaikan', nada: 'peringatan' },
     mutasi: { label: 'Mutasi', nada: 'netral' },
-    penghapusan: { label: 'Penghapusan', nada: 'bahaya' },
+    penghapusan: { label: 'Pengembalian Aset', nada: 'bahaya' },
 };
 
 export default function Riwayat({ daftarPengajuan, filters }) {
@@ -170,7 +170,7 @@ export default function Riwayat({ daftarPengajuan, filters }) {
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi Aset</option>
-                            <option value="penghapusan">Penghapusan Aset</option>
+                            <option value="penghapusan">Pengembalian Aset</option>
                         </SelectInput>
 
                         <SelectInput value={status} onChange={(e) => setStatus(e.target.value)} className="text-xs">

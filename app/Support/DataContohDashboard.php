@@ -134,14 +134,14 @@ final class DataContohDashboard
                 ],
             ],
             'perkembangan' => [
-                ['ikon' => 'selesai', 'judul' => 'Pengadaan PC menunggu Pimpinan', 'detail' => 'PGD-2026-0087 • Kepala Kantor merekomendasikan', 'waktu' => '20 Okt 2026, 14.30 WIB'],
+                ['ikon' => 'selesai', 'judul' => 'Pengadaan PC menunggu Wakil Dekan II', 'detail' => 'PGD-2026-0087 • Kepala Kantor merekomendasikan', 'waktu' => '20 Okt 2026, 14.30 WIB'],
                 ['ikon' => 'selesai', 'judul' => 'Proyektor sedang diperbaiki', 'detail' => 'PRB-2026-0031 • Teknisi Khalifatul Amin, A.Md', 'waktu' => '21 Okt 2026, 09.30 WIB'],
             ],
             'aksiCepat' => [
                 ['label' => 'Pengadaan', 'href' => route('pemohon.pengadaan', absolute: false)],
                 ['label' => 'Perbaikan', 'href' => route('pemohon.perbaikan', absolute: false)],
                 ['label' => 'Mutasi', 'href' => route('pemohon.mutasi', absolute: false)],
-                ['label' => 'Penghapusan', 'href' => route('pemohon.penghapusan', absolute: false)],
+                ['label' => 'Pengembalian Aset', 'href' => route('pemohon.penghapusan', absolute: false)],
             ],
         ];
     }
@@ -212,6 +212,41 @@ final class DataContohDashboard
                 ['ikon' => 'jadwal', 'judul' => 'Uji fungsi UPS setelah perbaikan', 'detail' => 'Lab. Jaringan • Bersama Dedi Putra', 'waktu' => '21 Okt 2026, 14.00 WIB'],
                 ['ikon' => 'jadwal', 'judul' => 'Pemeliharaan AC berkala', 'detail' => 'PMH-2026-0041 • AC Daikin 2 PK', 'waktu' => '23 Okt 2026, 09.00 WIB'],
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function dekan(): array
+    {
+        $base = self::pimpinan();
+        $base['banner'] = ['nada' => 'info', 'teks' => 'Usulan yang dikirim Kepala Unit masuk pertama kali ke Dekan untuk persetujuan umum sebelum diverifikasi Wakil Dekan II.'];
+        $base['persetujuan'] = [
+            ['nomor' => 'PGD-2026-0087', 'jenis' => 'Pengadaan • 10 PC laboratorium', 'pemohon' => 'Ricky Akbar', 'tanggal' => '19 Okt 2026', 'status' => 'Menunggu Dekan', 'nada' => 'peringatan', 'aksi' => 'Tinjau', 'href' => route('dekan.persetujuan', absolute: false)],
+        ];
+
+        return $base;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function kasiAset(): array
+    {
+        return [
+            'kpi' => [
+                ['label' => 'Menunggu disposisi', 'nilai' => '0', 'keterangan' => 'Dari Kepala Kantor ke Operator', 'nada' => 'peringatan'],
+                ['label' => 'Pengadaan berjalan', 'nilai' => '0', 'keterangan' => 'Sedang dieksekusi di lapangan', 'nada' => 'sukses'],
+                ['label' => 'Total penerimaan', 'nilai' => '0', 'keterangan' => 'Nota inputan Operator Aset', 'nada' => 'sukses'],
+                ['label' => 'Aset teregistrasi', 'nilai' => '0', 'keterangan' => 'Unit dari hasil penerimaan', 'nada' => 'sukses'],
+            ],
+            'banner' => ['nada' => 'info', 'teks' => 'Pantau hasil inputan penerimaan barang oleh Operator Aset dan teruskan disposisi pengajuan yang turun dari Kepala Kantor.'],
+            'antrean' => [
+                'total' => 0,
+                'baris' => [],
+            ],
+            'penerimaanTerbaru' => [],
         ];
     }
 

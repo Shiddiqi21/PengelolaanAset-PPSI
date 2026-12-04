@@ -25,17 +25,19 @@ class MenuDanHalamanTest extends TestCase
             'operator' => [PeranNama::OPERATOR, '/operator', [
                 'Dashboard',
                 'Master aset', 'Lokasi & penanggung jawab', 'Cetak label aset', 'Kartu kendali ruangan',
-                'Pemeriksaan pengajuan', 'Penerimaan aset', 'Mutasi aset', 'Penghapusan aset',
+                'Pemeriksaan pengajuan', 'Penerimaan aset', 'Mutasi aset', 'Pengembalian & Penghapusan',
                 'Perbaikan aset', 'Pemeliharaan',
                 'Arsip BAST', 'Laporan & rekonsiliasi',
                 'Pengguna & hak akses',
             ]],
-            'pimpinan' => [PeranNama::PIMPINAN, '/pimpinan', ['Dashboard', 'Persetujuan pengajuan', 'Laporan aset']],
+            'dekan' => [PeranNama::DEKAN, '/dekan', ['Dashboard', 'Persetujuan Dekan', 'Buat pengajuan pengadaan', 'Laporan aset']],
+            'pimpinan' => [PeranNama::PIMPINAN, '/pimpinan', ['Dashboard', 'Persetujuan pengajuan', 'Buat pengajuan pengadaan', 'Laporan aset']],
             'kepala kantor' => [PeranNama::KEPALA_KANTOR, '/kepala-kantor', ['Dashboard', 'Daftar pengajuan', 'Laporan aset']],
+            'kasi aset' => [PeranNama::KASI_ASET, '/kasi-aset', ['Dashboard', 'Disposisi pengajuan', 'Monitoring penerimaan', 'Arsip & verifikasi BAST', 'Laporan aset']],
             'pemohon' => [PeranNama::PEMOHON, '/pemohon', [
                 'Dashboard',
                 'Daftar aset unit', 'Riwayat perpindahan',
-                'Daftar pengajuan', 'Pengajuan pengadaan', 'Pengajuan perbaikan', 'Pengajuan mutasi', 'Pengajuan penghapusan',
+                'Daftar pengajuan', 'Pengajuan pengadaan', 'Pengajuan perbaikan', 'Pengajuan mutasi', 'Pengembalian Aset',
             ]],
             'pegawai' => [PeranNama::PEGAWAI, '/pegawai', ['Dashboard', 'Aset tanggung jawab pribadi', 'Usulan aset ke unit', 'Riwayat pengajuan saya']],
             'teknisi' => [PeranNama::TEKNISI, '/teknisi', ['Dashboard', 'Tugas perbaikan', 'Riwayat pekerjaan']],
@@ -130,8 +132,9 @@ class MenuDanHalamanTest extends TestCase
         }
 
         $this->actingAs($this->akun(PeranNama::OPERATOR))->get('/hak-akses')
-            ->assertInertia(fn (Assert $page) => $page->component('HakAkses/Index')->has('peran', 6)
-                ->where('peran.1.menu', ['Dashboard', 'Persetujuan pengajuan', 'Laporan aset']));
+            ->assertInertia(fn (Assert $page) => $page->component('HakAkses/Index')->has('peran', 8)
+                ->where('peran.1.menu', ['Dashboard', 'Persetujuan Dekan', 'Buat pengajuan pengadaan', 'Laporan aset'])
+                ->where('peran.2.menu', ['Dashboard', 'Persetujuan pengajuan', 'Buat pengajuan pengadaan', 'Laporan aset']));
     }
 
     public function test_guest_is_redirected_to_login(): void
@@ -192,7 +195,7 @@ class MenuDanHalamanTest extends TestCase
                         'Pengajuan pengadaan',
                         'Pengajuan perbaikan',
                         'Pengajuan mutasi',
-                        'Pengajuan penghapusan',
+                        'Pengembalian Aset',
                     ], true))
                     ->pluck('grup')
                     ->unique()

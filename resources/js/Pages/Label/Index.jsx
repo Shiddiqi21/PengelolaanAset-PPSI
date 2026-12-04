@@ -430,9 +430,9 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
 
             {/* Modal Pilih Aset yang Rapi dan Modern */}
             <Modal show={tampilModalPilih} onClose={() => setTampilModalPilih(false)} maxWidth="2xl">
-                <div className="p-6">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                     {/* Header Modal */}
-                    <div className="flex items-center justify-between border-b border-line pb-4">
+                    <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-6 py-4">
                         <div>
                             <h3 className="text-lg font-bold text-ink-900">Pilih Aset untuk Dicetak</h3>
                             <p className="text-xs text-ink-600 mt-0.5">
@@ -444,8 +444,10 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </Badge>
                     </div>
 
+                    {/* Body Modal */}
+                    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
                     {/* Filter dan Pencarian di Modal */}
-                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <SearchInput
                             value={pencarianModal}
                             onChange={(e) => setPencarianModal(e.target.value)}
@@ -600,9 +602,10 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                             })
                         )}
                     </div>
+                    </div>
 
                     {/* Tombol Aksi Modal */}
-                    <div className="mt-5 flex items-center justify-end gap-3 border-t border-line pt-4">
+                    <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
                         <SecondaryButton onClick={() => setTampilModalPilih(false)}>
                             Batal
                         </SecondaryButton>

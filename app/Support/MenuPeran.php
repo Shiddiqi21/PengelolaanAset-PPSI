@@ -35,7 +35,7 @@ final class MenuPeran
             ['grup' => 'Pengajuan & Siklus Aset', 'label' => 'Pemeriksaan pengajuan', 'route' => 'pemeriksaan.index', 'cocok' => ['pemeriksaan.*']],
             ['grup' => 'Pengajuan & Siklus Aset', 'label' => 'Penerimaan aset', 'route' => 'penerimaan.index', 'cocok' => ['penerimaan.*']],
             ['grup' => 'Pengajuan & Siklus Aset', 'label' => 'Mutasi aset', 'route' => 'mutasi.index', 'cocok' => ['mutasi.*']],
-            ['grup' => 'Pengajuan & Siklus Aset', 'label' => 'Penghapusan aset', 'route' => 'penghapusan.index', 'cocok' => ['penghapusan.*']],
+            ['grup' => 'Pengajuan & Siklus Aset', 'label' => 'Pengembalian & Penghapusan', 'route' => 'penghapusan.index', 'cocok' => ['penghapusan.*']],
 
             ['grup' => 'Perawatan Aset', 'label' => 'Perbaikan aset', 'route' => 'perbaikan.index', 'cocok' => ['perbaikan.*']],
             ['grup' => 'Perawatan Aset', 'label' => 'Pemeliharaan', 'route' => 'pemeliharaan.index', 'cocok' => ['pemeliharaan.*']],
@@ -45,15 +45,29 @@ final class MenuPeran
 
             ['grup' => 'Administrasi', 'label' => 'Pengguna & hak akses', 'route' => 'pengguna.index', 'cocok' => ['pengguna.*', 'unit.*', 'referensi.*', 'hak-akses.*', 'log-aktivitas.*']],
         ],
+        'dekan' => [
+            ['label' => 'Dashboard', 'route' => 'dekan.dashboard', 'cocok' => ['dekan.dashboard']],
+            ['label' => 'Persetujuan Dekan', 'route' => 'dekan.persetujuan', 'cocok' => ['dekan.persetujuan', 'dekan.persetujuan.*']],
+            ['label' => 'Buat pengajuan pengadaan', 'route' => 'dekan.pengadaan', 'cocok' => ['dekan.pengadaan', 'dekan.pengadaan.*']],
+            ['label' => 'Laporan aset', 'route' => 'dekan.laporan', 'cocok' => ['dekan.laporan', 'dekan.laporan.*']],
+        ],
         'pimpinan' => [
             ['label' => 'Dashboard', 'route' => 'pimpinan.dashboard', 'cocok' => ['pimpinan.dashboard']],
             ['label' => 'Persetujuan pengajuan', 'route' => 'pimpinan.persetujuan', 'cocok' => ['pimpinan.persetujuan', 'pimpinan.persetujuan.*']],
+            ['label' => 'Buat pengajuan pengadaan', 'route' => 'pimpinan.pengadaan', 'cocok' => ['pimpinan.pengadaan', 'pimpinan.pengadaan.*']],
             ['label' => 'Laporan aset', 'route' => 'pimpinan.laporan', 'cocok' => ['pimpinan.laporan', 'pimpinan.laporan.*']],
         ],
         'kepala-kantor' => [
             ['label' => 'Dashboard', 'route' => 'kepala-kantor.dashboard', 'cocok' => ['kepala-kantor.dashboard']],
             ['label' => 'Daftar pengajuan', 'route' => 'kepala-kantor.pengajuan', 'cocok' => ['kepala-kantor.pengajuan', 'kepala-kantor.pengajuan.*']],
             ['label' => 'Laporan aset', 'route' => 'kepala-kantor.laporan', 'cocok' => ['kepala-kantor.laporan', 'kepala-kantor.laporan.*']],
+        ],
+        'kasi-aset' => [
+            ['label' => 'Dashboard', 'route' => 'kasi-aset.dashboard', 'cocok' => ['kasi-aset.dashboard']],
+            ['label' => 'Disposisi pengajuan', 'route' => 'kasi-aset.pengajuan', 'cocok' => ['kasi-aset.pengajuan', 'kasi-aset.pengajuan.*']],
+            ['label' => 'Monitoring penerimaan', 'route' => 'kasi-aset.monitoring-penerimaan', 'cocok' => ['kasi-aset.monitoring-penerimaan', 'kasi-aset.monitoring-penerimaan.*']],
+            ['label' => 'Arsip & verifikasi BAST', 'route' => 'bast.index', 'cocok' => ['bast.*']],
+            ['label' => 'Laporan aset', 'route' => 'kasi-aset.laporan', 'cocok' => ['kasi-aset.laporan', 'kasi-aset.laporan.*']],
         ],
         'pemohon' => [
             ['label' => 'Dashboard', 'route' => 'pemohon.dashboard', 'cocok' => ['pemohon.dashboard']],
@@ -65,7 +79,7 @@ final class MenuPeran
             ['grup' => 'Pengajuan', 'label' => 'Pengajuan pengadaan', 'route' => 'pemohon.pengadaan', 'cocok' => ['pemohon.pengadaan', 'pemohon.pengadaan.*']],
             ['grup' => 'Pengajuan', 'label' => 'Pengajuan perbaikan', 'route' => 'pemohon.perbaikan', 'cocok' => ['pemohon.perbaikan', 'pemohon.perbaikan.*']],
             ['grup' => 'Pengajuan', 'label' => 'Pengajuan mutasi', 'route' => 'pemohon.mutasi', 'cocok' => ['pemohon.mutasi', 'pemohon.mutasi.*', 'pemohon.pengajuan.mutasi.*']],
-            ['grup' => 'Pengajuan', 'label' => 'Pengajuan penghapusan', 'route' => 'pemohon.penghapusan', 'cocok' => ['pemohon.penghapusan', 'pemohon.penghapusan.*', 'pemohon.pengajuan.penghapusan.*']],
+            ['grup' => 'Pengajuan', 'label' => 'Pengembalian Aset', 'route' => 'pemohon.penghapusan', 'cocok' => ['pemohon.penghapusan', 'pemohon.penghapusan.*', 'pemohon.pengajuan.penghapusan.*']],
         ],
         'pegawai' => [
             ['label' => 'Dashboard', 'labelGanda' => 'Dashboard pribadi', 'route' => 'pegawai.dashboard', 'cocok' => ['pegawai.dashboard']],

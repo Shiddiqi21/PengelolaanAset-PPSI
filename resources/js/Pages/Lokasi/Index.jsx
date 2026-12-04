@@ -675,17 +675,13 @@ export default function Index({
             />
 
             <Modal show={modalRuangan} maxWidth="lg" onClose={() => setModalRuangan(false)}>
-                <form onSubmit={simpanRuangan} className="p-6">
-                    <h2 className="text-lg font-semibold text-ink-900">
-                        {modeModal === 'edit' ? 'Ubah lokasi ruangan' : 'Tambah lokasi ruangan'}
-                    </h2>
-                    <p className="mt-1 text-sm text-ink-600">
-                        {modeModal === 'edit'
-                            ? 'Perbarui identitas ruangan, lantai, dan unit kerja pengelola.'
-                            : 'Daftarkan ruangan baru di lingkungan Fakultas Teknologi Informasi.'}
-                    </p>
+                <form onSubmit={simpanRuangan} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <div className="shrink-0 border-b border-slate-100 px-6 py-4">
+                        <h2 className="text-lg font-semibold text-ink-900">{modeModal === 'edit' ? 'Ubah lokasi ruangan' : 'Tambah lokasi ruangan'}</h2>
+                        <p className="mt-1 text-sm text-ink-600">{modeModal === 'edit' ? 'Perbarui identitas ruangan, lantai, dan unit kerja pengelola.' : 'Daftarkan ruangan baru di lingkungan Fakultas Teknologi Informasi.'}</p>
+                    </div>
 
-                    <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <KotakInput
                             id="modal_nomor_ruangan"
                             label="Kode / nomor ruangan"
@@ -775,7 +771,7 @@ export default function Index({
                         </KotakSelect>
                     </div>
 
-                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                    <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
                         {modeModal === 'edit' && ruanganAktif?.jumlah_aset === 0 ? (
                             <DangerButton type="button" onClick={hapusRuangan} disabled={ruanganForm.processing}>
                                 Hapus ruangan

@@ -154,11 +154,6 @@ export default function Edit({
             });
         }
 
-        const totalBerkas = dokumenAktif.length + data.lampiran.length;
-        if (tipeAksi === 'diajukan' && totalBerkas < 1) {
-            listError.push('Minimal 1 berkas dokumen persetujuan penerima / pendukung mutasi wajib dilampirkan sebelum mengirim usulan.');
-        }
-
         return listError;
     };
 

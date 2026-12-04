@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Aset;
 use App\Models\ItemPerbaikan;
 use App\Models\PemeliharaanAset;
+use App\Models\PenerimaanAset;
 use App\Models\PenempatanAset;
 use App\Models\Pengajuan;
 use App\Models\Ruangan;
 use App\Models\User;
+use App\Services\DisposisiPengajuanService;
 use App\Support\DataContohDashboard;
 use App\Support\MenuPeran;
 use Illuminate\Http\RedirectResponse;
@@ -37,7 +39,7 @@ class DashboardController extends Controller
         $totalAset = Aset::query()->count();
 
         if ($totalAset > 0) {
-            $perluVerifikasi = Pengajuan::query()->whereIn('status', ['diajukan', 'disetujui_pimpinan'])->count();
+            $perluVerifikasi = Pengajuan::query()->whereIn('status', DisposisiPengajuanService::STATUS_SIAP_EKSEKUSI)->count();
             $perbaikanAktif = ItemPerbaikan::query()->whereIn('status_perbaikan', ['menunggu', 'dalam_perbaikan'])->count();
             $jadwalPemeliharaan = PemeliharaanAset::query()->where('status', 'terjadwal')->count();
 
@@ -49,9 +51,9 @@ class DashboardController extends Controller
                     'nada' => 'sukses',
                 ],
                 [
-                    'label' => 'Perlu verifikasi',
+                    'label' => 'Disposisi eksekusi',
                     'nilai' => (string) $perluVerifikasi,
-                    'keterangan' => 'Pengajuan aktif menunggu tindak lanjut',
+                    'keterangan' => 'Disposisi dari Kasi Aset siap dikerjakan',
                     'nada' => 'peringatan',
                 ],
                 [
@@ -77,6 +79,58 @@ class DashboardController extends Controller
         ]);
     }
 
+    public function dekan(Request $request): Response
+    {
+        $contoh = DataContohDashboard::dekan();
+        $totalAset = Aset::query()->count();
+        $menungguDekan = Pengajuan::query()->where('status', 'diajukan')->count();
+
+        if ($totalAset > 0) {
+            $jumlahRuangan = max(1, Ruangan::query()->count());
+            $totalPerolehan = (float) Aset::query()->sum('harga_perolehan');
+            $nilaiFormatted = $totalPerolehan >= 1_000_000_000
+                ? 'Rp'.number_format($totalPerolehan / 1_000_000_000, 2, ',', '.').' M'
+                : 'Rp'.number_format($totalPerolehan / 1_000_000, 2, ',', '.').' Jt';
+
+            $baikCount = Aset::query()->where('kondisi', 'baik')->count();
+            $persenBaik = round(($baikCount / $totalAset) * 100);
+
+            $contoh['kpi'] = [
+                ['label' => 'Total aset tercatat', 'nilai' => number_format($totalAset, 0, ',', '.'), 'keterangan' => "Tersebar di {$jumlahRuangan} ruangan", 'nada' => 'sukses'],
+                ['label' => 'Nilai perolehan', 'nilai' => $nilaiFormatted, 'keterangan' => 'Per '.now()->locale('id')->translatedFormat('j F Y'), 'nada' => 'sukses'],
+                ['label' => 'Menunggu persetujuan', 'nilai' => (string) $menungguDekan, 'keterangan' => 'Usulan masuk untuk persetujuan umum Dekan', 'nada' => 'peringatan'],
+                ['label' => 'Kondisi baik', 'nilai' => "{$persenBaik}%", 'keterangan' => "{$baikCount} aset siap digunakan", 'nada' => 'sukses'],
+            ];
+            $contoh['kondisi'] = $this->hitungKondisiAktual($totalAset);
+        }
+
+        $pengajuanMenunggu = Pengajuan::query()
+            ->with('pemohon:id_pengguna,nama_lengkap')
+            ->where('status', 'diajukan')
+            ->latest('tanggal_pengajuan')
+            ->take(5)
+            ->get();
+
+        if ($pengajuanMenunggu->isNotEmpty()) {
+            $contoh['persetujuan'] = $pengajuanMenunggu->map(fn (Pengajuan $p) => [
+                'nomor' => $p->nomor_pengajuan,
+                'jenis' => ucfirst($p->jenis_pengajuan).' • '.($p->keterangan ?: 'Pengajuan unit'),
+                'pemohon' => $p->pemohon?->nama_lengkap ?? '-',
+                'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
+                'status' => 'Menunggu Dekan',
+                'nada' => 'peringatan',
+                'aksi' => 'Tinjau',
+                'href' => route('dekan.persetujuan.show', $p->id_pengajuan, false),
+            ])->all();
+        }
+
+        return Inertia::render('Dashboard/Dekan', [
+            'judul' => 'Dashboard Dekan',
+            'deskripsi' => $this->sapaan($request->user()).' Tinjau usulan awal dari unit sebelum diteruskan ke Wakil Dekan II.',
+            ...$contoh,
+        ]);
+    }
+
     public function pimpinan(): Response
     {
         $contoh = DataContohDashboard::pimpinan();
@@ -89,7 +143,7 @@ class DashboardController extends Controller
                 ? 'Rp'.number_format($totalPerolehan / 1_000_000_000, 2, ',', '.').' M'
                 : 'Rp'.number_format($totalPerolehan / 1_000_000, 2, ',', '.').' Jt';
 
-            $menungguPimpinan = Pengajuan::query()->where('status', 'disetujui_kadep')->count();
+            $menungguPimpinan = Pengajuan::query()->where('status', 'disetujui_dekan')->count();
             $baikCount = Aset::query()->where('kondisi', 'baik')->count();
             $persenBaik = round(($baikCount / $totalAset) * 100);
 
@@ -107,9 +161,9 @@ class DashboardController extends Controller
                     'nada' => 'sukses',
                 ],
                 [
-                    'label' => 'Perlu persetujuan',
+                    'label' => 'Perlu verifikasi WD II',
                     'nilai' => (string) $menungguPimpinan,
-                    'keterangan' => 'Menunggu keputusan pimpinan',
+                    'keterangan' => 'Sudah disetujui Dekan, menunggu filter WD II',
                     'nada' => 'peringatan',
                 ],
                 [
@@ -124,7 +178,7 @@ class DashboardController extends Controller
 
         $pengajuanMenunggu = Pengajuan::query()
             ->with('pemohon:id_pengguna,nama_lengkap')
-            ->where('status', 'disetujui_kadep')
+            ->where('status', 'disetujui_dekan')
             ->latest('tanggal_pengajuan')
             ->take(5)
             ->get();
@@ -135,16 +189,16 @@ class DashboardController extends Controller
                 'jenis' => ucfirst($p->jenis_pengajuan).' • '.($p->keterangan ?: 'Pengajuan unit'),
                 'pemohon' => $p->pemohon?->nama_lengkap ?? '-',
                 'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
-                'status' => 'Menunggu persetujuan',
+                'status' => 'Menunggu WD II',
                 'nada' => 'peringatan',
-                'aksi' => 'Lihat',
+                'aksi' => 'Verifikasi',
                 'href' => route('pimpinan.persetujuan.show', $p->id_pengajuan, false),
             ])->all();
         }
 
         return Inertia::render('Dashboard/Pimpinan', [
-            'judul' => 'Dashboard pimpinan',
-            'deskripsi' => 'Ringkasan aset fakultas dan keputusan yang memerlukan perhatian Anda.',
+            'judul' => 'Dashboard Wakil Dekan II',
+            'deskripsi' => 'Ringkasan aset fakultas serta antrean verifikasi & filter pengajuan dari Dekan.',
             ...$contoh,
         ]);
     }
@@ -155,7 +209,7 @@ class DashboardController extends Controller
 
         $pengajuanMasuk = Pengajuan::query()
             ->with('pemohon:id_pengguna,nama_lengkap')
-            ->whereIn('status', ['diajukan', 'disetujui_kadep'])
+            ->whereIn('status', ['disetujui_wd2', 'disetujui_kakan'])
             ->latest('tanggal_pengajuan')
             ->take(5)
             ->get();
@@ -168,9 +222,9 @@ class DashboardController extends Controller
                     'jenis' => ucfirst($p->jenis_pengajuan).' • '.($p->keterangan ?: 'Pengajuan unit'),
                     'pemohon' => $p->pemohon?->nama_lengkap ?? '-',
                     'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
-                    'status' => $p->status === 'diajukan' ? 'Menunggu pemeriksaan' : 'Direkomendasikan',
-                    'nada' => $p->status === 'diajukan' ? 'peringatan' : 'sukses',
-                    'aksi' => 'Periksa',
+                    'status' => $p->status === 'disetujui_wd2' ? 'Menunggu diteruskan' : 'Diteruskan ke Kasi Aset',
+                    'nada' => $p->status === 'disetujui_wd2' ? 'peringatan' : 'sukses',
+                    'aksi' => 'Tindak lanjut',
                     'href' => route('kepala-kantor.pengajuan.show', $p->id_pengajuan, false),
                 ])->all(),
             ];
@@ -178,8 +232,68 @@ class DashboardController extends Controller
 
         return Inertia::render('Dashboard/KepalaKantor', [
             'judul' => 'Dashboard kepala kantor',
-            'deskripsi' => 'Kendalikan pemeriksaan kebutuhan dan kelengkapan pengajuan fakultas.',
+            'deskripsi' => 'Teruskan disposisi Wakil Dekan II ke Kasi Aset & Keuangan serta kelola konfirmasi revisi.',
             ...$contoh,
+        ]);
+    }
+
+    public function kasiAset(Request $request): Response
+    {
+        $data = DataContohDashboard::kasiAset();
+        $menungguDisposisi = Pengajuan::query()->where('status', 'disetujui_kakan')->count();
+        $pengadaanBerjalan = Pengajuan::query()
+            ->where('jenis_pengajuan', 'pengadaan')
+            ->whereIn('status', array_merge(DisposisiPengajuanService::STATUS_SIAP_EKSEKUSI, ['diproses']))
+            ->count();
+        $totalPenerimaan = PenerimaanAset::query()->count();
+        $asetTeregistrasi = Aset::query()->whereNotNull('id_item_penerimaan')->count();
+
+        $data['kpi'] = [
+            ['label' => 'Menunggu disposisi', 'nilai' => (string) $menungguDisposisi, 'keterangan' => 'Dari Kepala Kantor ke Operator', 'nada' => 'peringatan'],
+            ['label' => 'Pengadaan berjalan', 'nilai' => (string) $pengadaanBerjalan, 'keterangan' => 'Eksekusi pengadaan lapangan', 'nada' => 'sukses'],
+            ['label' => 'Total penerimaan', 'nilai' => (string) $totalPenerimaan, 'keterangan' => 'Hasil inputan Operator Aset', 'nada' => 'sukses'],
+            ['label' => 'Aset teregistrasi', 'nilai' => (string) $asetTeregistrasi, 'keterangan' => 'Unit tercatat dari penerimaan', 'nada' => 'sukses'],
+        ];
+
+        $antrean = Pengajuan::query()
+            ->with('pemohon:id_pengguna,nama_lengkap')
+            ->where('status', 'disetujui_kakan')
+            ->latest('tanggal_pengajuan')
+            ->take(5)
+            ->get();
+
+        $data['antrean'] = [
+            'total' => $menungguDisposisi,
+            'baris' => $antrean->map(fn (Pengajuan $p) => [
+                'nomor' => $p->nomor_pengajuan,
+                'jenis' => ucfirst($p->jenis_pengajuan).' • '.($p->keterangan ?: 'Pengajuan unit'),
+                'pemohon' => $p->pemohon?->nama_lengkap ?? '-',
+                'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
+                'status' => 'Siap didisposisikan',
+                'nada' => 'peringatan',
+                'aksi' => 'Disposisikan',
+                'href' => route('kasi-aset.pengajuan.show', $p->id_pengajuan, false),
+            ])->all(),
+        ];
+
+        $data['penerimaanTerbaru'] = PenerimaanAset::query()
+            ->with(['pengajuan', 'vendor', 'verifikator'])
+            ->orderByDesc('tanggal_terima')
+            ->take(5)
+            ->get()
+            ->map(fn (PenerimaanAset $t) => [
+                'id_penerimaan' => $t->id_penerimaan,
+                'nomor_nota' => $t->nomor_nota,
+                'nomor_pengajuan' => $t->pengajuan?->nomor_pengajuan ?? '-',
+                'vendor' => $t->vendor?->nama_vendor ?? '-',
+                'operator' => $t->verifikator?->nama_lengkap ?? '-',
+                'tanggal' => $t->tanggal_terima?->locale('id')->translatedFormat('j M Y') ?? '-',
+            ])->all();
+
+        return Inertia::render('Dashboard/KasiAset', [
+            'judul' => 'Dashboard Kasi Aset & Keuangan',
+            'deskripsi' => $this->sapaan($request->user()).' Monitor hasil inputan penerimaan Operator dan kelola disposisi eksekusi pengadaan lapangan.',
+            ...$data,
         ]);
     }
 
@@ -209,7 +323,7 @@ class DashboardController extends Controller
             $totalSaya = Pengajuan::query()->where($queryUnitDanSaya)->count();
             $diprosesSaya = Pengajuan::query()
                 ->where($queryUnitDanSaya)
-                ->whereIn('status', ['diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses'])
+                ->whereIn('status', ['diajukan', 'disetujui_dekan', 'disetujui_wd2', 'disetujui_kakan', 'disetujui_kasi_aset', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses'])
                 ->count();
             $selesaiSaya = Pengajuan::query()
                 ->where($queryUnitDanSaya)

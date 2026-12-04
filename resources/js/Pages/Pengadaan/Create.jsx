@@ -1,4 +1,5 @@
 import Modal from '@/Components/Modal';
+import { KartuAlurDisposisiPengadaan, KartuLampiranPengadaan, ModalValidasiPengadaan } from '@/Components/Pengadaan/PanelKananPengadaan';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -98,13 +99,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     listError.push(`Item #${no}: Estimasi harga satuan wajib diisi berupa angka positif.`);
                 }
             });
-        }
-
-        if (tipeAksi === 'diajukan') {
-            const jumlahLampiran = dataForm.lampiran && Array.isArray(dataForm.lampiran) ? dataForm.lampiran.length : 0;
-            if (jumlahLampiran < 1) {
-                listError.push('Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.');
-            }
         }
 
         return listError;
@@ -624,95 +618,14 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* 3. Kartu Lampiran RAB dan Dokumen */}
-                    <Card
-                        judul="Lampiran RAB dan spesifikasi"
-                        deskripsi="Unggah dokumen pendukung seperti Rencana Anggaran Biaya (RAB), brosur spesifikasi teknis, atau surat penawaran."
-                    >
-                        <IsiKartu className="space-y-4">
-                            <input
-                                type="file"
-                                ref={berkasInputRef}
-                                multiple
-                                accept=".pdf,.jpg,.jpeg,.png"
-                                onChange={handlePilihBerkas}
-                                className="hidden"
-                                id="unggah-lampiran"
-                            />
-
-                            <label
-                                htmlFor="unggah-lampiran"
-                                className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-line bg-surface/50 p-6 text-center transition hover:border-brand-400 hover:bg-surface"
-                            >
-                                <svg
-                                    className="mb-2 h-8 w-8 text-ink-400"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke="currentColor"
-                                    strokeWidth="1.5"
-                                    aria-hidden="true"
-                                >
-                                    <path
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-                                    />
-                                </svg>
-                                <p className="text-sm font-medium text-ink-900">
-                                    <span className="font-semibold text-brand-600 underline">Pilih berkas</span>{' '}
-                                    atau seret berkas ke area ini
-                                </p>
-                                <p className="mt-1 text-xs text-ink-500">
-                                    Format didukung: PDF, JPG, JPEG, PNG • Maksimal 10 MB per berkas
-                                </p>
-                            </label>
-
-                            {errors.lampiran && <Alert nada="bahaya">{errors.lampiran}</Alert>}
-
-                            {Object.keys(errors)
-                                .filter((k) => k.startsWith('lampiran.'))
-                                .map((k) => (
-                                    <Alert key={k} nada="bahaya">
-                                        {errors[k]}
-                                    </Alert>
-                                ))}
-
-                            {data.lampiran.length > 0 && (
-                                <div className="space-y-2">
-                                    <p className="text-xs font-semibold uppercase tracking-wider text-ink-600">
-                                        Berkas yang dipilih ({data.lampiran.length}):
-                                    </p>
-                                    <ul className="divide-y divide-line rounded-lg border border-line bg-white">
-                                        {data.lampiran.map((file, idx) => (
-                                            <li
-                                                key={idx}
-                                                className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm"
-                                            >
-                                                <div className="flex min-w-0 items-center gap-2">
-                                                    <Badge nada="info" className="uppercase">
-                                                        {file.name.split('.').pop()}
-                                                    </Badge>
-                                                    <span className="truncate font-medium text-ink-900">
-                                                        {file.name}
-                                                    </span>
-                                                    <span className="shrink-0 text-xs text-ink-500">
-                                                        ({formatUkuranBerkas(file.size)})
-                                                    </span>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => hapusBerkas(idx)}
-                                                    className="shrink-0 text-xs font-medium text-bahaya-600 hover:underline"
-                                                >
-                                                    Hapus
-                                                </button>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
-                        </IsiKartu>
-                    </Card>
+                    {/* 3. Dokumen Pendukung (Opsional) */}
+                    <KartuLampiranPengadaan
+                        berkasInputRef={berkasInputRef}
+                        lampiranBaru={data.lampiran}
+                        onPilihBerkas={handlePilihBerkas}
+                        onHapusBerkasBaru={hapusBerkas}
+                        errors={errors}
+                    />
 
                     {/* Tombol Aksi Bawah */}
                     <div className="flex flex-wrap items-center justify-between gap-4 rounded-kartu border border-line bg-white p-4">
@@ -809,83 +722,15 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Alur Verifikasi */}
-                    <Card judul="Alur verifikasi pengadaan">
-                        <IsiKartu>
-                            <ol className="relative space-y-4 border-l border-line pl-4 text-xs">
-                                <li className="relative">
-                                    <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600" />
-                                    <p className="font-semibold text-ink-900">1. Penampungan & Pengajuan (Kepala Unit)</p>
-                                    <p className="mt-0.5 text-ink-500">
-                                        Kepala Unit menampung kebutuhan anggota unit, mengisi spesifikasi, dan mengunggah berkas usulan unit.
-                                    </p>
-                                </li>
-                                <li className="relative">
-                                    <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">2. Pemeriksaan Administrasi</p>
-                                    <p className="mt-0.5 text-ink-500">
-                                        Operator Aset Fakultas memeriksa kelayakan spesifikasi dan format usulan.
-                                    </p>
-                                </li>
-                                <li className="relative">
-                                    <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">3. Verifikasi Operasional</p>
-                                    <p className="mt-0.5 text-ink-500">
-                                        Kepala Kantor memverifikasi urgensi dan ketersediaan alokasi anggaran.
-                                    </p>
-                                </li>
-                                <li className="relative">
-                                    <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">4. Persetujuan Final</p>
-                                    <p className="mt-0.5 text-ink-500">
-                                        Pimpinan memutuskan persetujuan pengadaan untuk proses pemesanan.
-                                    </p>
-                                </li>
-                            </ol>
-                        </IsiKartu>
-                    </Card>
+                    <KartuAlurDisposisiPengadaan />
                 </div>
             </div>
 
-            {/* Modal Pop-up Validasi Belum Lengkap */}
-            <Modal show={modalErrorBuka} onClose={tutupModalError} maxWidth="md">
-                <div className="p-6">
-                    <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-bahaya-100 text-bahaya-600">
-                            <svg
-                                className="h-6 w-6 stroke-[2]"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 7.5h.008v.008H12v-.008z"
-                                />
-                            </svg>
-                        </div>
-                        <div className="flex-1">
-                            <h3 className="text-lg font-bold text-ink-900">
-                                Data pengajuan belum lengkap
-                            </h3>
-                            <p className="mt-1 text-xs text-ink-600">
-                                Mohon lengkapi seluruh isian wajib berikut sebelum mengirimkan pengajuan:
-                            </p>
-                            <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-4 text-xs font-medium text-bahaya-700">
-                                {daftarError.map((err, idx) => (
-                                    <li key={idx}>{err}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    </div>
-                    <div className="mt-6 flex justify-end">
-                        <PrimaryButton type="button" onClick={tutupModalError}>
-                            Perbaiki isian
-                        </PrimaryButton>
-                    </div>
-                </div>
-            </Modal>
+            <ModalValidasiPengadaan
+                show={modalErrorBuka}
+                onClose={tutupModalError}
+                daftarError={daftarError}
+            />
         </AuthenticatedLayout>
     );
 }

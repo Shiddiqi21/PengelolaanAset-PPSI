@@ -490,8 +490,8 @@ export default function Show({ aset, modePemohon = false }) {
             {/* Modal Detail Catatan Pemeliharaan */}
             <Modal show={modalDetailPemeliharaan} maxWidth="lg" onClose={() => setModalDetailPemeliharaan(false)}>
                 {detailPemeliharaan && (
-                    <div className="p-6">
-                        <div className="flex items-start justify-between border-b border-line pb-4">
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                        <div className="shrink-0 flex items-start justify-between border-b border-slate-100 px-6 py-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                                     Catatan Pemeliharaan Aset
@@ -506,7 +506,7 @@ export default function Show({ aset, modePemohon = false }) {
                             <Badge nada={detailPemeliharaan.status_nada}>{detailPemeliharaan.status_label}</Badge>
                         </div>
 
-                        <div className="my-5 space-y-4 text-xs">
+                        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4 text-xs">
                             <div className="grid grid-cols-2 gap-4 rounded-lg border border-line bg-surface p-3.5">
                                 <div>
                                     <span className="text-ink-500 block">Target Tanggal Jadwal:</span>
@@ -538,7 +538,7 @@ export default function Show({ aset, modePemohon = false }) {
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end border-t border-line pt-4">
+                        <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
                             <SecondaryButton type="button" onClick={() => setModalDetailPemeliharaan(false)}>
                                 Tutup
                             </SecondaryButton>

@@ -107,10 +107,10 @@ export default function Create({ pemohon, daftarAset = [] }) {
         const listError = [];
 
         if (!data.perihal || !data.perihal.trim()) {
-            listError.push('Perihal usulan penghapusan wajib diisi.');
+            listError.push('Perihal pengembalian aset wajib diisi.');
         }
         if (!data.dasar_usulan) {
-            listError.push('Dasar usulan penghapusan wajib dipilih.');
+            listError.push('Dasar pengembalian aset wajib dipilih.');
         }
         if (!data.alasan_penghapusan || !data.alasan_penghapusan.trim()) {
             listError.push('Alasan dan penjelasan kondisi aset wajib diisi.');
@@ -118,10 +118,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
         if (!data.selected_assets || data.selected_assets.length === 0) {
             listError.push('Minimal harus memilih 1 aset unit yang akan diusulkan untuk dihapuskan.');
         }
-        if (tipeAksi === 'diajukan' && (!data.lampiran || data.lampiran.length === 0)) {
-            listError.push('Minimal 1 berkas foto fisik atau surat usulan penghapusan wajib dilampirkan sebelum mengirim usulan.');
-        }
-
         return listError;
     };
 
@@ -160,12 +156,12 @@ export default function Create({ pemohon, daftarAset = [] }) {
 
     return (
         <AuthenticatedLayout>
-            <Head title="Pengajuan Penghapusan Aset" />
+            <Head title="Pengembalian Aset" />
 
             <PageHeader
-                breadcrumb={['FTI', 'Pengajuan penghapusan', 'Baru']}
-                judul="Pengajuan penghapusan aset"
-                deskripsi="Ajukan usulan pelepasan atau penghapusan aset unit yang rusak berat, usang, atau tidak ekonomis diperbaiki."
+                breadcrumb={['FTI', 'Pengembalian Aset', 'Baru']}
+                judul="Pengembalian Aset"
+                deskripsi="Pengembalian barang rusak/tidak terpakai dari unit kerja ke Fakultas untuk ditindaklanjuti (dihapus, diperbaiki, disimpan di gudang, atau dilelang)."
             />
 
             {/* Stepper Progres Dinamis */}
@@ -223,7 +219,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
             {daftarError.length > 0 && (
                 <div ref={bannerErrorRef} className="mb-6">
                     <Alert nada="bahaya">
-                        <p className="font-semibold">Data usulan penghapusan belum lengkap:</p>
+                        <p className="font-semibold">Data pengembalian aset belum lengkap:</p>
                         <ul className="mt-2 list-inside list-disc space-y-1 text-xs">
                             {daftarError.map((err, i) => (
                                 <li key={i}>{err}</li>
@@ -250,31 +246,31 @@ export default function Create({ pemohon, daftarAset = [] }) {
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                 {/* Kolom Kiri: Formulir Utama (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* Kartu 1: Aset yang Diusulkan */}
+                    {/* Kartu 1: Aset yang Dikembalikan */}
                     <Card
-                        judul="1. Aset yang diusulkan"
-                        deskripsi="Pilih aset unit yang memenuhi kriteria penghapusan beserta dasar usulannya."
+                        judul="1. Aset yang dikembalikan ke Fakultas"
+                        deskripsi="Pilih barang rusak atau tidak terpakai di unit kerja beserta dasar pengembaliannya."
                     >
                         <IsiKartu className="space-y-4">
                             <Field
-                                label="Perihal usulan penghapusan"
+                                label="Perihal pengembalian aset"
                                 wajib
                                 error={errors.perihal}
-                                petunjuk="Contoh: Usulan Penghapusan PC Rusak Berat Lab Komputer"
+                                petunjuk="Contoh: Pengembalian PC Rusak Berat Lab Komputer ke Fakultas"
                             >
                                 <TextInput
                                     value={data.perihal}
                                     onChange={(e) => setData('perihal', e.target.value)}
-                                    placeholder="Tuliskan perihal ringkas usulan..."
+                                    placeholder="Tuliskan perihal ringkas pengembalian aset..."
                                     className="w-full"
                                 />
                             </Field>
 
                             <Field
-                                label="Dasar usulan penghapusan"
+                                label="Dasar pengembalian aset"
                                 wajib
                                 error={errors.dasar_usulan}
-                                petunjuk="Kategori pertimbangan utama pelepasan aset"
+                                petunjuk="Kategori pertimbangan pengembalian barang rusak/tidak terpakai ke Fakultas"
                             >
                                 <SelectInput
                                     value={data.dasar_usulan}
@@ -409,10 +405,10 @@ export default function Create({ pemohon, daftarAset = [] }) {
                     >
                         <IsiKartu className="space-y-4">
                             <Field
-                                label="Alasan penghapusan & penjelasan kondisi fisik"
+                                label="Alasan pengembalian & penjelasan kondisi fisik"
                                 wajib
                                 error={errors.alasan_penghapusan}
-                                petunjuk="Uraikan kronologi kerusakan, upaya perbaikan yang pernah dilakukan, atau kajian kelayakan teknis"
+                                petunjuk="Uraikan kronologi kerusakan, upaya perbaikan yang pernah dilakukan, atau alasan barang tidak terpakai"
                             >
                                 <textarea
                                     rows={4}
@@ -545,9 +541,9 @@ export default function Create({ pemohon, daftarAset = [] }) {
                     {/* Kotak Peringatan Status Aset */}
                     <div className="rounded-kartu border border-warn-300 bg-warn-50 p-4 text-xs text-warn-900 leading-relaxed shadow-sm">
                         <p className="font-bold text-warn-800 flex items-center gap-1.5 mb-1.5">
-                            <span>⚠</span> Perhatian Prosedur Penghapusan
+                            <span>⚠</span> Perhatian Prosedur Pengembalian Aset
                         </p>
-                        Usulan ini tidak berarti aset telah otomatis dihapus dari master data. Aset fisik tetap harus disimpan, dirawat, dan diamankan di ruangan sampai keputusan resmi Rektorat serta berita acara pelaksanaan fisik tersedia.
+                        Pengembalian barang rusak/tidak terpakai ke Fakultas akan diperiksa berjenjang sebelum Fakultas menentukan tindak lanjut (dihapus, diperbaiki, disimpan di gudang, atau dilelang). Aset fisik tetap harus dijaga sampai berita acara penyerahan selesai.
                     </div>
 
                     {/* Ringkasan Usulan */}
@@ -576,8 +572,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Alur Persetujuan Penghapusan */}
-                    <Card judul="Alur penghapusan aset">
+                    {/* Alur Persetujuan Pengembalian Aset */}
+                    <Card judul="Alur pengembalian aset ke Fakultas">
                         <IsiKartu className="space-y-3 text-xs">
                             <div className="space-y-2.5">
                                 <div className="flex items-start gap-2.5">
@@ -585,8 +581,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                         1
                                     </span>
                                     <div>
-                                        <p className="font-semibold text-ink-900">Pemeriksaan & Kajian</p>
-                                        <p className="text-[11px] text-ink-500">Operator Aset & Kepala Kantor memeriksa fisik dan berkas usulan.</p>
+                                        <p className="font-semibold text-ink-900">Disposisi Pimpinan Fakultas</p>
+                                        <p className="text-[11px] text-ink-500">Dekan, Wakil Dekan II, Kepala Kantor, dan Kasi Aset meninjau pengembalian barang.</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-2.5">
@@ -594,8 +590,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                         2
                                     </span>
                                     <div>
-                                        <p className="font-semibold text-ink-900">Persetujuan Pimpinan</p>
-                                        <p className="text-[11px] text-ink-500">Dekan / Wakil Dekan menyetujui usulan untuk diteruskan ke Rektorat.</p>
+                                        <p className="font-semibold text-ink-900">Tindak Lanjut Fakultas</p>
+                                        <p className="text-[11px] text-ink-500">Operator menindaklanjuti aset: Dihapus, Diperbaiki, Disimpan di Gudang, atau Dilelang.</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-2.5">
@@ -603,8 +599,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                         3
                                     </span>
                                     <div>
-                                        <p className="font-semibold text-ink-900">Pelaksanaan 3 Jalur</p>
-                                        <p className="text-[11px] text-ink-500">Eksekusi via Sharing Internal, Hibah Luar, atau Penjualan/Lelang oleh Operator.</p>
+                                        <p className="font-semibold text-ink-900">Surat Pengembalian & BAST</p>
+                                        <p className="text-[11px] text-ink-500">Surat Pengembalian Barang dan BAST resmi dapat dicetak sebagai bukti serah terima.</p>
                                     </div>
                                 </div>
                             </div>
@@ -640,7 +636,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </div>
                         <div>
                             <h3 className="text-base font-bold text-ink-900">
-                                Data usulan penghapusan belum lengkap
+                                Data pengembalian aset belum lengkap
                             </h3>
                             <p className="text-xs text-ink-500">
                                 Harap lengkapi isian berikut sebelum mengirimkan usulan:

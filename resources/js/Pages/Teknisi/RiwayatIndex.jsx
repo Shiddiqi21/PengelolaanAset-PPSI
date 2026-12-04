@@ -324,8 +324,8 @@ export default function RiwayatIndex({
             {/* Modal Detail Riwayat Perbaikan */}
             <Modal show={modalPerbaikanBuka} onClose={() => setModalPerbaikanBuka(false)} maxWidth="2xl">
                 {targetRiwayatPerbaikan && (
-                    <div className="p-6">
-                        <div className="flex items-start justify-between border-b border-line pb-4">
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                        <div className="shrink-0 flex items-start justify-between border-b border-slate-100 px-6 py-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                                     Arsip Hasil Pekerjaan Perbaikan
@@ -338,7 +338,7 @@ export default function RiwayatIndex({
                             <Badge nada="sukses">Selesai</Badge>
                         </div>
 
-                        <div className="my-5 space-y-4">
+                        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
                             {/* Rincian Aset */}
                             <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -420,7 +420,7 @@ export default function RiwayatIndex({
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end border-t border-line pt-4">
+                        <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
                             <SecondaryButton onClick={() => setModalPerbaikanBuka(false)}>Tutup</SecondaryButton>
                         </div>
                     </div>
@@ -430,8 +430,8 @@ export default function RiwayatIndex({
             {/* Modal Detail Riwayat Pemeliharaan */}
             <Modal show={modalPemeliharaanBuka} onClose={() => setModalPemeliharaanBuka(false)} maxWidth="2xl">
                 {targetRiwayatPemeliharaan && (
-                    <div className="p-6">
-                        <div className="flex items-start justify-between border-b border-line pb-4">
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                        <div className="shrink-0 flex items-start justify-between border-b border-slate-100 px-6 py-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                                     Arsip Realisasi Pemeliharaan Aset
@@ -445,7 +445,7 @@ export default function RiwayatIndex({
                             <Badge nada="sukses">Selesai</Badge>
                         </div>
 
-                        <div className="my-5 space-y-4">
+                        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
                             {/* Rincian Aset */}
                             <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -486,7 +486,7 @@ export default function RiwayatIndex({
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end border-t border-line pt-4">
+                        <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
                             <SecondaryButton onClick={() => setModalPemeliharaanBuka(false)}>Tutup</SecondaryButton>
                         </div>
                     </div>

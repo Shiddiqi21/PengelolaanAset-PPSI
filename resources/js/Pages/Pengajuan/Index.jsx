@@ -28,7 +28,7 @@ const JENIS_META = {
     pengadaan:  { label: 'Pengadaan',  nada: 'info' },
     perbaikan:  { label: 'Perbaikan',  nada: 'peringatan' },
     mutasi:     { label: 'Mutasi',     nada: 'netral' },
-    penghapusan:{ label: 'Penghapusan',nada: 'bahaya' },
+    penghapusan:{ label: 'Pengembalian Aset',nada: 'bahaya' },
 };
 
 export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, filters }) {
@@ -167,33 +167,35 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             className: 'text-right whitespace-nowrap',
             render: (b) => {
                 const isDraft = b.status === 'draft';
-                const perluDokumen = ['pengadaan', 'mutasi', 'penghapusan'].includes(b.jenis_pengajuan);
-                const punyaDokumen = (b.jumlah_dokumen ?? 0) > 0;
 
                 return (
                     <div className="flex flex-wrap items-center justify-end gap-2">
                         {isDraft && b.jenis_pengajuan !== 'perbaikan' && (
                             <TombolLink
-                                href={route('pemohon.pengajuan.edit', b.id_pengajuan)}
+                                href={
+                                    b.jenis_pengajuan === 'mutasi'
+                                        ? route('pemohon.mutasi.edit', b.id_pengajuan)
+                                        : b.jenis_pengajuan === 'penghapusan'
+                                          ? route('pemohon.penghapusan.edit', b.id_pengajuan)
+                                          : route('pemohon.pengajuan.edit', b.id_pengajuan)
+                                }
                                 varian="sekunder"
                             >
                                 {b.is_tampungan_pegawai ? 'Tindak Lanjuti / Edit' : 'Edit Draf'}
                             </TombolLink>
                         )}
-                        {isDraft && (!perluDokumen || punyaDokumen) && (
+                        {isDraft && (
                             <button
                                 type="button"
                                 disabled={memprosesId === b.id_pengajuan}
                                 onClick={() => handleAjukanKeFakultas(b)}
                                 className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50"
                             >
-                                {memprosesId === b.id_pengajuan ? 'Mengirim...' : 'Ajukan ke Fakultas'}
+                                {memprosesId === b.id_pengajuan ? 'Mengirim...' : 'Ajukan ke Dekan'}
                             </button>
                         )}
                         <TautanAksi href={route('pemohon.pengajuan.show', b.id_pengajuan)}>
-                            {isDraft && b.is_tampungan_pegawai && perluDokumen && !punyaDokumen
-                                ? 'Buka & Ajukan \u2192'
-                                : 'Detail \u2192'}
+                            Detail &rarr;
                         </TautanAksi>
                     </div>
                 );
@@ -208,7 +210,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             <PageHeader
                 breadcrumb={['FTI', 'Daftar pengajuan']}
                 judul="Daftar & status pengajuan"
-                deskripsi="Lacak progres dan status usulan pengadaan, perbaikan, mutasi, dan penghapusan aset unit kerja."
+                deskripsi="Lacak progres dan status usulan pengadaan, perbaikan, mutasi, dan pengembalian aset unit kerja."
             >
                 <div className="flex items-center gap-2">
                     <TombolLink href={route('pemohon.perbaikan')} varian="sekunder">
@@ -278,7 +280,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Penghapusan</option>
+                            <option value="penghapusan">Pengembalian Aset</option>
                         </SelectInput>
 
                         <SelectInput
@@ -287,10 +289,12 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                             className="text-xs"
                         >
                             <option value="">Semua status</option>
-                            <option value="draft">Draf</option>
-                            <option value="diajukan">Diajukan</option>
-                            <option value="disetujui_kadep">Direkomendasikan Kepala Kantor</option>
-                            <option value="disetujui_pimpinan">Disetujui Pimpinan</option>
+                            <option value="draft">Draf / Revisi</option>
+                            <option value="diajukan">Menunggu Dekan</option>
+                            <option value="disetujui_dekan">Disetujui Dekan (Menunggu WD II)</option>
+                            <option value="disetujui_wd2">Diverifikasi WD II (Menunggu Kakan)</option>
+                            <option value="disetujui_kakan">Diteruskan Kakan (Menunggu Kasi Aset)</option>
+                            <option value="disetujui_kasi_aset">Disposisi ke Operator Aset</option>
                             <option value="diproses">Sedang Diproses</option>
                             <option value="selesai">Selesai</option>
                             <option value="ditolak">Ditolak</option>

@@ -152,7 +152,7 @@ class PenghapusanAsetTest extends TestCase
         $response->assertSessionHas('status', 'Draf usulan penghapusan aset berhasil disimpan.');
     }
 
-    public function test_pemohon_wajib_lampirkan_dokumen_saat_langsung_mengajukan_penghapusan(): void
+    public function test_pemohon_dapat_mengajukan_penghapusan_dengan_atau_tanpa_lampiran(): void
     {
         Storage::fake('public');
 
@@ -161,29 +161,13 @@ class PenghapusanAsetTest extends TestCase
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // 1. Tanpa berkas ditolak jika aksi === 'diajukan'
-        $this->actingAs($pemohon)
-            ->post(route('pemohon.pengajuan.penghapusan.store'), [
-                'aksi' => 'diajukan',
-                'perihal' => 'Usulan Penghapusan Switch Rusak',
-                'dasar_usulan' => 'Rusak berat / tidak ekonomis',
-                'alasan_penghapusan' => 'Rusak terbakar',
-                'items' => [
-                    ['id_aset' => $aset->id_aset],
-                ],
-            ])
-            ->assertSessionHasErrors(['lampiran']);
-
-        // 2. Dengan berkas berhasil diajukan
-        $berkas = UploadedFile::fake()->create('foto_kondisi_rusak.jpg', 300, 'image/jpeg');
-
+        // Pengajuan tanpa lampiran tetap sah karena sistem disposisi dianggap sah
         $response = $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.penghapusan.store'), [
                 'aksi' => 'diajukan',
                 'perihal' => 'Usulan Penghapusan Switch Rusak Terbakar',
                 'dasar_usulan' => 'Rusak berat / tidak ekonomis',
                 'alasan_penghapusan' => 'Komponen terbakar petir dan perbaikan melebihi 70% harga baru.',
-                'lampiran' => [$berkas],
                 'items' => [
                     ['id_aset' => $aset->id_aset],
                 ],
@@ -193,7 +177,6 @@ class PenghapusanAsetTest extends TestCase
 
         $this->assertNotNull($pengajuan);
         $this->assertEquals('diajukan', $pengajuan->status);
-        $this->assertCount(1, $pengajuan->dokumen);
         $response->assertRedirect(route('pemohon.pengajuan.show', $pengajuan->id_pengajuan));
     }
 
@@ -249,14 +232,13 @@ class PenghapusanAsetTest extends TestCase
         $this->assertCount(1, $pengajuan->dokumen);
     }
 
-    public function test_kirim_draft_gagal_jika_belum_ada_dokumen_lampiran(): void
+    public function test_kirim_draft_berhasil_tanpa_kewajiban_dokumen_lampiran(): void
     {
         $unit = Unit::query()->create(['nama_unit' => 'Departemen TI', 'jenis_unit' => 'departemen']);
         $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unit->id_unit]);
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // Buat draf tanpa dokumen
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.penghapusan.store'), [
             'aksi' => 'draft',
             'perihal' => 'Draf Tanpa Dokumen',
@@ -270,13 +252,12 @@ class PenghapusanAsetTest extends TestCase
         $pengajuan = Pengajuan::query()->where('id_pemohon', $pemohon->id_pengguna)->first();
         $this->assertEquals('draft', $pengajuan->status);
 
-        // Coba kirim via kirimDraft endpoint
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.kirim', $pengajuan->id_pengajuan))
-            ->assertSessionHasErrors(['status']);
+            ->assertRedirect(route('pemohon.pengajuan.show', $pengajuan->id_pengajuan));
 
         $pengajuan->refresh();
-        $this->assertEquals('draft', $pengajuan->status);
+        $this->assertEquals('diajukan', $pengajuan->status);
     }
 
     public function test_eksekusi_penghapusan_jalur_sharing_internal(): void
@@ -285,21 +266,21 @@ class PenghapusanAsetTest extends TestCase
 
         $unit = Unit::query()->create(['nama_unit' => 'Departemen TI', 'jenis_unit' => 'departemen']);
         $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unit->id_unit]);
-        $operator = $this->akun(PeranNama::OPERATOR);
-        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
+        $dekan = $this->akun(PeranNama::DEKAN);
         $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $operator = $this->akun(PeranNama::OPERATOR);
 
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
         // 1. Pengajuan oleh pemohon
-        $berkas = UploadedFile::fake()->create('usulan_sharing.pdf', 300, 'application/pdf');
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.penghapusan.store'), [
             'aksi' => 'diajukan',
             'perihal' => 'Penghapusan Switch untuk Hibah Internal',
             'dasar_usulan' => 'Rusak berat / tidak ekonomis',
             'alasan_penghapusan' => 'Dapat dimanfaatkan kanibalisme komponen oleh Lab Komputer Dasar.',
-            'lampiran' => [$berkas],
             'items' => [
                 ['id_aset' => $aset->id_aset],
             ],
@@ -307,26 +288,26 @@ class PenghapusanAsetTest extends TestCase
 
         $pengajuan = Pengajuan::query()->where('id_pemohon', $pemohon->id_pengguna)->first();
 
-        // 2. Verifikasi Operator
-        $this->actingAs($operator)->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-            'keputusan' => 'teruskan',
-            'catatan' => 'Berkas dan kondisi fisik telah diperiksa operator.',
+        // 2. Dekan -> WD II -> Kepala Kantor -> Kasi Aset
+        $this->actingAs($dekan)->post(route('dekan.persetujuan.proses', $pengajuan->id_pengajuan), [
+            'keputusan' => 'setujui',
+            'catatan' => 'Mengetahui Dekan.',
         ]);
-
-        // 3. Rekomendasi Kepala Kantor
-        $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
-            'keputusan' => 'rekomendasikan',
-            'catatan' => 'Direkomendasikan untuk sharing internal.',
-        ]);
-
-        // 4. Persetujuan Pimpinan
         $this->actingAs($pimpinan)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'setujui',
-            'catatan' => 'Disetujui untuk dialihkan ke Lab Komputer Dasar.',
+            'catatan' => 'Diverifikasi WD II.',
+        ]);
+        $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
+            'keputusan' => 'teruskan',
+            'catatan' => 'Diteruskan Kepala Kantor.',
+        ]);
+        $this->actingAs($kasiAset)->post(route('kasi-aset.pengajuan.proses', $pengajuan->id_pengajuan), [
+            'keputusan' => 'teruskan',
+            'catatan' => 'Disposisi ke Operator Aset.',
         ]);
 
         $pengajuan->refresh();
-        $this->assertEquals('disetujui_pimpinan', $pengajuan->status);
+        $this->assertEquals('disetujui_kasi_aset', $pengajuan->status);
 
         // 5. Validasi: Operator eksekusi sharing internal tanpa pihak_penerima harus gagal
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [

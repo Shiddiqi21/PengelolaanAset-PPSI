@@ -19,13 +19,21 @@ class PeranDanAdminSeeder extends Seeder
             'deskripsi' => 'Menampung usulan anggota unit serta mengajukan pengadaan, perbaikan, mutasi, dan penghapusan aset unit ke tingkat fakultas.',
         ]);
 
+        // Sinkronkan nama peran lama 'Pimpinan' jika sudah ada di database menjadi 'Wakil Dekan II'
+        Peran::query()->where('nama_peran', 'Pimpinan')->update([
+            'nama_peran' => PeranNama::PIMPINAN,
+            'deskripsi' => 'Wakil Dekan II: memverifikasi, memfilter kelayakan/anggaran pengajuan, dan memantau laporan aset fakultas.',
+        ]);
+
         $peranData = [
-            [PeranNama::OPERATOR, 'Mengelola data aset, akun pengguna, dan seluruh proses administrasi aset.'],
-            [PeranNama::PIMPINAN, 'Menyetujui pengajuan dan melihat laporan.'],
-            [PeranNama::KEPALA_KANTOR, 'Memeriksa pengajuan dan menghasilkan laporan operasional.'],
+            [PeranNama::OPERATOR, 'Fokus pada input data penerimaan aset, distribusi barang, mutasi, perbaikan, penghapusan, dan pengelolaan master inventaris.'],
+            [PeranNama::DEKAN, 'Mengetahui dan memberikan persetujuan umum tingkat pimpinan tertinggi fakultas pada awal alur disposisi pengajuan.'],
+            [PeranNama::PIMPINAN, 'Wakil Dekan II: memverifikasi, memfilter kelayakan/anggaran pengajuan, dan memantau laporan aset fakultas.'],
+            [PeranNama::KEPALA_KANTOR, 'Meneruskan disposisi dari Wakil Dekan II, mengonfirmasi revisi pengajuan, serta menampung titipan pengajuan pimpinan.'],
+            [PeranNama::KASI_ASET, 'Fokus pada monitoring hasil inputan penerimaan aset, eksekusi pengadaan lapangan, dan mendisposisikan pekerjaan ke Operator Aset.'],
             [PeranNama::PEMOHON, 'Menampung usulan anggota unit serta mengajukan pengadaan, perbaikan, mutasi, dan penghapusan aset unit ke tingkat fakultas.'],
             [PeranNama::PEGAWAI, 'Melihat aset yang menjadi tanggung jawabnya dan menyampaikan usulan kebutuhan/perbaikan aset ke Kepala Unit.'],
-            [PeranNama::TEKNISI, 'Mengerjakan tugas perbaikan aset.'],
+            [PeranNama::TEKNISI, 'Mengerjakan tugas perbaikan dan pemeliharaan aset.'],
         ];
 
         foreach ($peranData as [$nama, $deskripsi]) {
@@ -97,10 +105,16 @@ class PeranDanAdminSeeder extends Seeder
         // [username, email, nip, nama_lengkap, peran_utama, unit, sub_unit, peran_tambahan]
         // Data riil Tenaga Kependidikan & Tenaga Pendidik FTI Universitas Andalas
         $akun = [
-            // 1. OPERATOR ASET FAKULTAS (Kepala Seksi Umum dan Aset)
+            // 1. OPERATOR ASET FAKULTAS (Input Penerimaan & Distribusi Aset)
             ['admin', 'rikibasra@fti.unand.ac.id', null, 'Riki Basra, A.Md', PeranNama::OPERATOR, $fakultas, $tataUsaha, []],
 
-            // 2. PIMPINAN FAKULTAS (Dekan & Wakil Dekan I, II)
+            // 1B. DEKAN FAKULTAS (Mengetahui / Approval Umum Awal)
+            ['dekan', 'dekan@fti.unand.ac.id', '197608152006042041', 'Prof. Dr. Lusi Susanti', PeranNama::DEKAN, $fakultas, $tataUsaha, []],
+
+            // 1C. KASI ASET & KEUANGAN (Monitoring Penerimaan & Eksekusi Pengadaan Lapangan)
+            ['kasiaset', 'kasiaset@fti.unand.ac.id', '198305142009122001', 'Yuliana Fitri, S.E.', PeranNama::KASI_ASET, $fakultas, $tataUsaha, []],
+
+            // 2. PIMPINAN FAKULTAS / WAKIL DEKAN II (Verifikasi & Filter Pengajuan)
             ['pimpinan', 'lusisusanti@fti.unand.ac.id', '197608152006042040', 'Lusi Susanti', PeranNama::PIMPINAN, $fakultas, $tataUsaha, []],
             ['rianferdian', 'rianferdian@fti.unand.ac.id', '198609162014041001', 'Rian Ferdian', PeranNama::PIMPINAN, $deptTK, $subTk, [PeranNama::PEGAWAI]],
             ['husnilkamil', 'husnilkamil@fti.unand.ac.id', '198201182008121002', 'Husnil Kamil', PeranNama::PIMPINAN, $deptSI, $subSiEnterprise, [PeranNama::PEGAWAI]],

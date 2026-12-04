@@ -160,7 +160,7 @@ export default function Pratinjau({
                         {/* Blok Tanda Tangan Sejajar */}
                         <div className="mt-14 flex flex-row items-start justify-between gap-8 text-xs text-ink-900">
                             <div className="w-1/2 max-w-[260px]">
-                                <p className="font-semibold text-ink-700">Mengetahui, Pimpinan FTI,</p>
+                                <p className="font-semibold text-ink-700">Mengetahui, Wakil Dekan II FTI,</p>
                                 <div className="my-3 flex h-24 w-full items-center justify-center rounded-lg border border-dashed border-ink-300 bg-surface/30 text-[10px] text-ink-400 italic">
                                     ( Tanda tangan & stempel )
                                 </div>

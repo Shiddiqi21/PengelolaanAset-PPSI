@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Aset;
+use App\Models\ItemPenghapusan;
 use App\Models\KategoriAset;
+use App\Models\PenerimaanAset;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -45,6 +47,22 @@ class LaporanController extends Controller
         return $this->renderLaporan($request, 'kepala-kantor');
     }
 
+    /**
+     * Tampilkan halaman Laporan Aset untuk Dekan (/dekan/laporan).
+     */
+    public function dekan(Request $request): Response
+    {
+        return $this->renderLaporan($request, 'dekan');
+    }
+
+    /**
+     * Tampilkan halaman Laporan Aset untuk Kasi Aset & Keuangan (/kasi-aset/laporan).
+     */
+    public function kasiAset(Request $request): Response
+    {
+        return $this->renderLaporan($request, 'kasi-aset');
+    }
+
     private function renderLaporan(Request $request, string $peranKonteks): Response
     {
         return Inertia::render('Laporan/Index', $this->susunDataLaporan($request, $peranKonteks));
@@ -59,9 +77,11 @@ class LaporanController extends Controller
     {
         $periode = (string) $request->query('periode', 'Oktober 2026');
         $sumberPembanding = (string) $request->query('sumber', 'Inventaris fisik & dokumen perolehan');
+        $filterMetode = (string) $request->query('metode_perolehan', 'semua');
 
         $asetList = Aset::with([
             'kategori',
+            'itemPenerimaan.penerimaan.vendor',
             'penempatanAktif.ruangan.gedung',
             'penempatanAktif.penanggungJawab',
             'dokumen',
@@ -287,12 +307,18 @@ class LaporanController extends Controller
                 }
             }
 
+            $penerimaanAset = $aset->itemPenerimaan?->penerimaan;
+            $metodePerolehan = $penerimaanAset?->metode_perolehan ?? null;
+
             $daftarSesuai[] = [
                 'id_aset' => $aset->id_aset,
                 'kode_aset' => $aset->kode_aset,
                 'nama_barang' => $aset->nama_barang,
                 'kategori' => $aset->kategori?->nama_kategori ?? 'Peralatan',
                 'kode_kategori' => $aset->kategori?->kode_kategori ?? '-',
+                'metode_perolehan' => $metodePerolehan,
+                'metode_label' => $metodePerolehan ? PenerimaanAset::labelMetode($metodePerolehan) : 'Inventaris Lama / Umum',
+                'asal_hibah' => $penerimaanAset?->asal_hibah,
                 'tahun_perolehan' => $aset->tahun_perolehan ?? $tahunBerjalan,
                 'masa_manfaat' => $hitung['masa_manfaat_tahun'],
                 'umur_pemakaian' => $hitung['umur_pemakaian'],
@@ -328,6 +354,68 @@ class LaporanController extends Controller
         $now = Carbon::now();
         $tanggalFormatted = $now->day.' '.($namaBulanIndo[$now->month] ?? $now->format('F')).' '.$now->year;
 
+        // Data Laporan Penerimaan & Metode Perolehan (termasuk Hibah)
+        $queryPenerimaan = PenerimaanAset::query()
+            ->with(['pengajuan.pemohon.unit', 'vendor', 'verifikator', 'dokumenBukti', 'itemPenerimaan'])
+            ->orderByDesc('tanggal_terima')
+            ->orderByDesc('id_penerimaan');
+
+        if ($filterMetode !== 'semua' && array_key_exists($filterMetode, PenerimaanAset::DAFTAR_METODE_PEROLEHAN)) {
+            $queryPenerimaan->where('metode_perolehan', $filterMetode);
+        }
+
+        $laporanPenerimaan = $queryPenerimaan->get()->map(function (PenerimaanAset $p) {
+            $isHibah = $p->metode_perolehan === PenerimaanAset::METODE_HIBAH;
+
+            return [
+                'id_penerimaan' => $p->id_penerimaan,
+                'nomor_nota' => $p->nomor_nota,
+                'tanggal_terima' => $p->tanggal_terima?->format('d M Y') ?? '-',
+                'metode_perolehan' => $p->metode_perolehan ?? PenerimaanAset::METODE_KUITANSI,
+                'metode_label' => PenerimaanAset::labelMetode($p->metode_perolehan),
+                'asal_hibah' => $p->asal_hibah,
+                'sumber_pengadaan' => $isHibah
+                    ? ('Hibah: ' . ($p->asal_hibah ?: '-'))
+                    : ($p->vendor?->nama_vendor ?? '-'),
+                'nomor_pengajuan' => $p->pengajuan?->nomor_pengajuan ?? ($isHibah ? 'Hibah Langsung' : '-'),
+                'total_unit' => (int) $p->itemPenerimaan->sum('jumlah_diterima'),
+                'verifikator' => $p->verifikator?->nama_lengkap ?? '-',
+                'dokumen_bukti_url' => $p->dokumenBukti ? route('dokumen.unduh', $p->dokumenBukti->id_dokumen) : null,
+                'dokumen_bukti_nama' => $p->dokumenBukti?->nama_file,
+            ];
+        })->values();
+
+        // Data Laporan Penghapusan, Tindak Lanjut Fakultas, & Harga Lelang
+        $laporanPenghapusan = ItemPenghapusan::query()
+            ->whereHas('pengajuan', fn ($q) => $q->where('status', 'selesai'))
+            ->with(['pengajuan.pemohon.unit', 'aset.kategori'])
+            ->orderByDesc('id_item_penghapusan')
+            ->get()
+            ->map(function (ItemPenghapusan $it) {
+                $tindak = $it->tindak_lanjut_fakultas ?: (
+                    in_array($it->jalur_penghapusan, ['penjualan_lelang', 'penjualan', 'dilelang'], true)
+                        ? ItemPenghapusan::TINDAK_LANJUT_DILELANG
+                        : ItemPenghapusan::TINDAK_LANJUT_DIHAPUS
+                );
+                $hargaLelang = $it->harga_lelang ?? ($tindak === ItemPenghapusan::TINDAK_LANJUT_DILELANG ? $it->nilai_penjualan : null);
+
+                return [
+                    'id_item_penghapusan' => $it->id_item_penghapusan,
+                    'nomor_pengajuan' => $it->pengajuan?->nomor_pengajuan ?? '-',
+                    'unit_nama' => $it->pengajuan?->pemohon?->unit?->nama_unit ?? '-',
+                    'kode_aset' => $it->aset?->kode_aset ?? '-',
+                    'nama_barang' => $it->aset?->nama_barang ?? '-',
+                    'kategori' => $it->aset?->kategori?->nama_kategori ?? '-',
+                    'nilai_perolehan' => (float) ($it->aset?->harga_perolehan ?? 0),
+                    'tindak_lanjut_fakultas' => $tindak,
+                    'tindak_lanjut_label' => ItemPenghapusan::DAFTAR_TINDAK_LANJUT[$tindak] ?? ucfirst($tindak),
+                    'jalur_penghapusan' => $it->jalur_penghapusan,
+                    'pihak_penerima' => $it->pihak_penerima,
+                    'harga_lelang' => $hargaLelang !== null ? (float) $hargaLelang : null,
+                    'tanggal_penghapusan' => $it->tanggal_penghapusan?->format('d M Y') ?? '-',
+                ];
+            })->values();
+
         return [
             'peranKonteks' => $peranKonteks,
             'kpi' => [
@@ -341,9 +429,12 @@ class LaporanController extends Controller
             ],
             'periode' => $periode,
             'sumberPembanding' => $sumberPembanding,
+            'filterMetode' => $filterMetode,
             'daftarSelisih' => array_values($daftarSelisih),
             'daftarSesuai' => array_values(array_filter($daftarSesuai, fn ($item) => ! $item['punya_selisih'])),
             'daftarInventarisSemua' => $daftarSesuai,
+            'laporanPenerimaan' => $laporanPenerimaan,
+            'laporanPenghapusan' => $laporanPenghapusan,
             'rekapPerKategori' => array_values($rekapPerKategori),
             'totalRekap' => [
                 'harga_perolehan' => $totalHargaPerolehan,

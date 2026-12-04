@@ -47,7 +47,7 @@ export default function Pimpinan({ judul, deskripsi, banner, kpi, grafik, kondis
 
     return (
         <AuthenticatedLayout>
-            <Head title="Dashboard pimpinan" />
+            <Head title="Dashboard Wakil Dekan II" />
 
             <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi}>
                 <PrimaryButton type="button" onClick={() => window.print()}>
@@ -100,7 +100,7 @@ export default function Pimpinan({ judul, deskripsi, banner, kpi, grafik, kondis
                         <option value="Pengadaan">Pengadaan</option>
                         <option value="Perbaikan">Perbaikan</option>
                         <option value="Mutasi">Mutasi</option>
-                        <option value="Penghapusan">Penghapusan</option>
+                        <option value="Penghapusan">Pengembalian &amp; Penghapusan</option>
                     </SelectInput>
                 </div>
                 <DataTable kolom={kolom} baris={persetujuanTersaring} kunciBaris="nomor" />

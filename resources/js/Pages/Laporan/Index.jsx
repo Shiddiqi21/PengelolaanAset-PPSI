@@ -1,6 +1,5 @@
-import Modal from '@/Components/Modal';
-import PrimaryButton from '@/Components/PrimaryButton';
-import SecondaryButton from '@/Components/SecondaryButton';
+import { LembarCetakLaporanResmi, ModalRekonsiliasiLaporan } from '@/Components/Laporan/ModalRekonsiliasiLaporan';
+import { TabLaporanPenerimaan, TabLaporanPenghapusan } from '@/Components/Laporan/TabLaporanPenerimaanDanPenghapusan';
 import Card from '@/Components/ui/Card';
 import StatCard, { StatGrid } from '@/Components/ui/StatCard';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -12,8 +11,11 @@ export default function Index({
     kpi = {},
     periode = 'Oktober 2026',
     sumberPembanding = 'Inventaris fisik & dokumen perolehan',
+    filterMetode = 'semua',
     daftarSelisih = [],
     daftarSesuai = [],
+    laporanPenerimaan = [],
+    laporanPenghapusan = [],
     rekapPerKategori = [],
     totalRekap = {},
     penandatangan = {},
@@ -387,11 +389,11 @@ export default function Index({
                     <h2 className="text-base font-bold text-ink-900">Hasil pencocokan data</h2>
 
                     {/* Navigasi Tab */}
-                    <div className="mt-4 flex border-b border-line text-sm font-semibold">
+                    <div className="mt-4 flex flex-wrap border-b border-line text-sm font-semibold">
                         <button
                             type="button"
                             onClick={() => setTabAktif('selisih')}
-                            className={`pb-3 pr-6 text-sm transition-all border-b-2 ${
+                            className={`pb-3 pr-5 text-sm transition-all border-b-2 ${
                                 tabAktif === 'selisih'
                                     ? 'border-brand-700 text-brand-700'
                                     : 'border-transparent text-ink-500 hover:text-ink-800'
@@ -402,7 +404,7 @@ export default function Index({
                         <button
                             type="button"
                             onClick={() => setTabAktif('sesuai')}
-                            className={`pb-3 px-6 text-sm transition-all border-b-2 ${
+                            className={`pb-3 px-5 text-sm transition-all border-b-2 ${
                                 tabAktif === 'sesuai'
                                     ? 'border-brand-700 text-brand-700'
                                     : 'border-transparent text-ink-500 hover:text-ink-800'
@@ -412,8 +414,30 @@ export default function Index({
                         </button>
                         <button
                             type="button"
+                            onClick={() => setTabAktif('penerimaan')}
+                            className={`pb-3 px-5 text-sm transition-all border-b-2 ${
+                                tabAktif === 'penerimaan'
+                                    ? 'border-brand-700 text-brand-700'
+                                    : 'border-transparent text-ink-500 hover:text-ink-800'
+                            }`}
+                        >
+                            Penerimaan & Metode ({laporanPenerimaan.length})
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setTabAktif('penghapusan')}
+                            className={`pb-3 px-5 text-sm transition-all border-b-2 ${
+                                tabAktif === 'penghapusan'
+                                    ? 'border-brand-700 text-brand-700'
+                                    : 'border-transparent text-ink-500 hover:text-ink-800'
+                            }`}
+                        >
+                            Penghapusan & Lelang ({laporanPenghapusan.length})
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => setTabAktif('rekap')}
-                            className={`pb-3 px-6 text-sm transition-all border-b-2 ${
+                            className={`pb-3 px-5 text-sm transition-all border-b-2 ${
                                 tabAktif === 'rekap'
                                     ? 'border-brand-700 text-brand-700'
                                     : 'border-transparent text-ink-500 hover:text-ink-800'
@@ -548,6 +572,7 @@ export default function Index({
                                             <th className="py-3 px-4">KODE ASET</th>
                                             <th className="py-3 px-4">NAMA BARANG</th>
                                             <th className="py-3 px-4">KATEGORI</th>
+                                            <th className="py-3 px-4">METODE PEROLEHAN</th>
                                             <th className="py-3 px-4">LOKASI</th>
                                             <th className="py-3 px-4">KONDISI</th>
                                             <th className="py-3 px-4 text-center">HASIL COCOK</th>
@@ -556,7 +581,7 @@ export default function Index({
                                     <tbody className="divide-y divide-line bg-white text-ink-900">
                                         {daftarSesuai.length === 0 ? (
                                             <tr>
-                                                <td colSpan="6" className="py-8 text-center text-ink-500 italic">
+                                                <td colSpan="7" className="py-8 text-center text-ink-500 italic">
                                                     Belum ada aset yang 100% sesuai tanpa catatan selisih.
                                                 </td>
                                             </tr>
@@ -571,6 +596,12 @@ export default function Index({
                                                     </td>
                                                     <td className="py-3 px-4 text-ink-600">
                                                         {item.kategori}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-ink-700">
+                                                        <span className="font-medium">{item.metode_label || '-'}</span>
+                                                        {item.asal_hibah && (
+                                                            <p className="text-[11px] text-emerald-700">Hibah: {item.asal_hibah}</p>
+                                                        )}
                                                     </td>
                                                     <td className="py-3 px-4 text-ink-700">
                                                         {item.lokasi}
@@ -594,7 +625,23 @@ export default function Index({
                         </div>
                     )}
 
-                    {/* KONTEN TAB 3: Rekap Laporan Penyusutan & Nilai Buku */}
+                    {/* KONTEN TAB 3: Penerimaan & Metode Perolehan */}
+                    {tabAktif === 'penerimaan' && (
+                        <TabLaporanPenerimaan
+                            laporanPenerimaan={laporanPenerimaan}
+                            filterMetodeAwal={filterMetode}
+                        />
+                    )}
+
+                    {/* KONTEN TAB 4: Penghapusan & Harga Lelang */}
+                    {tabAktif === 'penghapusan' && (
+                        <TabLaporanPenghapusan
+                            laporanPenghapusan={laporanPenghapusan}
+                            formatRupiah={formatRupiah}
+                        />
+                    )}
+
+                    {/* KONTEN TAB 5: Rekap Laporan Penyusutan & Nilai Buku */}
                     {tabAktif === 'rekap' && (
                         <div className="mt-4 space-y-4">
                             <div className="overflow-x-auto rounded-lg border border-line">
@@ -660,228 +707,25 @@ export default function Index({
                 </Card>
 
                 {/* Lembar Dokumen Resmi Laporan Rekonsiliasi & Penyusutan (Khusus Saat Cetak / Unduh PDF) */}
-                <div id="lembar-laporan-resmi" className="hidden">
-                    <div className="bg-white p-4 text-xs text-ink-900">
-                        <div className="flex items-start gap-4 border-b-2 border-ink-900 pb-3">
-                            <div className="flex-shrink-0 pt-1">
-                                <img
-                                    src="/images/logo-fti-ikon.png"
-                                    alt="Logo FTI Universitas Andalas"
-                                    className="h-12 w-12 object-contain"
-                                />
-                            </div>
-                            <div>
-                                <p className="text-sm font-bold uppercase">UNIVERSITAS ANDALAS</p>
-                                <p className="text-lg font-extrabold uppercase">FAKULTAS TEKNOLOGI INFORMASI</p>
-                                <p className="text-[11px] text-ink-500">Kampus Limau Manis, Padang 25163 • fti.unand.ac.id</p>
-                            </div>
-                        </div>
-
-                        <div className="my-5 text-center">
-                            <h2 className="text-base font-extrabold uppercase tracking-wider">
-                                BERITA ACARA & LAPORAN REKONSILIASI INVENTARIS ASET
-                            </h2>
-                            <p className="mt-1 text-xs text-ink-600">
-                                Periode: {periodePilihan} • Sumber Pembanding: {sumberPilihan}
-                            </p>
-                        </div>
-
-                        <h3 className="mt-4 mb-2 font-bold uppercase text-ink-800">I. Rekapitulasi Nilai Perolehan & Penyusutan</h3>
-                        <table className="w-full border-collapse border border-line text-left text-[11px]">
-                            <thead>
-                                <tr className="border-b border-line bg-surface font-bold">
-                                    <th className="border-r border-line p-2">Kode</th>
-                                    <th className="border-r border-line p-2">Kategori Aset</th>
-                                    <th className="border-r border-line p-2 text-center">Unit</th>
-                                    <th className="border-r border-line p-2 text-right">Harga Perolehan</th>
-                                    <th className="border-r border-line p-2 text-right">Akumulasi Penyusutan</th>
-                                    <th className="p-2 text-right">Nilai Buku</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rekapPerKategori.map((k) => (
-                                    <tr key={k.kode} className="border-b border-line">
-                                        <td className="border-r border-line p-2 font-mono font-bold">{k.kode}</td>
-                                        <td className="border-r border-line p-2">{k.nama}</td>
-                                        <td className="border-r border-line p-2 text-center">{k.jumlah_aset}</td>
-                                        <td className="border-r border-line p-2 text-right">{formatRupiah(k.harga_perolehan)}</td>
-                                        <td className="border-r border-line p-2 text-right">{formatRupiah(k.penyusutan)}</td>
-                                        <td className="p-2 text-right font-bold">{formatRupiah(k.nilai_buku)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        <h3 className="mt-6 mb-2 font-bold uppercase text-ink-800">II. Daftar Temuan Selisih Rekonsiliasi</h3>
-                        <table className="w-full border-collapse border border-line text-left text-[11px]">
-                            <thead>
-                                <tr className="border-b border-line bg-surface font-bold">
-                                    <th className="border-r border-line p-2">Kode Aset</th>
-                                    <th className="border-r border-line p-2">Elemen Data</th>
-                                    <th className="border-r border-line p-2">Master Aset</th>
-                                    <th className="border-r border-line p-2">Data Pembanding</th>
-                                    <th className="p-2">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {dataSelisih.map((item) => (
-                                    <tr key={item.id} className="border-b border-line">
-                                        <td className="border-r border-line p-2 font-mono font-bold">{item.kode_aset}</td>
-                                        <td className="border-r border-line p-2">{item.elemen_data}</td>
-                                        <td className="border-r border-line p-2">{item.master_aset}</td>
-                                        <td className="border-r border-line p-2">{item.data_pembanding}</td>
-                                        <td className="p-2">{item.status}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-
-                        <div className="mt-10 flex flex-row items-start justify-between gap-8">
-                            <div className="w-1/2 max-w-[240px]">
-                                <p className="font-semibold">Mengetahui, Pimpinan FTI</p>
-                                <div className="my-3 h-20 rounded border border-dashed border-ink-300" />
-                                <p className="font-bold border-b border-ink-800 pb-0.5">
-                                    {penandatangan?.pimpinan || 'Dr. Eng. Budi Raharjo, M.T.'}
-                                </p>
-                            </div>
-                            <div className="w-1/2 max-w-[240px]">
-                                <p className="font-semibold">Padang, {kpi.tanggalPosisi || '-'}</p>
-                                <p className="font-semibold">Operator Aset Fakultas,</p>
-                                <div className="my-3 h-20 rounded border border-dashed border-ink-300" />
-                                <p className="font-bold border-b border-ink-800 pb-0.5">
-                                    {penandatangan?.operator || 'Nadia Putri'}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <LembarCetakLaporanResmi
+                    periodePilihan={periodePilihan}
+                    sumberPilihan={sumberPilihan}
+                    rekapPerKategori={rekapPerKategori}
+                    dataSelisih={dataSelisih}
+                    penandatangan={penandatangan}
+                    kpi={kpi}
+                    formatRupiah={formatRupiah}
+                />
             </div>
 
-            {/* Modal Detail Tindak Lanjut Selisih */}
-            <Modal show={!!itemSelisihTerpilih} onClose={() => setItemSelisihTerpilih(null)} maxWidth="lg">
-                {itemSelisihTerpilih && (
-                    <div className="p-6">
-                        <div className="flex items-center justify-between border-b border-line pb-3">
-                            <div>
-                                <h3 className="text-base font-bold text-ink-900">
-                                    Tindak Lanjut Selisih Data
-                                </h3>
-                                <p className="text-xs text-ink-500 font-mono mt-0.5">
-                                    {itemSelisihTerpilih.kode_aset} {itemSelisihTerpilih.nama_barang ? `• ${itemSelisihTerpilih.nama_barang}` : ''}
-                                </p>
-                            </div>
-                            <span className="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 border border-amber-200">
-                                {itemSelisihTerpilih.status}
-                            </span>
-                        </div>
-
-                        <div className="mt-4 space-y-3 text-xs">
-                            <div className="rounded-lg bg-surface/50 p-3 space-y-1.5 border border-line">
-                                <p className="text-ink-500 font-medium">Elemen Data: <strong className="text-ink-900">{itemSelisihTerpilih.elemen_data}</strong></p>
-                                <p className="text-ink-500">Nilai di Master Aset: <strong className="text-ink-900">{itemSelisihTerpilih.master_aset}</strong></p>
-                                <p className="text-ink-500">Temuan Data Pembanding: <strong className="text-brand-800">{itemSelisihTerpilih.data_pembanding}</strong></p>
-                            </div>
-
-                            <p className="text-ink-600 leading-relaxed">
-                                {itemSelisihTerpilih.keterangan_detail}
-                            </p>
-                        </div>
-
-                        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                            {peranKonteks === 'operator' && itemSelisihTerpilih.href ? (
-                                <div className="flex flex-wrap items-center gap-3">
-                                    <Link
-                                        href={itemSelisihTerpilih.href}
-                                        className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700"
-                                    >
-                                        {itemSelisihTerpilih.label_tautan || 'Atasi Masalah Sekarang →'}
-                                    </Link>
-                                    {itemSelisihTerpilih.href_alternatif && (
-                                        <Link
-                                            href={itemSelisihTerpilih.href_alternatif}
-                                            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 hover:underline"
-                                        >
-                                            {itemSelisihTerpilih.label_alternatif || 'Buka Modul Terkait →'}
-                                        </Link>
-                                    )}
-                                </div>
-                            ) : (
-                                <span />
-                            )}
-
-                            <div className="flex items-center gap-2.5">
-                                <SecondaryButton onClick={() => setItemSelisihTerpilih(null)}>
-                                    Tutup
-                                </SecondaryButton>
-                                <SecondaryButton
-                                    onClick={() => handleSetujuiPenyesuaian(itemSelisihTerpilih)}
-                                    className="text-xs px-3 py-2"
-                                >
-                                    Tandai Selesai Sementara
-                                </SecondaryButton>
-                            </div>
-                        </div>
-                    </div>
-                )}
-            </Modal>
-
-            {/* Modal Riwayat Periode */}
-            <Modal show={tampilModalRiwayat} onClose={() => setTampilModalRiwayat(false)} maxWidth="lg">
-                <div className="p-6">
-                    <div className="flex items-center justify-between border-b border-line pb-3">
-                        <h3 className="text-base font-bold text-ink-900">
-                            Riwayat Rekonsiliasi Periode Sebelumnya
-                        </h3>
-                        <button
-                            type="button"
-                            onClick={() => setTampilModalRiwayat(false)}
-                            className="rounded-lg p-1 text-ink-400 hover:bg-surface hover:text-ink-600 transition"
-                        >
-                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-
-                    <div className="mt-4 overflow-hidden rounded-xl border border-line">
-                        <table className="w-full text-left text-xs">
-                            <thead className="bg-surface/80 text-[11px] font-bold text-ink-700 uppercase">
-                                <tr className="border-b border-line">
-                                    <th className="py-2.5 px-3">Periode</th>
-                                    <th className="py-2.5 px-3">Tanggal Tutup</th>
-                                    <th className="py-2.5 px-3">Operator</th>
-                                    <th className="py-2.5 px-3 text-right">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-line bg-white">
-                                {[
-                                    { periode: 'September 2026', tanggal: '30 September 2026', status: 'Ditutup', operator: 'Nadia Putri' },
-                                    { periode: 'Agustus 2026', tanggal: '31 Agustus 2026', status: 'Ditutup', operator: 'Nadia Putri' },
-                                    { periode: 'Juli 2026', tanggal: '31 Juli 2026', status: 'Ditutup', operator: 'Nadia Putri' },
-                                    { periode: 'Semester Genap 2025/2026', tanggal: '30 Juni 2026', status: 'Ditutup', operator: 'Nadia Putri' },
-                                ].map((r, i) => (
-                                    <tr key={i} className="hover:bg-surface/50 transition">
-                                        <td className="py-3 px-3 font-semibold text-ink-900">{r.periode}</td>
-                                        <td className="py-3 px-3 text-ink-600">{r.tanggal}</td>
-                                        <td className="py-3 px-3 text-ink-700">{r.operator}</td>
-                                        <td className="py-3 px-3 text-right">
-                                            <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-                                                {r.status}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div className="mt-5 flex justify-end">
-                        <SecondaryButton onClick={() => setTampilModalRiwayat(false)} className="text-xs px-4 py-2">
-                            Tutup
-                        </SecondaryButton>
-                    </div>
-                </div>
-            </Modal>
+            <ModalRekonsiliasiLaporan
+                itemSelisihTerpilih={itemSelisihTerpilih}
+                onTutupSelisih={() => setItemSelisihTerpilih(null)}
+                peranKonteks={peranKonteks}
+                onSetujuiPenyesuaian={handleSetujuiPenyesuaian}
+                tampilModalRiwayat={tampilModalRiwayat}
+                onTutupRiwayat={() => setTampilModalRiwayat(false)}
+            />
         </AuthenticatedLayout>
     );
 }

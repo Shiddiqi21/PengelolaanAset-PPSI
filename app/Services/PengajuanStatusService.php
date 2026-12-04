@@ -227,7 +227,7 @@ class PengajuanStatusService
                     $pengajuan->itemPerbaikan()->update(['status_perbaikan' => 'disetujui']);
                 }
 
-                $riwayatCatatan = 'Disetujui oleh Pimpinan. ' . ($catatan ?: 'Pengajuan disetujui untuk diproses.');
+                $riwayatCatatan = 'Disetujui oleh Wakil Dekan II. ' . ($catatan ?: 'Pengajuan disetujui untuk diproses.');
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -241,7 +241,7 @@ class PengajuanStatusService
                     'persetujuan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Disetujui pimpinan. Catatan: {$catatan}",
+                    "Disetujui Wakil Dekan II. Catatan: {$catatan}",
                     $idPengguna
                 );
             } elseif ($keputusan === 'tolak') {
@@ -251,7 +251,7 @@ class PengajuanStatusService
                     $pengajuan->itemPerbaikan()->update(['status_perbaikan' => 'ditolak']);
                 }
 
-                $riwayatCatatan = "Ditolak oleh Pimpinan: {$catatan}";
+                $riwayatCatatan = "Ditolak oleh Wakil Dekan II: {$catatan}";
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -265,13 +265,13 @@ class PengajuanStatusService
                     'penolakan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Ditolak pimpinan. Alasan: {$catatan}",
+                    "Ditolak Wakil Dekan II. Alasan: {$catatan}",
                     $idPengguna
                 );
             } else {
                 $pengajuan->update(['status' => 'draft']);
 
-                $riwayatCatatan = "Dikembalikan oleh Pimpinan: {$catatan}";
+                $riwayatCatatan = "Dikembalikan oleh Wakil Dekan II: {$catatan}";
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -285,7 +285,7 @@ class PengajuanStatusService
                     'kembalikan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Dikembalikan pimpinan ke draf. Catatan: {$catatan}",
+                    "Dikembalikan Wakil Dekan II ke draf. Catatan: {$catatan}",
                     $idPengguna
                 );
             }

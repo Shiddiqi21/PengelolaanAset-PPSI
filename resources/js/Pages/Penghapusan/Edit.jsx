@@ -120,21 +120,16 @@ export default function Edit({
         const listError = [];
 
         if (!data.perihal || !data.perihal.trim()) {
-            listError.push('Perihal usulan penghapusan wajib diisi.');
+            listError.push('Perihal pengembalian aset wajib diisi.');
         }
         if (!data.dasar_usulan) {
-            listError.push('Dasar usulan penghapusan wajib dipilih.');
+            listError.push('Dasar pengembalian aset wajib dipilih.');
         }
         if (!data.alasan_penghapusan || !data.alasan_penghapusan.trim()) {
             listError.push('Alasan dan penjelasan kondisi aset wajib diisi.');
         }
         if (!data.selected_assets || data.selected_assets.length === 0) {
             listError.push('Minimal harus memilih 1 aset unit yang akan diusulkan untuk dihapuskan.');
-        }
-
-        const totalBerkas = dokumenAktif.length + data.lampiran.length;
-        if (tipeAksi === 'diajukan' && totalBerkas < 1) {
-            listError.push('Minimal 1 berkas foto fisik atau surat usulan penghapusan wajib dilampirkan sebelum mengirim usulan.');
         }
 
         return listError;
@@ -176,12 +171,12 @@ export default function Edit({
 
     return (
         <AuthenticatedLayout>
-            <Head title={`Edit Usulan Penghapusan ${pengajuan.nomor_pengajuan}`} />
+            <Head title={`Edit Pengembalian Aset ${pengajuan.nomor_pengajuan}`} />
 
             <PageHeader
                 breadcrumb={['FTI', 'Daftar pengajuan', pengajuan.nomor_pengajuan, 'Edit']}
-                judul={`Edit usulan penghapusan (${pengajuan.nomor_pengajuan})`}
-                deskripsi="Perbaiki daftar aset, penjelasan kondisi fisik, atau berkas pendukung usulan."
+                judul={`Edit pengembalian aset (${pengajuan.nomor_pengajuan})`}
+                deskripsi="Perbaiki daftar barang rusak/tidak terpakai yang dikembalikan ke Fakultas, penjelasan kondisi fisik, atau berkas pendukung."
             />
 
             {/* Kotak Catatan Revisi jika is_revisi */}
@@ -200,7 +195,7 @@ export default function Edit({
             {daftarError.length > 0 && (
                 <div ref={bannerErrorRef} className="mb-6">
                     <Alert nada="bahaya">
-                        <p className="font-semibold">Data usulan penghapusan belum lengkap:</p>
+                        <p className="font-semibold">Data pengembalian aset belum lengkap:</p>
                         <ul className="mt-2 list-inside list-disc space-y-1 text-xs">
                             {daftarError.map((err, i) => (
                                 <li key={i}>{err}</li>
@@ -234,20 +229,20 @@ export default function Edit({
                     >
                         <IsiKartu className="space-y-4">
                             <Field
-                                label="Perihal usulan penghapusan"
+                                label="Perihal pengembalian aset"
                                 wajib
                                 error={errors.perihal}
                             >
                                 <TextInput
                                     value={data.perihal}
                                     onChange={(e) => setData('perihal', e.target.value)}
-                                    placeholder="Tuliskan perihal usulan..."
+                                    placeholder="Tuliskan perihal pengembalian aset..."
                                     className="w-full"
                                 />
                             </Field>
 
                             <Field
-                                label="Dasar usulan penghapusan"
+                                label="Dasar pengembalian aset"
                                 wajib
                                 error={errors.dasar_usulan}
                             >
@@ -373,7 +368,7 @@ export default function Edit({
                     >
                         <IsiKartu className="space-y-4">
                             <Field
-                                label="Alasan penghapusan & penjelasan kondisi fisik"
+                                label="Alasan pengembalian & penjelasan kondisi fisik"
                                 wajib
                                 error={errors.alasan_penghapusan}
                             >
@@ -525,8 +520,8 @@ export default function Edit({
                                 {processing && aksiAktif === 'diajukan'
                                     ? 'Memproses...'
                                     : pengajuan.is_revisi
-                                    ? 'Kirim ulang usulan penghapusan'
-                                    : 'Kirim usulan penghapusan'}
+                                    ? 'Kirim ulang pengembalian aset'
+                                    : 'Kirim pengembalian aset'}
                             </PrimaryButton>
                         </div>
                     </div>

@@ -208,11 +208,11 @@ class PenerimaanAsetTest extends TestCase
             ]);
         }
 
-        // Pastikan status pengajuan berubah menjadi selesai
-        $this->assertEquals('selesai', $pengajuan->fresh()->status);
+        // Status pengajuan tetap diproses (menunggu serah terima & unggah scan BAST bertanda tangan)
+        $this->assertEquals('diproses', $pengajuan->fresh()->status);
         $this->assertDatabaseHas('riwayat_status_pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
-            'status_baru' => 'selesai',
+            'status_baru' => 'diproses',
         ]);
 
         // Pastikan log aktivitas tercatat
@@ -372,8 +372,8 @@ class PenerimaanAsetTest extends TestCase
                 ],
             ]);
 
-        // Status menjadi selesai karena total diterima sesuai sudah 2 dari 2
-        $this->assertEquals('selesai', $pengajuan->fresh()->status);
+        // Seluruh barang (2 dari 2) sudah teregistrasi, status tetap diproses sampai scan BAST diunggah
+        $this->assertEquals('diproses', $pengajuan->fresh()->status);
         $this->assertEquals(2, Aset::count());
     }
 

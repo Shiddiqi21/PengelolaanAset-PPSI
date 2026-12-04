@@ -327,18 +327,6 @@ class PengadaanController extends Controller
         $statusAksi = $request->input('aksi') === 'diajukan' ? 'diajukan' : 'draft';
         $isRevisiSebelumnya = $pengajuan->is_revisi;
 
-        if ($statusAksi === 'diajukan') {
-            $hapusIds = (array) $request->input('hapus_dokumen', []);
-            $sisaDokumenLama = $pengajuan->dokumen()->whereNotIn('id_dokumen', $hapusIds)->count();
-            $dokumenBaruCount = $request->hasFile('lampiran') ? count($request->file('lampiran')) : 0;
-
-            if (($sisaDokumenLama + $dokumenBaruCount) < 1) {
-                return back()->withErrors([
-                    'lampiran' => 'Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.',
-                ]);
-            }
-        }
-
         DB::transaction(function () use ($request, $user, $pengajuan, $statusAksi, $isRevisiSebelumnya) {
             $unitPengusul = $user->unit?->nama_unit ?? '-';
             if ($user->subUnit) {

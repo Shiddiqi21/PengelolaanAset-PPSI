@@ -248,13 +248,13 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
 
             {/* Modal Tambah Jadwal Pemeliharaan */}
             <Modal show={modalTambahBuka} onClose={() => setModalTambahBuka(false)} maxWidth="2xl">
-                <div className="p-6">
-                    <div className="border-b border-line pb-4">
+                <form onSubmit={kirimTambah} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                    <div className="shrink-0 border-b border-slate-100 px-6 py-4">
                         <h3 className="text-xl font-bold text-ink-900">Tambah Jadwal Pemeliharaan</h3>
                         <p className="text-xs text-ink-500">Agendakan pemeliharaan preventif atau servis rutin untuk aset tetap.</p>
                     </div>
 
-                    <form onSubmit={kirimTambah} className="my-5 space-y-4">
+                    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
                         <Field label="Pilih Aset yang Akan Dipelihara" htmlFor="id_aset" error={formTambah.errors.id_aset}>
                             <SelectInput
                                 id="id_aset"
@@ -338,23 +338,24 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                             />
                         </Field>
 
-                        <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
-                            <SecondaryButton onClick={() => setModalTambahBuka(false)} disabled={formTambah.processing}>
-                                Batal
-                            </SecondaryButton>
-                            <PrimaryButton disabled={formTambah.processing}>
-                                {formTambah.processing ? 'Menyimpan...' : 'Simpan Jadwal'}
-                            </PrimaryButton>
-                        </div>
-                    </form>
-                </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                        <SecondaryButton type="button" onClick={() => setModalTambahBuka(false)} disabled={formTambah.processing}>
+                            Batal
+                        </SecondaryButton>
+                        <PrimaryButton type="submit" disabled={formTambah.processing}>
+                            {formTambah.processing ? 'Menyimpan...' : 'Simpan Jadwal'}
+                        </PrimaryButton>
+                    </div>
+                </form>
             </Modal>
 
             {/* Modal Edit Jadwal Pemeliharaan */}
             <Modal show={modalUpdateBuka} onClose={() => setModalUpdateBuka(false)} maxWidth="2xl">
                 {targetItem && (
-                    <div className="p-6">
-                        <div className="flex items-start justify-between border-b border-line pb-4">
+                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                        <div className="shrink-0 flex items-start justify-between border-b border-slate-100 px-6 py-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                                     {targetItem.status === 'selesai' ? 'Detail Riwayat Pemeliharaan' : 'Edit Jadwal & Penugasan Pemeliharaan'}
@@ -368,35 +369,38 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                         </div>
 
                         {targetItem.status === 'selesai' ? (
-                            <div className="my-5 space-y-3 text-xs">
-                                <div className="rounded-lg border border-line bg-surface p-4 space-y-2">
-                                    <div className="flex justify-between">
-                                        <span className="text-ink-500">Tanggal Jadwal:</span>
-                                        <span className="font-medium text-ink-900">{targetItem.tanggal_jadwal}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-ink-500">Tanggal Pelaksanaan Teknisi:</span>
-                                        <span className="font-medium text-ink-900">{targetItem.tanggal_pelaksanaan}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-ink-500">Teknisi Pelaksana:</span>
-                                        <span className="font-medium text-ink-900">{targetItem.pelaksana}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-ink-500">Biaya Realisasi:</span>
-                                        <span className="font-semibold text-brand-700">{formatRupiah(targetItem.biaya)}</span>
-                                    </div>
-                                    <div className="border-t border-line pt-2">
-                                        <span className="text-ink-500 block">Uraian Hasil Pemeliharaan Teknisi:</span>
-                                        <p className="mt-1 text-ink-900 whitespace-pre-wrap">{targetItem.uraian}</p>
+                            <>
+                                <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4 text-xs">
+                                    <div className="rounded-lg border border-line bg-surface p-4 space-y-2">
+                                        <div className="flex justify-between">
+                                            <span className="text-ink-500">Tanggal Jadwal:</span>
+                                            <span className="font-medium text-ink-900">{targetItem.tanggal_jadwal}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-ink-500">Tanggal Pelaksanaan Teknisi:</span>
+                                            <span className="font-medium text-ink-900">{targetItem.tanggal_pelaksanaan}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-ink-500">Teknisi Pelaksana:</span>
+                                            <span className="font-medium text-ink-900">{targetItem.pelaksana}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-ink-500">Biaya Realisasi:</span>
+                                            <span className="font-semibold text-brand-700">{formatRupiah(targetItem.biaya)}</span>
+                                        </div>
+                                        <div className="border-t border-line pt-2">
+                                            <span className="text-ink-500 block">Uraian Hasil Pemeliharaan Teknisi:</span>
+                                            <p className="mt-1 text-ink-900 whitespace-pre-wrap">{targetItem.uraian}</p>
+                                        </div>
                                     </div>
                                 </div>
-                                <div className="flex justify-end border-t border-line pt-4">
-                                    <SecondaryButton onClick={() => setModalUpdateBuka(false)}>Tutup</SecondaryButton>
+                                <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                                    <SecondaryButton type="button" onClick={() => setModalUpdateBuka(false)}>Tutup</SecondaryButton>
                                 </div>
-                            </div>
+                            </>
                         ) : (
-                            <form onSubmit={kirimUpdate} className="my-5 space-y-4">
+                            <form onSubmit={kirimUpdate} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                                <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
                                 <Field label="Pilih Aset yang Akan Dipelihara" htmlFor="id_aset_edit" error={formUpdate.errors.id_aset}>
                                     <SelectInput
                                         id="id_aset_edit"
@@ -488,11 +492,13 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                     />
                                 </Field>
 
-                                <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
-                                    <SecondaryButton onClick={() => setModalUpdateBuka(false)} disabled={formUpdate.processing}>
+                                </div>
+
+                                <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                                    <SecondaryButton type="button" onClick={() => setModalUpdateBuka(false)} disabled={formUpdate.processing}>
                                         Batal
                                     </SecondaryButton>
-                                    <PrimaryButton disabled={formUpdate.processing}>
+                                    <PrimaryButton type="submit" disabled={formUpdate.processing}>
                                         {formUpdate.processing ? 'Memperbarui...' : 'Update'}
                                     </PrimaryButton>
                                 </div>

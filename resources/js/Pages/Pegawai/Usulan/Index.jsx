@@ -512,8 +512,8 @@ export default function Index({
 
             <PageHeader
                 breadcrumb={['FTI', 'Usulan aset ke unit']}
-                judul="Usulan pengadaan, perbaikan, mutasi & penghapusan aset ke Kepala Unit"
-                deskripsi="Pengusulan kebutuhan aset baru, perbaikan aset, mutasi ruangan/PJ, atau penghapusan aset kepada Kepala Unit / Departemen untuk ditampung dan diajukan ke tingkat Fakultas."
+                judul="Usulan pengadaan, perbaikan, mutasi & pengembalian aset ke Kepala Unit"
+                deskripsi="Pengusulan kebutuhan aset baru, perbaikan aset, mutasi ruangan/PJ, atau pengembalian barang rusak/tidak terpakai ke Fakultas melalui Kepala Unit / Departemen."
             >
                 <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -558,7 +558,7 @@ export default function Index({
                                 : 'border border-line bg-white text-ink-700 hover:bg-surface'
                         }`}
                     >
-                        Usulan Penghapusan
+                        Pengembalian Aset
                     </button>
                 </div>
             </PageHeader>
@@ -1477,29 +1477,29 @@ export default function Index({
                         </form>
                     ) : (
                         <form onSubmit={kirimUsulanPenghapusan} className="space-y-6">
-                            {/* Form Usulan Penghapusan ke Kepala Unit */}
+                            {/* Form Pengembalian Aset ke Kepala Unit / Fakultas */}
                             <Card
-                                judul="1. Identitas usulan & pemilihan aset penghapusan"
-                                deskripsi={`Sampaikan usulan penghapusan aset yang rusak berat atau sudah tidak layak pakai kepada Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}).`}
+                                judul="1. Identitas & pemilihan barang yang dikembalikan"
+                                deskripsi={`Pengembalian barang rusak/tidak terpakai ke Fakultas melalui Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}).`}
                             >
                                 <IsiKartu className="space-y-4">
                                     <Field
-                                        label="Perihal usulan penghapusan"
+                                        label="Perihal pengembalian aset"
                                         wajib
                                         error={formPenghapusan.errors.perihal}
-                                        petunjuk="Contoh: Usulan Penghapusan PC Rusak Berat Lab Komputer"
+                                        petunjuk="Contoh: Pengembalian PC Rusak Berat Lab Komputer ke Fakultas"
                                     >
                                         <TextInput
                                             value={formPenghapusan.data.perihal}
                                             onChange={(e) => formPenghapusan.setData('perihal', e.target.value)}
-                                            placeholder="Tuliskan perihal usulan penghapusan aset..."
+                                            placeholder="Tuliskan perihal pengembalian aset..."
                                             className="w-full"
                                             required
                                         />
                                     </Field>
 
                                     <Field
-                                        label="Dasar usulan penghapusan"
+                                        label="Dasar pengembalian aset"
                                         wajib
                                         error={formPenghapusan.errors.dasar_usulan}
                                     >
@@ -1591,7 +1591,7 @@ export default function Index({
                                     </div>
 
                                     <Field
-                                        label="Alasan penghapusan & penjelasan kondisi fisik"
+                                        label="Alasan pengembalian & penjelasan kondisi fisik"
                                         wajib
                                         error={formPenghapusan.errors.alasan_penghapusan}
                                     >
@@ -1599,7 +1599,7 @@ export default function Index({
                                             rows={3}
                                             value={formPenghapusan.data.alasan_penghapusan}
                                             onChange={(e) => formPenghapusan.setData('alasan_penghapusan', e.target.value)}
-                                            placeholder="Jelaskan kronologi kerusakan atau alasan penghapusan aset..."
+                                            placeholder="Jelaskan kronologi kerusakan atau alasan barang tidak terpakai..."
                                             className="w-full rounded-lg border-line text-sm text-ink-900 focus:border-brand-600 focus:ring-brand-600"
                                             required
                                         />
@@ -1663,7 +1663,7 @@ export default function Index({
                                         >
                                             {formPenghapusan.processing
                                                 ? 'Mengirim ke Kepala Unit...'
-                                                : `Kirim Usulan Penghapusan (${formPenghapusan.data.selected_assets.length} Aset)`}
+                                                : `Kirim Pengembalian Aset (${formPenghapusan.data.selected_assets.length} Aset)`}
                                         </PrimaryButton>
                                     </div>
                                 </IsiKartu>
@@ -1682,7 +1682,7 @@ export default function Index({
                                   ? 'Ringkasan perbaikan'
                                   : jenisForm === 'mutasi'
                                     ? 'Ringkasan mutasi'
-                                    : 'Ringkasan penghapusan'
+                                    : 'Ringkasan pengembalian aset'
                         }
                         deskripsi="Rekapitulasi usulan ke Kepala Unit"
                     >
@@ -1831,7 +1831,7 @@ export default function Index({
                           ? 'Kirim laporan perbaikan aset ke Kepala Unit?'
                           : konfirmasiKirim === 'mutasi'
                             ? 'Kirim usulan mutasi aset ke Kepala Unit?'
-                            : 'Kirim usulan penghapusan aset ke Kepala Unit?'
+                            : 'Kirim pengembalian aset ke Kepala Unit?'
                 }
                 pesan={`Usulan Anda akan diteruskan ke akun Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}) untuk ditinjau dan diajukan resmi ke tingkat Fakultas.`}
                 rincian={
@@ -1877,7 +1877,7 @@ export default function Index({
                                 <strong>Dasar Usulan:</strong> {formPenghapusan.data.dasar_usulan}
                             </p>
                             <p>
-                                <strong>Jumlah Aset Dihapuskan:</strong> {formPenghapusan.data.selected_assets.length} aset
+                                <strong>Jumlah Aset Dikembalikan:</strong> {formPenghapusan.data.selected_assets.length} aset
                             </p>
                         </div>
                     )

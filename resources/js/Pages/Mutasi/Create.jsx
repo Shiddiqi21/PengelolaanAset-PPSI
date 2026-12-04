@@ -143,10 +143,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
             });
         }
 
-        if (tipeAksi === 'diajukan' && (!data.lampiran || data.lampiran.length === 0)) {
-            listError.push('Minimal 1 berkas dokumen persetujuan penerima / pendukung mutasi wajib dilampirkan sebelum mengirim usulan.');
-        }
-
         return listError;
     };
 

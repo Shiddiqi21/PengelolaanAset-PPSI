@@ -197,6 +197,11 @@ class User extends Authenticatable
         return $this->hasRole('operator');
     }
 
+    public function isDekan(): bool
+    {
+        return $this->hasRole('dekan');
+    }
+
     public function isPimpinan(): bool
     {
         return $this->hasRole('pimpinan');
@@ -205,6 +210,11 @@ class User extends Authenticatable
     public function isKepalaKantor(): bool
     {
         return $this->hasRole('kepala-kantor');
+    }
+
+    public function isKasiAset(): bool
+    {
+        return $this->hasRole('kasi-aset');
     }
 
     public function isPemohon(): bool

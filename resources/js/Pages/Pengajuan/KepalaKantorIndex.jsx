@@ -1,3 +1,5 @@
+import PrimaryButton from '@/Components/PrimaryButton';
+import ModalTitipanPimpinan from '@/Components/Pengajuan/ModalTitipanPimpinan';
 import Badge from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import DataTable from '@/Components/ui/DataTable';
@@ -22,10 +24,11 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters }) {
+export default function KepalaKantorIndex({ daftarPengajuan, statistik, referensiTitipan, filters }) {
     const [q, setQ] = useState(filters.q || '');
     const [jenis, setJenis] = useState(filters.jenis || '');
     const [status, setStatus] = useState(filters.status || '');
+    const [modalTitipan, setModalTitipan] = useState(false);
     const isFirstRender = useRef(true);
 
     const terapkanFilter = (pencarian, filterJenis, filterStatus) => {
@@ -137,9 +140,13 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters 
 
             <PageHeader
                 breadcrumb={['FTI', 'Daftar pengajuan']}
-                judul="Daftar pengajuan"
-                deskripsi="Tinjauan usulan kebutuhan aset unit kerja untuk verifikasi operasional dan rekomendasi ke pimpinan."
-            />
+                judul="Daftar pengajuan & disposisi Kepala Kantor"
+                deskripsi="Teruskan disposisi yang lolos verifikasi Wakil Dekan II ke Kasi Aset & Keuangan serta kelola konfirmasi revisi."
+            >
+                <PrimaryButton type="button" onClick={() => setModalTitipan(true)}>
+                    + Titip Pengajuan Pimpinan
+                </PrimaryButton>
+            </PageHeader>
 
             <div className="space-y-6">
                 {/* Kartu Indikator KPI Kepala Kantor */}
@@ -151,9 +158,9 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters 
                         nada="peringatan"
                     />
                     <StatCard
-                        label="Telah direkomendasikan"
+                        label="Telah diteruskan"
                         nilai={String(statistik.direkomendasikan || 0)}
-                        keterangan="Diteruskan ke Pimpinan"
+                        keterangan="Diteruskan ke Kasi Aset"
                         nada="sukses"
                     />
                     <StatCard
@@ -190,7 +197,7 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters 
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Penghapusan</option>
+                            <option value="penghapusan">Pengembalian &amp; Penghapusan</option>
                         </SelectInput>
 
                         <SelectInput
@@ -199,9 +206,11 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters 
                             className="text-xs"
                         >
                             <option value="">Semua status</option>
-                            <option value="diajukan">Menunggu verifikasi (diajukan)</option>
-                            <option value="disetujui_kadep">Direkomendasikan (disetujui kadep)</option>
-                            <option value="disetujui_pimpinan">Disetujui Pimpinan</option>
+                            <option value="disetujui_wd2">Menunggu diteruskan (dari WD II)</option>
+                            <option value="disetujui_kakan">Diteruskan ke Kasi Aset</option>
+                            <option value="disetujui_kasi_aset">Disposisi ke Operator</option>
+                            <option value="diproses">Sedang Diproses</option>
+                            <option value="selesai">Selesai</option>
                             <option value="ditolak">Ditolak</option>
                         </SelectInput>
 
@@ -247,6 +256,13 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters 
                     />
                 </Card>
             </div>
+
+            <ModalTitipanPimpinan
+                show={modalTitipan}
+                onClose={() => setModalTitipan(false)}
+                postRoute={route('kepala-kantor.pengajuan.titipan')}
+                referensi={referensiTitipan}
+            />
         </AuthenticatedLayout>
     );
 }

@@ -14,6 +14,8 @@ use App\Models\RiwayatStatusPengajuan;
 use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\DisposisiPengajuanService;
+use App\Services\PengajuanFormatterService;
 use App\Services\PengajuanStatusService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -27,9 +29,11 @@ use Inertia\Response;
 class MutasiController extends Controller
 {
     public function __construct(
-        protected ?PengajuanStatusService $statusService = null
+        protected ?PengajuanStatusService $statusService = null,
+        protected ?PengajuanFormatterService $formatter = null
     ) {
         $this->statusService = $statusService ?? app(PengajuanStatusService::class);
+        $this->formatter = $formatter ?? app(PengajuanFormatterService::class);
     }
 
     /**
@@ -58,47 +62,13 @@ class MutasiController extends Controller
 
         // Kecualikan aset yang sedang berada dalam pengajuan mutasi/penghapusan aktif lain
         $queryAset->whereDoesntHave('mutasi', function ($q) {
-            $q->whereHas('pengajuan', function ($qp) {
-                $qp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-            });
+            $q->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
         })->whereDoesntHave('penghapusan', function ($q) {
-            $q->whereHas('pengajuan', function ($qp) {
-                $qp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-            });
+            $q->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
         });
 
-        $daftarAset = $queryAset->orderBy('nama_barang')->get()->map(function (Aset $aset) {
-            $penempatan = $aset->penempatanAktif;
-            $ruangan = $penempatan?->ruangan;
-            $gedung = $ruangan?->gedung;
-            $pj = $penempatan?->penanggungJawab;
-
-            return [
-                'id_aset' => $aset->id_aset,
-                'kode_aset' => $aset->kode_aset,
-                'nama_barang' => $aset->nama_barang,
-                'kategori' => $aset->kategori?->nama_kategori ?? '-',
-                'kondisi' => $aset->kondisi,
-                'spesifikasi' => $aset->spesifikasi,
-                'id_ruangan_asal' => $penempatan?->id_ruangan,
-                'ruangan_asal_nama' => $ruangan ? ($gedung ? "{$gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan) : 'Belum ditentukan',
-                'id_pengguna_pj_asal' => $penempatan?->id_pengguna_pj,
-                'pj_asal_nama' => $pj?->nama_lengkap ?? 'Belum ditentukan',
-            ];
-        });
-
-        $daftarRuangan = Ruangan::query()
-            ->with(['gedung', 'unit'])
-            ->orderBy('nama_ruangan')
-            ->get()
-            ->map(fn (Ruangan $r) => [
-                'id_ruangan' => $r->id_ruangan,
-                'nomor_ruangan' => $r->nomor_ruangan,
-                'nama_ruangan' => $r->nama_ruangan,
-                'gedung_nama' => $r->gedung?->nama_gedung ?? '-',
-                'unit_nama' => $r->unit?->nama_unit ?? '-',
-                'label' => ($r->gedung ? "{$r->gedung->nama_gedung} - " : '') . "{$r->nomor_ruangan} ({$r->nama_ruangan})",
-            ]);
+        $daftarAset = $this->formatDaftarAset($queryAset);
+        $daftarRuangan = $this->daftarRuanganReferensi();
 
         $daftarPengguna = User::query()
             ->where('is_aktif', true)
@@ -332,49 +302,15 @@ class MutasiController extends Controller
                 ->orWhere(function ($sub) use ($pengajuan) {
                     $sub->whereDoesntHave('mutasi', function ($qm) use ($pengajuan) {
                         $qm->where('id_pengajuan', '!=', $pengajuan->id_pengajuan)
-                            ->whereHas('pengajuan', function ($qp) {
-                                $qp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-                            });
+                            ->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
                     })->whereDoesntHave('penghapusan', function ($qp) {
-                        $qp->whereHas('pengajuan', function ($qpp) {
-                            $qpp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-                        });
+                        $qp->whereHas('pengajuan', fn ($qpp) => $qpp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
                     });
                 });
         });
 
-        $daftarAset = $queryAset->orderBy('nama_barang')->get()->map(function (Aset $aset) {
-            $penempatan = $aset->penempatanAktif;
-            $ruangan = $penempatan?->ruangan;
-            $gedung = $ruangan?->gedung;
-            $pj = $penempatan?->penanggungJawab;
-
-            return [
-                'id_aset' => $aset->id_aset,
-                'kode_aset' => $aset->kode_aset,
-                'nama_barang' => $aset->nama_barang,
-                'kategori' => $aset->kategori?->nama_kategori ?? '-',
-                'kondisi' => $aset->kondisi,
-                'spesifikasi' => $aset->spesifikasi,
-                'id_ruangan_asal' => $penempatan?->id_ruangan,
-                'ruangan_asal_nama' => $ruangan ? ($gedung ? "{$gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan) : 'Belum ditentukan',
-                'id_pengguna_pj_asal' => $penempatan?->id_pengguna_pj,
-                'pj_asal_nama' => $pj?->nama_lengkap ?? 'Belum ditentukan',
-            ];
-        });
-
-        $daftarRuangan = Ruangan::query()
-            ->with(['gedung', 'unit'])
-            ->orderBy('nama_ruangan')
-            ->get()
-            ->map(fn (Ruangan $r) => [
-                'id_ruangan' => $r->id_ruangan,
-                'nomor_ruangan' => $r->nomor_ruangan,
-                'nama_ruangan' => $r->nama_ruangan,
-                'gedung_nama' => $r->gedung?->nama_gedung ?? '-',
-                'unit_nama' => $r->unit?->nama_unit ?? '-',
-                'label' => ($r->gedung ? "{$r->gedung->nama_gedung} - " : '') . "{$r->nomor_ruangan} ({$r->nama_ruangan})",
-            ]);
+        $daftarAset = $this->formatDaftarAset($queryAset);
+        $daftarRuangan = $this->daftarRuanganReferensi();
 
         $daftarPengguna = User::query()
             ->where('is_aktif', true)
@@ -569,10 +505,11 @@ class MutasiController extends Controller
      */
     public function indexOperator(Request $request): Response
     {
-        // 1. Antrean mutasi yang siap dieksekusi (status: disetujui_pimpinan)
+        // 1. Antrean mutasi yang siap dieksekusi (disposisi Kasi Aset / pimpinan / diproses)
+        $statusSiapMutasi = array_merge(DisposisiPengajuanService::STATUS_SIAP_EKSEKUSI, ['diproses']);
         $antreanMutasi = Pengajuan::query()
             ->where('jenis_pengajuan', 'mutasi')
-            ->where('status', 'disetujui_pimpinan')
+            ->whereIn('status', $statusSiapMutasi)
             ->with([
                 'pemohon.unit',
                 'itemMutasi.aset.kategori',
@@ -586,18 +523,17 @@ class MutasiController extends Controller
             ->orderByDesc('id_pengajuan')
             ->get()
             ->map(function (Pengajuan $p) {
-                $p->mutasi_meta = $this->ekstrakMutasiMeta($p);
-                // Pasang ruanganAsal dan penanggungJawabAsal pada setiap itemMutasi
+                $p->mutasi_meta = $this->formatter->ekstrakMutasiMeta($p);
                 $p->itemMutasi->each(function (ItemMutasi $item) {
                     $penempatan = $item->aset?->penempatanAktif;
                     $ruanganAsal = $penempatan?->ruangan;
                     $pjAsal = $penempatan?->penanggungJawab;
-
                     $item->setRelation('ruanganAsal', $ruanganAsal);
                     $item->setRelation('ruangan_asal', $ruanganAsal);
                     $item->setRelation('penanggungJawabAsal', $pjAsal);
                     $item->setRelation('penanggung_jawab_asal', $pjAsal);
                 });
+
                 return $p;
             });
 
@@ -632,7 +568,7 @@ class MutasiController extends Controller
             ->paginate(10)
             ->withQueryString()
             ->through(function (Pengajuan $p) {
-                $p->mutasi_meta = $this->ekstrakMutasiMeta($p);
+                $p->mutasi_meta = $this->formatter->ekstrakMutasiMeta($p);
                 $p->itemMutasi->each(function (ItemMutasi $item) {
                     $ruanganAsal = $item->ruanganAsal;
                     $pjAsal = $item->penanggungJawabAsal;
@@ -669,8 +605,8 @@ class MutasiController extends Controller
 
         // 4. Statistik Meja Kerja Operator Mutasi
         $statistik = [
-            'siap_diproses' => Pengajuan::where('jenis_pengajuan', 'mutasi')->where('status', 'disetujui_pimpinan')->count(),
-            'menunggu_persetujuan' => Pengajuan::where('jenis_pengajuan', 'mutasi')->whereIn('status', ['diajukan', 'disetujui_kadep'])->count(),
+            'siap_diproses' => Pengajuan::where('jenis_pengajuan', 'mutasi')->whereIn('status', $statusSiapMutasi)->count(),
+            'menunggu_persetujuan' => Pengajuan::where('jenis_pengajuan', 'mutasi')->whereIn('status', ['diajukan', 'disetujui_dekan', 'disetujui_wd2', 'disetujui_kakan', 'disetujui_kadep'])->count(),
             'mutasi_selesai' => Pengajuan::where('jenis_pengajuan', 'mutasi')->where('status', 'selesai')->count(),
             'total_aset_dimutasi' => ItemMutasi::whereHas('pengajuan', fn ($q) => $q->where('status', 'selesai'))->count(),
         ];
@@ -698,8 +634,8 @@ class MutasiController extends Controller
             abort(422, 'Pengajuan ini bukan pengajuan mutasi aset.');
         }
 
-        if ($pengajuan->status !== 'disetujui_pimpinan') {
-            abort(422, 'Pengajuan mutasi belum disetujui Pimpinan atau sudah selesai diproses.');
+        if (! in_array($pengajuan->status, array_merge(DisposisiPengajuanService::STATUS_SIAP_EKSEKUSI, ['diproses']), true)) {
+            abort(422, 'Pengajuan mutasi belum didisposisikan ke Operator Aset atau sudah selesai diproses.');
         }
 
         DB::transaction(function () use ($request, $user, $pengajuan) {
@@ -810,40 +746,41 @@ class MutasiController extends Controller
         return $nomor;
     }
 
-    /**
-     * Ekstrak metadata usulan mutasi dari teks pengajuan->keterangan.
-     *
-     * @return array{perihal: string, jenis_mutasi: string, tanggal_mutasi: string, alasan_mutasi: string}
-     */
-    private function ekstrakMutasiMeta(Pengajuan $pengajuan): array
+    private function formatDaftarAset($queryAset)
     {
-        $jenisMutasi = 'Antarruangan dalam fakultas';
-        if (preg_match('/^Jenis Mutasi:\s*(.*)$/m', $pengajuan->keterangan ?? '', $m)) {
-            $jenisMutasi = trim($m[1]);
-        }
+        return $queryAset->orderBy('nama_barang')->get()->map(function (Aset $aset) {
+            $penempatan = $aset->penempatanAktif;
+            $ruangan = $penempatan?->ruangan;
+            $gedung = $ruangan?->gedung;
 
-        $tanggalMutasi = '-';
-        if (preg_match('/^Tanggal Usulan Pemindahan:\s*(.*)$/m', $pengajuan->keterangan ?? '', $m)) {
-            $tanggalMutasi = trim($m[1]);
-        }
+            return [
+                'id_aset' => $aset->id_aset,
+                'kode_aset' => $aset->kode_aset,
+                'nama_barang' => $aset->nama_barang,
+                'kategori' => $aset->kategori?->nama_kategori ?? '-',
+                'kondisi' => $aset->kondisi,
+                'spesifikasi' => $aset->spesifikasi,
+                'id_ruangan_asal' => $penempatan?->id_ruangan,
+                'ruangan_asal_nama' => $ruangan ? ($gedung ? "{$gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan) : 'Belum ditentukan',
+                'id_pengguna_pj_asal' => $penempatan?->id_pengguna_pj,
+                'pj_asal_nama' => $penempatan?->penanggungJawab?->nama_lengkap ?? 'Belum ditentukan',
+            ];
+        });
+    }
 
-        $alasanMutasi = '';
-        if (preg_match('/^Alasan & Manfaat:\s*(.*)$/ms', $pengajuan->keterangan ?? '', $m)) {
-            $alasanMutasi = trim($m[1]);
-        } else {
-            $alasanMutasi = $pengajuan->keterangan ?? '-';
-        }
-
-        $perihal = '-';
-        if (preg_match('/^Perihal:\s*(.*)$/m', $pengajuan->keterangan ?? '', $m)) {
-            $perihal = trim($m[1]);
-        }
-
-        return [
-            'perihal' => $perihal,
-            'jenis_mutasi' => $jenisMutasi,
-            'tanggal_mutasi' => $tanggalMutasi,
-            'alasan_mutasi' => $alasanMutasi,
-        ];
+    private function daftarRuanganReferensi()
+    {
+        return Ruangan::query()
+            ->with(['gedung', 'unit'])
+            ->orderBy('nama_ruangan')
+            ->get()
+            ->map(fn (Ruangan $r) => [
+                'id_ruangan' => $r->id_ruangan,
+                'nomor_ruangan' => $r->nomor_ruangan,
+                'nama_ruangan' => $r->nama_ruangan,
+                'gedung_nama' => $r->gedung?->nama_gedung ?? '-',
+                'unit_nama' => $r->unit?->nama_unit ?? '-',
+                'label' => ($r->gedung ? "{$r->gedung->nama_gedung} - " : '') . "{$r->nomor_ruangan} ({$r->nama_ruangan})",
+            ]);
     }
 }

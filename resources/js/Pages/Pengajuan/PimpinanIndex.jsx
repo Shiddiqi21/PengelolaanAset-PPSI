@@ -8,6 +8,7 @@ import SearchInput from '@/Components/ui/SearchInput';
 import SelectInput from '@/Components/ui/SelectInput';
 import TabNav from '@/Components/ui/TabNav';
 import TautanAksi from '@/Components/ui/TautanAksi';
+import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
@@ -125,13 +126,17 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
 
     return (
         <AuthenticatedLayout>
-            <Head title="Persetujuan pengajuan — Pimpinan" />
+            <Head title="Persetujuan pengajuan — Wakil Dekan II" />
 
             <PageHeader
                 breadcrumb={['FTI', 'Persetujuan pengajuan']}
-                judul="Persetujuan pengajuan"
-                deskripsi="Daftar usulan pengadaan, perbaikan, dan mutasi aset yang memerlukan persetujuan pimpinan fakultas."
-            />
+                judul="Persetujuan pengajuan — Wakil Dekan II"
+                deskripsi="Daftar usulan pengadaan, perbaikan, mutasi, dan pengembalian & penghapusan aset yang memerlukan verifikasi Wakil Dekan II."
+            >
+                <TombolLink href={route('pimpinan.pengadaan')}>
+                    + Buat Pengajuan Pengadaan
+                </TombolLink>
+            </PageHeader>
 
             <div className="space-y-4">
                 {/* Tab Kategori Persetujuan */}
@@ -187,7 +192,7 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Penghapusan</option>
+                            <option value="penghapusan">Pengembalian &amp; Penghapusan</option>
                         </SelectInput>
 
                         {(q || jenis) && (
@@ -227,7 +232,7 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
                                     (q || jenis)
                                         ? 'Tidak ada pengajuan yang cocok dengan kata kunci atau filter yang dipilih.'
                                         : tabAktif === 'menunggu'
-                                          ? 'Semua usulan telah Anda putuskan atau belum ada rekomendasi baru dari Kepala Kantor.'
+                                          ? 'Semua usulan telah Anda verifikasi atau belum ada persetujuan baru dari Dekan.'
                                           : 'Belum ada data pengajuan yang selesai diproses atau diputuskan.'
                                 }
                             />
