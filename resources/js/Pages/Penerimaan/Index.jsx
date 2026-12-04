@@ -68,6 +68,7 @@ export default function PenerimaanIndex({
     const [targetHapusVendor, setTargetHapusVendor] = useState(null);
     const [memprosesHapusVendor, setMemprosesHapusVendor] = useState(false);
     const kartuVendorRef = useRef(null);
+    const buktiNotaInputRef = useRef(null);
 
     const formVendor = useForm({
         nama_vendor: '',
@@ -139,6 +140,7 @@ export default function PenerimaanIndex({
         pemberi_barang: '',
         tanggal_terima: new Date().toISOString().slice(0, 10),
         nomor_nota: '',
+        bukti_nota: null,
         catatan: '',
         registrasi_aset: true,
         id_ruangan: '',
@@ -151,12 +153,16 @@ export default function PenerimaanIndex({
         form.clearErrors();
         if (jenisBaru === 'hibah') {
             setTanpaVendor(true);
+            if (buktiNotaInputRef.current) {
+                buktiNotaInputRef.current.value = '';
+            }
             form.setData({
                 ...form.data,
                 jenis_penerimaan: 'hibah',
                 metode_perolehan: form.data.metode_perolehan || 'Hibah Langsung',
                 id_pengajuan: '',
                 id_vendor: '',
+                bukti_nota: null,
                 items: [buatBarisHibahKosong()],
             });
         } else {
@@ -297,6 +303,11 @@ export default function PenerimaanIndex({
             return;
         }
 
+        if (!isHibah && form.data.bukti_nota && form.data.bukti_nota.size > 5 * 1024 * 1024) {
+            setFormPeringatan('Ukuran berkas bukti nota / surat jalan maksimal 5 MB.');
+            return;
+        }
+
         if (form.data.items.length === 0) {
             setFormPeringatan('Minimal satu item barang wajib dicatat.');
             return;
@@ -342,10 +353,14 @@ export default function PenerimaanIndex({
     const eksekusiSimpanVerifikasi = () => {
         form.post(route('penerimaan.store'), {
             preserveScroll: true,
+            forceFormData: Boolean(form.data.bukti_nota),
             onSuccess: () => {
                 setKonfirmasiSimpanBuka(false);
                 form.reset();
                 form.setData('items', []);
+                if (buktiNotaInputRef.current) {
+                    buktiNotaInputRef.current.value = '';
+                }
                 setFormPeringatan(null);
             },
             onError: (errs) => {
@@ -372,6 +387,18 @@ export default function PenerimaanIndex({
                 <div>
                     <span className="font-semibold text-ink-900">{r.nomor_nota}</span>
                     <p className="text-xs text-ink-500">{formatTanggal(r.tanggal_terima)}</p>
+                    {r.dokumen_bukti && (
+                        <a
+                            href={r.dokumen_bukti.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={r.dokumen_bukti.nama_file}
+                            className="mt-1 inline-flex items-center gap-1 rounded border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 hover:bg-brand-100"
+                        >
+                            <span>📄</span>
+                            <span>Bukti Nota</span>
+                        </a>
+                    )}
                 </div>
             ),
         },
@@ -995,6 +1022,49 @@ export default function PenerimaanIndex({
                                         />
                                     </Field>
                                 </div>
+
+                                {form.data.jenis_penerimaan === 'pengadaan' && (
+                                    <Field
+                                        label="Unggah Bukti Nota / Surat Jalan (opsional)"
+                                        htmlFor="bukti_nota"
+                                        petunjuk="Format PDF, JPG, atau PNG (maksimal 5 MB). Opsional sebagai bukti fisik nota atau surat jalan penerimaan pengadaan."
+                                        error={form.errors.bukti_nota}
+                                    >
+                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                            <input
+                                                ref={buktiNotaInputRef}
+                                                id="bukti_nota"
+                                                type="file"
+                                                accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                                                onChange={(e) => {
+                                                    const berkas = e.target.files?.[0] || null;
+                                                    form.setData('bukti_nota', berkas);
+                                                }}
+                                                className="block w-full text-xs text-ink-700 file:mr-3 file:rounded-md file:border file:border-line file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink-800 hover:file:bg-surface-elevated"
+                                            />
+                                            {form.data.bukti_nota && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        form.setData('bukti_nota', null);
+                                                        if (buktiNotaInputRef.current) {
+                                                            buktiNotaInputRef.current.value = '';
+                                                        }
+                                                    }}
+                                                    className="shrink-0 text-xs font-semibold text-bahaya-600 hover:underline"
+                                                >
+                                                    Hapus berkas
+                                                </button>
+                                            )}
+                                        </div>
+                                        {form.data.bukti_nota && (
+                                            <p className="mt-1 text-xs text-brand-700">
+                                                Berkas terpilih: <span className="font-semibold">{form.data.bukti_nota.name}</span> (
+                                                {(form.data.bukti_nota.size / 1024 / 1024).toFixed(2)} MB)
+                                            </p>
+                                        )}
+                                    </Field>
+                                )}
                             </div>
 
                             {/* Catatan Umum */}
@@ -1364,6 +1434,24 @@ export default function PenerimaanIndex({
                                 ]}
                             />
 
+                            {detailPenerimaan.dokumen_bukti && (
+                                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-200 bg-brand-50/50 px-4 py-3 text-xs">
+                                    <div>
+                                        <p className="font-semibold text-ink-900">Bukti Nota / Surat Jalan</p>
+                                        <p className="text-ink-600">{detailPenerimaan.dokumen_bukti.nama_file}</p>
+                                    </div>
+                                    <a
+                                        href={detailPenerimaan.dokumen_bukti.url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1.5 rounded-md border border-brand-300 bg-white px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-50"
+                                    >
+                                        <span>📄</span>
+                                        <span>Lihat / Unduh Bukti Nota</span>
+                                    </a>
+                                </div>
+                            )}
+
                             {/* Daftar Item yang Diverifikasi */}
                             <div className="space-y-2">
                                 <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-500">
@@ -1463,6 +1551,11 @@ export default function PenerimaanIndex({
                             <p>
                                 <strong>Nota / Surat Jalan:</strong> {form.data.nomor_nota || '-'}
                             </p>
+                            {form.data.bukti_nota && (
+                                <p>
+                                    <strong>Bukti Nota:</strong> {form.data.bukti_nota.name}
+                                </p>
+                            )}
                             <p>
                                 <strong>Ruangan Penempatan:</strong>{' '}
                                 {daftarRuangan.find((r) => String(r.id_ruangan) === String(form.data.id_ruangan))
