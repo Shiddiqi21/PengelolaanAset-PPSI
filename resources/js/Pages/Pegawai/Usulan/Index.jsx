@@ -512,8 +512,8 @@ export default function Index({
 
             <PageHeader
                 breadcrumb={['FTI', 'Usulan aset ke unit']}
-                judul="Usulan pengadaan, perbaikan, mutasi & penghapusan aset ke Kepala Unit"
-                deskripsi="Pengusulan kebutuhan aset baru, perbaikan aset, mutasi ruangan/PJ, atau penghapusan aset kepada Kepala Unit / Departemen untuk ditampung dan diajukan ke tingkat Fakultas."
+                judul="Usulan pengadaan, perbaikan, mutasi & pengembalian aset ke Kepala Unit"
+                deskripsi="Pengusulan kebutuhan aset baru, perbaikan aset, mutasi ruangan/PJ, atau pengembalian aset (rusak parah / tidak terpakai) kepada Kepala Unit / Departemen untuk ditampung dan diajukan ke tingkat Fakultas."
             >
                 <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -558,7 +558,7 @@ export default function Index({
                                 : 'border border-line bg-white text-ink-700 hover:bg-surface'
                         }`}
                     >
-                        Usulan Penghapusan
+                        Usulan Pengembalian Aset
                     </button>
                 </div>
             </PageHeader>

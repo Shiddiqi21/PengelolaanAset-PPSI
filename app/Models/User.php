@@ -173,6 +173,11 @@ class User extends Authenticatable
      */
     public function hasRole(string $slugOrName): bool
     {
+        if ($slugOrName === 'pimpinan') {
+            return $this->hasAnyRole('pimpinan1', 'pimpinan2')
+                || in_array('Pimpinan', $this->namaSemuaPeran(), true);
+        }
+
         $nama = PeranNama::SLUG[$slugOrName] ?? $slugOrName;
 
         return in_array($nama, $this->namaSemuaPeran(), true);
@@ -197,9 +202,24 @@ class User extends Authenticatable
         return $this->hasRole('operator');
     }
 
+    public function isKasiAset(): bool
+    {
+        return $this->hasRole('kasi-aset');
+    }
+
     public function isPimpinan(): bool
     {
         return $this->hasRole('pimpinan');
+    }
+
+    public function isDekan(): bool
+    {
+        return $this->hasRole('pimpinan1') || in_array('Pimpinan', $this->namaSemuaPeran(), true);
+    }
+
+    public function isWadek2(): bool
+    {
+        return $this->hasRole('pimpinan2');
     }
 
     public function isKepalaKantor(): bool

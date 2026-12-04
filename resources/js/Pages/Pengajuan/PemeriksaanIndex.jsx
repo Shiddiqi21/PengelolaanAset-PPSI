@@ -28,7 +28,8 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAktif, filters }) {
+export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAktif, modeKasiDisposisi = false, filters }) {
+    const namaRuteDaftar = modeKasiDisposisi ? 'kasi-aset.disposisi' : 'pemeriksaan.index';
     const [q, setQ] = useState(filters.q || '');
     const [jenis, setJenis] = useState(filters.jenis || '');
     const [modalBuka, setModalBuka] = useState(false);
@@ -59,7 +60,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
 
     const terapkanFilter = (pencarian, filterJenis, tab) => {
         router.get(
-            route('pemeriksaan.index'),
+            route(namaRuteDaftar),
             {
                 q: pencarian,
                 jenis: filterJenis,
@@ -123,7 +124,11 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
         e.preventDefault();
         if (!targetPengajuan) return;
 
-        formPemeriksaan.post(route('pemeriksaan.proses', targetPengajuan.id_pengajuan), {
+        const endpoint = modeKasiDisposisi
+            ? route('kasi-aset.disposisi.proses', targetPengajuan.id_pengajuan)
+            : route('pemeriksaan.proses', targetPengajuan.id_pengajuan);
+
+        formPemeriksaan.post(endpoint, {
             preserveScroll: true,
             onSuccess: () => {
                 tutupModal();
@@ -164,7 +169,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
         {
             judul: 'Estimasi Nilai',
             render: (b) => (
-                b.jenis_pengajuan === 'mutasi' || b.jenis_pengajuan === 'penghapusan' ? (
+                ['mutasi', 'penghapusan', 'pengembalian'].includes(b.jenis_pengajuan) ? (
                     <span className="text-xs text-ink-500">Non-anggaran</span>
                 ) : (
                     <span className="font-medium text-ink-900">{formatRupiah(b.total_estimasi)}</span>
@@ -179,29 +184,43 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
             judul: 'Aksi',
             className: 'text-right whitespace-nowrap',
             render: (b) => (
-                <button
-                    type="button"
-                    onClick={() => bukaModalPemeriksaan(b)}
-                    className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        b.bisa_diperiksa
-                            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100'
-                            : 'border border-line bg-white text-ink-700 hover:bg-surface'
-                    }`}
-                >
-                    {b.bisa_diperiksa ? 'Periksa berkas' : 'Lihat detail'}
-                </button>
+                <div className="flex items-center justify-end gap-2">
+                    {!modeKasiDisposisi && b.bisa_dieksekusi && b.url_eksekusi && (
+                        <a
+                            href={b.url_eksekusi}
+                            className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
+                        >
+                            Eksekusi →
+                        </a>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => bukaModalPemeriksaan(b)}
+                        className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                            b.bisa_diperiksa
+                                ? 'bg-brand-50 text-brand-700 hover:bg-brand-100'
+                                : 'border border-line bg-white text-ink-700 hover:bg-surface'
+                        }`}
+                    >
+                        {b.bisa_diperiksa ? 'Disposisi ke Operator' : 'Lihat detail'}
+                    </button>
+                </div>
             ),
         },
     ];
 
     return (
         <AuthenticatedLayout>
-            <Head title="Pemeriksaan pengajuan" />
+            <Head title={modeKasiDisposisi ? 'Disposisi pengajuan — Kasi Aset' : 'Antrean eksekusi pengajuan'} />
 
             <PageHeader
-                breadcrumb={['FTI', 'Pemeriksaan pengajuan']}
-                judul="Pemeriksaan pengajuan"
-                deskripsi="Verifikasi kelengkapan berkas, spesifikasi aset, dan kelaikan usulan pengajuan dari unit kerja."
+                breadcrumb={['FTI', modeKasiDisposisi ? 'Disposisi pengajuan' : 'Antrean eksekusi']}
+                judul={modeKasiDisposisi ? 'Disposisi Pengajuan ke Operator' : 'Antrean Eksekusi Pengajuan'}
+                deskripsi={
+                    modeKasiDisposisi
+                        ? 'Daftar pengajuan yang telah disetujui Dekan, diverifikasi Wakil Dekan II, dan dikonfirmasi Kepala Kantor untuk didisposisikan ke Operator.'
+                        : 'Daftar pengajuan yang telah didisposisikan oleh Kasi Aset untuk segera dieksekusi (Penerimaan, Mutasi, Pengembalian, atau Perbaikan).'
+                }
             />
 
             <div className="space-y-4">
@@ -209,8 +228,8 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                 <TabNav
                     tab={[
                         {
-                            label: 'Menunggu pemeriksaan',
-                            href: route('pemeriksaan.index', {
+                            label: modeKasiDisposisi ? 'Menunggu disposisi' : 'Siap dieksekusi',
+                            href: route(namaRuteDaftar, {
                                 tab: 'antrean',
                                 ...(q ? { q } : {}),
                                 ...(jenis ? { jenis } : {}),
@@ -219,7 +238,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                         },
                         {
                             label: 'Semua pengajuan',
-                            href: route('pemeriksaan.index', {
+                            href: route(namaRuteDaftar, {
                                 tab: 'semua',
                                 ...(q ? { q } : {}),
                                 ...(jenis ? { jenis } : {}),
@@ -249,7 +268,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Penghapusan</option>
+                            <option value="pengembalian">Pengembalian Aset</option>
                         </SelectInput>
 
                         {(q || jenis) && (
@@ -578,75 +597,16 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                 </div>
                             )}
 
-                            {/* Form Keputusan (Hanya Muncul Jika Status Masih Menunggu Pemeriksaan) */}
+                            {/* Form Disposisi Kasi Aset */}
                             {targetPengajuan.bisa_diperiksa ? (
                                 <form id="form-keputusan-operator" onSubmit={simpanKeputusan} className="space-y-4">
-                                    <Field label="Keputusan pemeriksaan berkas">
-                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                            <label
-                                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
-                                                    formPemeriksaan.data.keputusan === 'teruskan'
-                                                        ? 'border-brand-600 bg-brand-50/50'
-                                                        : 'border-line hover:bg-surface'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="keputusan"
-                                                    value="teruskan"
-                                                    checked={formPemeriksaan.data.keputusan === 'teruskan'}
-                                                    onChange={(e) =>
-                                                        formPemeriksaan.setData('keputusan', e.target.value)
-                                                    }
-                                                    className="mt-0.5 text-brand-600 focus:ring-brand-600"
-                                                />
-                                                <div>
-                                                    <p className="text-sm font-semibold text-ink-900">
-                                                        Teruskan ke Kepala Kantor
-                                                    </p>
-                                                    <p className="mt-0.5 text-xs text-ink-500">
-                                                        Berkas lengkap, spesifikasi valid, dan siap ditinjau.
-                                                    </p>
-                                                </div>
-                                            </label>
-
-                                            <label
-                                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
-                                                    formPemeriksaan.data.keputusan === 'kembalikan'
-                                                        ? 'border-bahaya-600 bg-bahaya-50/50'
-                                                        : 'border-line hover:bg-surface'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="keputusan"
-                                                    value="kembalikan"
-                                                    checked={formPemeriksaan.data.keputusan === 'kembalikan'}
-                                                    onChange={(e) =>
-                                                        formPemeriksaan.setData('keputusan', e.target.value)
-                                                    }
-                                                    className="mt-0.5 text-bahaya-600 focus:ring-bahaya-600"
-                                                />
-                                                <div>
-                                                    <p className="text-sm font-semibold text-ink-900">
-                                                        Kembalikan ke Kepala Unit
-                                                    </p>
-                                                    <p className="mt-0.5 text-xs text-ink-500">
-                                                        Berkas belum lengkap atau memerlukan perbaikan.
-                                                    </p>
-                                                </div>
-                                            </label>
-                                        </div>
-                                    </Field>
+                                    <Alert nada="info">
+                                        Pengajuan ini telah disetujui Dekan, diverifikasi Wakil Dekan II, dan dikonfirmasi Kepala Kantor. Teruskan ke Operator Aset Fakultas untuk dieksekusi, atau klik <strong>Eksekusi Langsung</strong> bila ingin Anda eksekusi sendiri.
+                                    </Alert>
 
                                     <Field
-                                        label="Catatan pemeriksaan operator"
+                                        label="Catatan disposisi Kasi Aset ke Operator (Opsional)"
                                         error={formPemeriksaan.errors.catatan}
-                                        petunjuk={
-                                            formPemeriksaan.data.keputusan === 'kembalikan'
-                                                ? 'Wajib diisi untuk menjelaskan kekurangan atau revisi yang harus dilengkapi pemohon.'
-                                                : 'Tambahkan catatan jika terdapat rekomendasi spesifikasi teknis.'
-                                        }
                                     >
                                         <textarea
                                             rows={3}
@@ -654,18 +614,14 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                             onChange={(e) =>
                                                 formPemeriksaan.setData('catatan', e.target.value)
                                             }
-                                            placeholder={
-                                                formPemeriksaan.data.keputusan === 'kembalikan'
-                                                    ? 'Jelaskan rincian kekurangan dokumen atau spesifikasi...'
-                                                    : 'Catatan pemeriksaan operasional (opsional)...'
-                                            }
+                                            placeholder="Tuliskan instruksi teknis eksekusi bagi Operator Aset Fakultas..."
                                             className="w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
                                         />
                                     </Field>
                                 </form>
                             ) : (
                                 <Alert nada="info">
-                                    Pengajuan ini sudah diverifikasi atau telah diteruskan ke tahap lanjutan. Mode hanya baca aktif.
+                                    Status pengajuan saat ini: <strong>{targetPengajuan.status_label}</strong>.
                                 </Alert>
                             )}
                         </div>
@@ -680,21 +636,39 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                     >
                                         Batal
                                     </SecondaryButton>
+                                    {targetPengajuan.url_eksekusi && (
+                                        <a
+                                            href={targetPengajuan.url_eksekusi}
+                                            className="inline-flex items-center rounded-lg border border-brand-600 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50"
+                                        >
+                                            Eksekusi Langsung ↗
+                                        </a>
+                                    )}
                                     <PrimaryButton
                                         type="submit"
                                         form="form-keputusan-operator"
                                         disabled={formPemeriksaan.processing}
                                     >
-                                        Simpan keputusan
+                                        Disposisikan ke Operator
                                     </PrimaryButton>
                                 </>
                             ) : (
-                                <SecondaryButton
-                                    type="button"
-                                    onClick={tutupModal}
-                                >
-                                    Tutup
-                                </SecondaryButton>
+                                <>
+                                    {targetPengajuan.bisa_dieksekusi && targetPengajuan.url_eksekusi && (
+                                        <a
+                                            href={targetPengajuan.url_eksekusi}
+                                            className="inline-flex items-center rounded-lg bg-brand-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-700"
+                                        >
+                                            Buka Menu Eksekusi →
+                                        </a>
+                                    )}
+                                    <SecondaryButton
+                                        type="button"
+                                        onClick={tutupModal}
+                                    >
+                                        Tutup
+                                    </SecondaryButton>
+                                </>
                             )}
                         </div>
                     </div>

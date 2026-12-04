@@ -25,10 +25,11 @@ function formatRupiah(angka) {
 
 // Peta ikon dan warna untuk jenis pengajuan
 const JENIS_META = {
-    pengadaan:  { label: 'Pengadaan',  nada: 'info' },
-    perbaikan:  { label: 'Perbaikan',  nada: 'peringatan' },
-    mutasi:     { label: 'Mutasi',     nada: 'netral' },
-    penghapusan:{ label: 'Penghapusan',nada: 'bahaya' },
+    pengadaan:    { label: 'Pengadaan',         nada: 'info' },
+    perbaikan:    { label: 'Perbaikan',         nada: 'peringatan' },
+    mutasi:       { label: 'Mutasi',            nada: 'netral' },
+    pengembalian: { label: 'Pengembalian Aset', nada: 'bahaya' },
+    penghapusan:  { label: 'Pengembalian Aset', nada: 'bahaya' },
 };
 
 export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, filters }) {
@@ -142,7 +143,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             judul: 'Estimasi Nilai',
             render: (b) => (
                 <span className="font-medium text-ink-900 text-sm">
-                    {['mutasi', 'penghapusan', 'perbaikan'].includes(b.jenis_pengajuan) ? (
+                    {['mutasi', 'penghapusan', 'pengembalian', 'perbaikan'].includes(b.jenis_pengajuan) ? (
                         <span className="text-xs italic text-ink-400">-</span>
                     ) : formatRupiah(b.total_estimasi)}
                 </span>
@@ -167,7 +168,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             className: 'text-right whitespace-nowrap',
             render: (b) => {
                 const isDraft = b.status === 'draft';
-                const perluDokumen = ['pengadaan', 'mutasi', 'penghapusan'].includes(b.jenis_pengajuan);
+                const perluDokumen = ['pengadaan', 'mutasi', 'penghapusan', 'pengembalian'].includes(b.jenis_pengajuan);
                 const punyaDokumen = (b.jumlah_dokumen ?? 0) > 0;
 
                 return (
@@ -208,7 +209,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             <PageHeader
                 breadcrumb={['FTI', 'Daftar pengajuan']}
                 judul="Daftar & status pengajuan"
-                deskripsi="Lacak progres dan status usulan pengadaan, perbaikan, mutasi, dan penghapusan aset unit kerja."
+                deskripsi="Lacak progres dan status usulan pengadaan, perbaikan, mutasi, dan pengembalian aset unit kerja ke Fakultas."
             >
                 <div className="flex items-center gap-2">
                     <TombolLink href={route('pemohon.perbaikan')} varian="sekunder">
@@ -229,7 +230,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                                 Terdapat {jumlahTampunganMenunggu} Usulan Anggota Unit (Pegawai/Dosen) yang Menunggu Tindak Lanjut Anda
                             </p>
                             <p className="mt-0.5 text-xs text-brand-800">
-                                Sebagai Kepala Unit, silakan klik tombol <strong>Tindak Lanjuti / Edit</strong> (untuk memeriksa spesifikasi & melampirkan berkas RAB/surat pengantar unit) atau klik <strong>Ajukan ke Fakultas</strong> untuk meneruskan usulan ke Operator Aset Fakultas.
+                                Sebagai Kepala Unit, silakan klik tombol <strong>Tindak Lanjuti / Edit</strong> (untuk memeriksa spesifikasi & melampirkan berkas RAB/surat pengantar unit) atau klik <strong>Ajukan ke Fakultas</strong> untuk meneruskan usulan langsung ke Dekan.
                             </p>
                         </div>
                         <button
@@ -278,7 +279,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Penghapusan</option>
+                            <option value="pengembalian">Pengembalian Aset</option>
                         </SelectInput>
 
                         <SelectInput
@@ -287,13 +288,17 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                             className="text-xs"
                         >
                             <option value="">Semua status</option>
-                            <option value="draft">Draf</option>
-                            <option value="diajukan">Diajukan</option>
-                            <option value="disetujui_kadep">Direkomendasikan Kepala Kantor</option>
-                            <option value="disetujui_pimpinan">Disetujui Pimpinan</option>
-                            <option value="diproses">Sedang Diproses</option>
+                            <option value="draft">Draf / Perlu Revisi</option>
+                            <option value="diajukan">Menunggu Persetujuan Dekan</option>
+                            <option value="disetujui_dekan">Disetujui Dekan (Menunggu Wadek II)</option>
+                            <option value="ditolak_dekan">Ditolak Dekan (Verifikasi Wadek II)</option>
+                            <option value="disetujui_wadek2">Diterima Wadek II (Konfirmasi Kakan)</option>
+                            <option value="ditolak_wadek2">Ditolak / Revisi (Konfirmasi Kakan)</option>
+                            <option value="diteruskan_kasi">Menunggu Disposisi Kasi Aset</option>
+                            <option value="disetujui_pimpinan">Didisposisikan ke Operator</option>
+                            <option value="diproses">Sedang Dieksekusi</option>
                             <option value="selesai">Selesai</option>
-                            <option value="ditolak">Ditolak</option>
+                            <option value="ditolak">Ditolak Final</option>
                         </SelectInput>
 
                         {(q || jenis || status) && (
@@ -341,8 +346,8 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
 
             <ConfirmDialog
                 show={targetAjukan !== null}
-                judul="Ajukan resmi usulan ini ke tingkat Fakultas?"
-                pesan="Setelah diajukan, usulan akan masuk ke antrean pemeriksaan Operator Aset Fakultas untuk diverifikasi dan diteruskan ke Kepala Kantor serta Pimpinan Fakultas."
+                judul="Ajukan resmi usulan ini ke Dekan?"
+                pesan="Setelah diajukan, usulan dari Ketua Departemen langsung masuk ke Dekan (Pimpinan 1), lalu diverifikasi Wakil Dekan II, dikonfirmasi Kepala Kantor, didisposisikan Kasi Aset, dan dieksekusi Operator."
                 rincian={
                     targetAjukan ? (
                         <div className="space-y-1">

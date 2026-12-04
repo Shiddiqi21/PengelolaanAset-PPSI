@@ -292,8 +292,14 @@ class PerbaikanController extends Controller
 
         // Filter tab
         if ($tab === 'antrean') {
-            // Sudah disetujui pimpinan / siap ditugaskan
-            $query->where('status_perbaikan', 'disetujui');
+            // Sudah disetujui pimpinan / siap ditugaskan (termasuk yang siap dieksekusi Kasi Aset)
+            $query->where(function ($q) {
+                $q->where('status_perbaikan', 'disetujui')
+                    ->orWhere(function ($q2) {
+                        $q2->where('status_perbaikan', 'menunggu')
+                            ->whereHas('pengajuan', fn ($qp) => $qp->where('status', 'diteruskan_kasi'));
+                    });
+            });
         } elseif ($tab === 'proses') {
             // Sedang dalam perbaikan teknisi atau vendor
             $query->where('status_perbaikan', 'dalam_perbaikan');
@@ -397,7 +403,11 @@ class PerbaikanController extends Controller
      */
     public function tugaskanTeknisi(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
-        if ($itemPerbaikan->status_perbaikan !== 'disetujui') {
+        $itemPerbaikan->loadMissing('pengajuan');
+        $bisaDitugaskan = $itemPerbaikan->status_perbaikan === 'disetujui'
+            || ($itemPerbaikan->status_perbaikan === 'menunggu' && $itemPerbaikan->pengajuan?->status === 'diteruskan_kasi');
+
+        if (! $bisaDitugaskan) {
             abort(422, 'Item perbaikan belum berstatus disetujui untuk ditugaskan.');
         }
 

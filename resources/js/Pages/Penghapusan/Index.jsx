@@ -12,6 +12,7 @@ import InfoList from '@/Components/ui/InfoList';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
 import SearchInput from '@/Components/ui/SearchInput';
+import SelectInput from '@/Components/ui/SelectInput';
 import StatCard, { StatGrid } from '@/Components/ui/StatCard';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
@@ -42,14 +43,22 @@ function formatTanggal(tanggalString) {
 
 function getBadgeJalur(jalur) {
     switch (jalur) {
+        case 'dihapus':
+        case 'pemusnahan':
+            return <Badge nada="bahaya">Dihapuskan</Badge>;
+        case 'diperbaiki':
+            return <Badge nada="info">Diperbaiki Fakultas</Badge>;
+        case 'disimpan_gudang':
+            return <Badge nada="sukses">Disimpan di Gudang</Badge>;
+        case 'dilelang':
+        case 'penjualan_lelang':
+        case 'penjualan':
+            return <Badge nada="peringatan">Dilelang</Badge>;
         case 'sharing_internal':
             return <Badge nada="info">Sharing Internal UNAND</Badge>;
         case 'hibah_luar':
         case 'hibah':
             return <Badge nada="sukses">Hibah Pihak Luar</Badge>;
-        case 'penjualan_lelang':
-        case 'penjualan':
-            return <Badge nada="peringatan">Penjualan / Lelang</Badge>;
         default:
             return <Badge nada="netral">{jalur || 'Belum dipilih'}</Badge>;
     }
@@ -58,6 +67,7 @@ function getBadgeJalur(jalur) {
 export default function PenghapusanIndex({
     antreanPenghapusan = [],
     riwayatPenghapusan,
+    daftarRuangan = [],
     statistik = {},
     filters = {},
 }) {
@@ -75,15 +85,15 @@ export default function PenghapusanIndex({
     const [modalDetailBuka, setModalDetailBuka] = useState(false);
     const [detailPengajuan, setDetailPengajuan] = useState(null);
 
-    // Form Eksekusi Inertia
+    // Form Eksekusi Inertia (4 Tindak Lanjut Fakultas)
     const formEksekusi = useForm({
-        jalur_penghapusan: 'sharing_internal',
+        jalur_penghapusan: 'dihapus',
         tanggal_penghapusan: new Date().toISOString().slice(0, 10),
-        pihak_penerima: '',
-        nomor_persetujuan_rektor: '',
-        catatan_tim_peneliti: '',
-        catatan_tim_penilai: '',
+        id_ruangan_gudang: '',
+        catatan_tindak_lanjut: '',
+        harga_lelang: '',
         nilai_taksiran: '',
+        nomor_persetujuan_rektor: '',
         dokumen_sk: null,
     });
 
@@ -113,13 +123,13 @@ export default function PenghapusanIndex({
     const handleBukaModalEksekusi = (pengajuan) => {
         setPengajuanEksekusi(pengajuan);
         formEksekusi.setData({
-            jalur_penghapusan: 'sharing_internal',
+            jalur_penghapusan: 'dihapus',
             tanggal_penghapusan: new Date().toISOString().slice(0, 10),
-            pihak_penerima: '',
-            nomor_persetujuan_rektor: '',
-            catatan_tim_peneliti: '',
-            catatan_tim_penilai: '',
+            id_ruangan_gudang: '',
+            catatan_tindak_lanjut: '',
+            harga_lelang: '',
             nilai_taksiran: '',
+            nomor_persetujuan_rektor: '',
             dokumen_sk: null,
         });
         formEksekusi.clearErrors();
@@ -257,12 +267,12 @@ export default function PenghapusanIndex({
 
     return (
         <AuthenticatedLayout>
-            <Head title="Pemrosesan Penghapusan Aset" />
+            <Head title="Pengembalian & Tindak Lanjut Aset Fakultas" />
 
             <PageHeader
-                breadcrumb={['FTI', 'Penghapusan aset']}
-                judul="Pemrosesan penghapusan aset"
-                deskripsi="Kelola eksekusi penghapusan aset yang telah disetujui Pimpinan melalui 3 jalur resmi: Sharing Internal UNAND, Hibah Pihak Luar, atau Penjualan / Lelang."
+                breadcrumb={['FTI', 'Pengembalian & tindak lanjut']}
+                judul="Pengembalian aset & tindak lanjut Fakultas"
+                deskripsi="Barang rusak parah atau tidak terpakai yang dikembalikan Departemen ke Fakultas ditentukan tindak lanjutnya: Dihapus, Diperbaiki, Disimpan di Gudang, atau Dilelang."
             />
 
             {/* Flash Status */}
@@ -370,7 +380,7 @@ export default function PenghapusanIndex({
                                                     onClick={() => handleBukaModalEksekusi(pengajuan)}
                                                     className="text-xs"
                                                 >
-                                                    Eksekusi penghapusan aset →
+                                                    Tentukan tindak lanjut Fakultas →
                                                 </PrimaryButton>
                                             </div>
                                         </div>
@@ -524,167 +534,135 @@ export default function PenghapusanIndex({
                         </div>
 
                         <div className="mt-4 space-y-5 max-h-[72vh] overflow-y-auto pr-1">
-                            {/* Pilihan 3 Jalur Penghapusan */}
+                            {/* Pilihan 4 Tindak Lanjut Fakultas */}
                             <div>
                                 <label className="text-xs font-semibold uppercase tracking-wider text-ink-700">
-                                    Pilih Jalur Eksekusi Penghapusan Resmi *:
+                                    Pilih Tindak Lanjut Fakultas *:
                                 </label>
                                 <p className="text-[11px] text-ink-500 mb-3">
-                                    Tentukan jalur penghapusan yang telah disepakati dan disetujui oleh Pimpinan Fakultas & Rektorat Universitas Andalas.
+                                    Tentukan tindak lanjut atas barang yang dikembalikan ke Fakultas (Dihapus, Diperbaiki, Disimpan di Gudang, atau Dilelang).
                                 </p>
 
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                    {/* Jalur 1: Sharing Internal */}
-                                    <div
-                                        onClick={() => formEksekusi.setData('jalur_penghapusan', 'sharing_internal')}
-                                        className={`cursor-pointer rounded-lg border p-3.5 transition-all text-xs flex flex-col justify-between ${
-                                            formEksekusi.data.jalur_penghapusan === 'sharing_internal'
-                                                ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500 shadow-sm'
-                                                : 'border-line bg-surface/40 hover:bg-surface'
-                                        }`}
-                                    >
-                                        <div>
-                                            <div className="flex items-center justify-between mb-1">
-                                                <span className="font-bold text-ink-900">1. Sharing Internal</span>
-                                                <input
-                                                    type="radio"
-                                                    checked={formEksekusi.data.jalur_penghapusan === 'sharing_internal'}
-                                                    onChange={() => formEksekusi.setData('jalur_penghapusan', 'sharing_internal')}
-                                                    className="text-brand-600 focus:ring-brand-500"
-                                                />
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {[
+                                        {
+                                            kode: 'dihapus',
+                                            judul: '1. Dihapuskan',
+                                            ket: 'Aset rusak berat / usang dikeluarkan dari inventaris aktif Fakultas (status aset menjadi Dihapus).',
+                                        },
+                                        {
+                                            kode: 'diperbaiki',
+                                            judul: '2. Diperbaiki Fakultas',
+                                            ket: 'Aset masih layak diperbaiki oleh Fakultas (status menjadi Dalam Perbaikan & masuk antrean Teknisi/Vendor).',
+                                        },
+                                        {
+                                            kode: 'disimpan_gudang',
+                                            judul: '3. Disimpan di Gudang',
+                                            ket: 'Aset ditarik dari Departemen untuk disimpan sebagai cadangan di Gudang Fakultas.',
+                                        },
+                                        {
+                                            kode: 'dilelang',
+                                            judul: '4. Dilelang',
+                                            ket: 'Status barang ditetapkan menjadi Dilelang disertai pencatatan harga lelang (pelaksanaan lelang di Rektorat).',
+                                        },
+                                    ].map((opsi) => (
+                                        <div
+                                            key={opsi.kode}
+                                            onClick={() => formEksekusi.setData('jalur_penghapusan', opsi.kode)}
+                                            className={`cursor-pointer rounded-lg border p-3.5 transition-all text-xs flex flex-col justify-between ${
+                                                formEksekusi.data.jalur_penghapusan === opsi.kode
+                                                    ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500 shadow-sm'
+                                                    : 'border-line bg-surface/40 hover:bg-surface'
+                                            }`}
+                                        >
+                                            <div>
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <span className="font-bold text-ink-900">{opsi.judul}</span>
+                                                    <input
+                                                        type="radio"
+                                                        checked={formEksekusi.data.jalur_penghapusan === opsi.kode}
+                                                        onChange={() => formEksekusi.setData('jalur_penghapusan', opsi.kode)}
+                                                        className="text-brand-600 focus:ring-brand-500"
+                                                    />
+                                                </div>
+                                                <p className="text-[11px] text-ink-600 mt-1">{opsi.ket}</p>
                                             </div>
-                                            <p className="text-[11px] text-ink-600 mt-1">
-                                                Pengalihan aset ke unit kerja, departemen, atau laboratorium lain di lingkungan UNAND.
-                                            </p>
                                         </div>
-                                    </div>
-
-                                    {/* Jalur 2: Hibah Pihak Luar */}
-                                    <div
-                                        onClick={() => formEksekusi.setData('jalur_penghapusan', 'hibah_luar')}
-                                        className={`cursor-pointer rounded-lg border p-3.5 transition-all text-xs flex flex-col justify-between ${
-                                            formEksekusi.data.jalur_penghapusan === 'hibah_luar'
-                                                ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500 shadow-sm'
-                                                : 'border-line bg-surface/40 hover:bg-surface'
-                                        }`}
-                                    >
-                                        <div>
-                                            <div className="flex items-center justify-between mb-1">
-                                                <span className="font-bold text-ink-900">2. Hibah Pihak Luar</span>
-                                                <input
-                                                    type="radio"
-                                                    checked={formEksekusi.data.jalur_penghapusan === 'hibah_luar'}
-                                                    onChange={() => formEksekusi.setData('jalur_penghapusan', 'hibah_luar')}
-                                                    className="text-brand-600 focus:ring-brand-500"
-                                                />
-                                            </div>
-                                            <p className="text-[11px] text-ink-600 mt-1">
-                                                Penyerahan aset kepada sekolah, yayasan, atau institusi eksternal nirlaba.
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    {/* Jalur 3: Penjualan / Lelang */}
-                                    <div
-                                        onClick={() => formEksekusi.setData('jalur_penghapusan', 'penjualan_lelang')}
-                                        className={`cursor-pointer rounded-lg border p-3.5 transition-all text-xs flex flex-col justify-between ${
-                                            formEksekusi.data.jalur_penghapusan === 'penjualan_lelang'
-                                                ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500 shadow-sm'
-                                                : 'border-line bg-surface/40 hover:bg-surface'
-                                        }`}
-                                    >
-                                        <div>
-                                            <div className="flex items-center justify-between mb-1">
-                                                <span className="font-bold text-ink-900">3. Penjualan / Lelang</span>
-                                                <input
-                                                    type="radio"
-                                                    checked={formEksekusi.data.jalur_penghapusan === 'penjualan_lelang'}
-                                                    onChange={() => formEksekusi.setData('jalur_penghapusan', 'penjualan_lelang')}
-                                                    className="text-brand-600 focus:ring-brand-500"
-                                                />
-                                            </div>
-                                            <p className="text-[11px] text-ink-600 mt-1">
-                                                Pelelangan/penjualan aset rusak berat/tidak ekonomis melalui panitia lelang universitas.
-                                            </p>
-                                        </div>
-                                    </div>
+                                    ))}
                                 </div>
                             </div>
 
-                            {/* Form Input Dinamis Berdasarkan Jalur yang Dipilih */}
+                            {/* Form Input Dinamis Berdasarkan Tindak Lanjut yang Dipilih */}
                             <div className="rounded-lg border border-brand-200 bg-brand-50/30 p-4 space-y-4">
                                 <h4 className="text-xs font-bold text-brand-900 uppercase tracking-wide">
-                                    Kelengkapan Data: {formEksekusi.data.jalur_penghapusan === 'sharing_internal' ? 'Sharing Internal UNAND' : formEksekusi.data.jalur_penghapusan === 'hibah_luar' ? 'Hibah Pihak Luar' : 'Penjualan / Lelang Resmi'}
+                                    Rincian Tindak Lanjut Fakultas
                                 </h4>
 
-                                {(formEksekusi.data.jalur_penghapusan === 'sharing_internal' || formEksekusi.data.jalur_penghapusan === 'hibah_luar') && (
+                                {formEksekusi.data.jalur_penghapusan === 'disimpan_gudang' && (
                                     <Field
-                                        label={formEksekusi.data.jalur_penghapusan === 'sharing_internal' ? 'Unit / Fakultas / Lembaga Penerima (UNAND) *' : 'Nama Instansi / Yayasan / Organisasi Penerima *'}
-                                        wajib
-                                        error={formEksekusi.errors.pihak_penerima}
+                                        label="Pilih Ruangan Gudang Fakultas (opsional)"
+                                        error={formEksekusi.errors.id_ruangan_gudang}
                                     >
-                                        <TextInput
-                                            value={formEksekusi.data.pihak_penerima}
-                                            onChange={(e) => formEksekusi.setData('pihak_penerima', e.target.value)}
-                                            placeholder={formEksekusi.data.jalur_penghapusan === 'sharing_internal' ? 'Contoh: Laboratorium Sistem Informasi FTI / Fakultas Kedokteran' : 'Contoh: Yayasan Pendidikan Bina Bangsa / SMKN 1 Padang'}
-                                            className="w-full text-sm"
-                                        />
+                                        <SelectInput
+                                            value={formEksekusi.data.id_ruangan_gudang}
+                                            onChange={(e) => formEksekusi.setData('id_ruangan_gudang', e.target.value)}
+                                            className="w-full text-xs"
+                                        >
+                                            <option value="">-- Gudang Umum Fakultas --</option>
+                                            {daftarRuangan.map((r) => (
+                                                <option key={r.id_ruangan} value={r.id_ruangan}>
+                                                    {r.nomor_ruangan ? `${r.nomor_ruangan} — ` : ''}{r.nama_ruangan}
+                                                </option>
+                                            ))}
+                                        </SelectInput>
                                     </Field>
                                 )}
 
-                                {formEksekusi.data.jalur_penghapusan === 'penjualan_lelang' && (
-                                    <div className="space-y-4">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <Field
-                                                label="Kajian Tim Peneliti Fakultas *"
-                                                wajib
-                                                error={formEksekusi.errors.catatan_tim_peneliti}
-                                            >
-                                                <textarea
-                                                    rows={3}
-                                                    value={formEksekusi.data.catatan_tim_peneliti}
-                                                    onChange={(e) => formEksekusi.setData('catatan_tim_peneliti', e.target.value)}
-                                                    placeholder="Tuliskan ringkasan hasil pemeriksaan fisik tim peneliti internal..."
-                                                    className="w-full rounded-md border-line text-xs shadow-xs focus:border-brand-500 focus:ring-brand-500"
-                                                />
-                                            </Field>
-
-                                            <Field
-                                                label="Catatan Tim Penilai Rektorat / BMN *"
-                                                wajib
-                                                error={formEksekusi.errors.catatan_tim_penilai}
-                                            >
-                                                <textarea
-                                                    rows={3}
-                                                    value={formEksekusi.data.catatan_tim_penilai}
-                                                    onChange={(e) => formEksekusi.setData('catatan_tim_penilai', e.target.value)}
-                                                    placeholder="Tuliskan rekomendasi penilaian taksiran dan kelayakan lelang dari Rektorat..."
-                                                    className="w-full rounded-md border-line text-xs shadow-xs focus:border-brand-500 focus:ring-brand-500"
-                                                />
-                                            </Field>
-                                        </div>
-
+                                {formEksekusi.data.jalur_penghapusan === 'dilelang' && (
+                                    <div className="space-y-3">
+                                        <Alert nada="info">
+                                            Proses permohonan penaksiran dan pelaksanaan lelang dilakukan oleh Tim Rektorat (di luar sistem). Di dalam sistem, cukup tetapkan status barang menjadi <strong>Dilelang</strong> dan catat <strong>Harga Lelang</strong>.
+                                        </Alert>
                                         <Field
-                                            label="Nilai Taksiran / Nilai Perolehan Lelang (Rp) *"
+                                            label="Harga Lelang Barang (Rp) *"
                                             wajib
-                                            error={formEksekusi.errors.nilai_taksiran}
+                                            error={formEksekusi.errors.nilai_taksiran || formEksekusi.errors.harga_lelang}
                                         >
                                             <TextInput
                                                 type="number"
                                                 min="0"
                                                 step="1000"
                                                 value={formEksekusi.data.nilai_taksiran}
-                                                onChange={(e) => formEksekusi.setData('nilai_taksiran', e.target.value)}
-                                                placeholder="Contoh: 1500000"
+                                                onChange={(e) => {
+                                                    formEksekusi.setData({
+                                                        ...formEksekusi.data,
+                                                        harga_lelang: e.target.value,
+                                                        nilai_taksiran: e.target.value,
+                                                    });
+                                                }}
+                                                placeholder="Contoh: 2500000"
                                                 className="w-full text-sm font-mono"
                                             />
                                         </Field>
                                     </div>
                                 )}
 
+                                <Field
+                                    label="Catatan Tindak Lanjut / Kerusakan (opsional)"
+                                    error={formEksekusi.errors.catatan_tindak_lanjut}
+                                >
+                                    <textarea
+                                        rows={2}
+                                        value={formEksekusi.data.catatan_tindak_lanjut}
+                                        onChange={(e) => formEksekusi.setData('catatan_tindak_lanjut', e.target.value)}
+                                        placeholder="Tuliskan keterangan tindak lanjut Fakultas..."
+                                        className="w-full rounded-md border-line text-xs shadow-xs focus:border-brand-500 focus:ring-brand-500"
+                                    />
+                                </Field>
+
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <Field
-                                        label="Tanggal Efektif Eksekusi *"
+                                        label="Tanggal Efektif Tindak Lanjut *"
                                         wajib
                                         error={formEksekusi.errors.tanggal_penghapusan}
                                     >
@@ -697,20 +675,20 @@ export default function PenghapusanIndex({
                                     </Field>
 
                                     <Field
-                                        label="Nomor SK / Penetapan Rektorat (opsional)"
+                                        label="Nomor Referensi Surat / SK (opsional)"
                                         error={formEksekusi.errors.nomor_persetujuan_rektor}
                                     >
                                         <TextInput
                                             value={formEksekusi.data.nomor_persetujuan_rektor}
                                             onChange={(e) => formEksekusi.setData('nomor_persetujuan_rektor', e.target.value)}
-                                            placeholder="Contoh: 142/UN16.R/HK.02/2026"
+                                            placeholder="Contoh: 142/UN16.15/TU/2026"
                                             className="w-full text-sm"
                                         />
                                     </Field>
                                 </div>
 
                                 <Field
-                                    label="Unggah Berkas SK / BAST / Berita Acara Eksekusi (opsional)"
+                                    label="Unggah Dokumen Pendukung / Berita Acara (opsional)"
                                     error={formEksekusi.errors.dokumen_sk}
                                 >
                                     <input
@@ -719,18 +697,14 @@ export default function PenghapusanIndex({
                                         onChange={(e) => formEksekusi.setData('dokumen_sk', e.target.files[0] || null)}
                                         className="w-full text-xs text-ink-600 file:mr-3 file:rounded file:border-0 file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-50"
                                     />
-                                    <p className="mt-1 text-[11px] text-ink-500">
-                                        Format PDF, JPG, atau PNG (maks 5MB). Berkas akan disimpan sebagai dokumen pendukung resmi penghapusan.
-                                    </p>
                                 </Field>
                             </div>
 
-                            {/* Peringatan Dampak Master Aset */}
-                            <Alert nada="bahaya">
+                            <Alert nada="info">
                                 <div className="text-xs">
-                                    <p className="font-bold">Konfirmasi Perubahan Status Master Aset:</p>
+                                    <p className="font-bold">Ringkasan Perubahan Status Aset:</p>
                                     <p className="mt-1">
-                                        Setelah formulir ini disimpan, status seluruh unit aset pada usulan ini ({((pengajuanEksekusi.item_penghapusan || pengajuanEksekusi.itemPenghapusan || []).length)} unit) akan diubah menjadi <span className="font-bold">Dihapuskan</span>, kondisi diubah menjadi <span className="font-bold">Rusak Berat</span>, dan penempatan aktif ruangan akan ditutup secara permanen.
+                                        Penempatan aktif aset di Departemen asal akan ditutup karena barang dikembalikan ke Fakultas, dan status aset diperbarui sesuai tindak lanjut yang dipilih (<strong>{formEksekusi.data.jalur_penghapusan.replace('_', ' ')}</strong>).
                                     </p>
                                 </div>
                             </Alert>

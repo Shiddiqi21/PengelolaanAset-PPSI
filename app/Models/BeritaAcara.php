@@ -16,16 +16,38 @@ class BeritaAcara extends Model
         'id_pengajuan',
         'id_penerimaan',
         'id_dokumen',
+        'id_pembuat',
         'nomor_bast',
         'jenis_bast',
+        'judul_bast',
+        'format_template',
+        'status',
         'tanggal_bast',
         'pihak_pertama',
+        'pihak_pertama_nip',
+        'pihak_pertama_jabatan',
+        'pihak_pertama_unit',
+        'pihak_pertama_selaku',
         'pihak_kedua',
+        'pihak_kedua_nip',
+        'pihak_kedua_jabatan',
+        'pihak_kedua_unit',
+        'pihak_kedua_selaku',
+        'keterangan',
+        'dasar_hukum',
+        'ketentuan',
+        'tampilkan_mengetahui',
+        'mengetahui_nama',
+        'mengetahui_nip',
+        'mengetahui_jabatan',
     ];
 
     protected function casts(): array
     {
-        return ['tanggal_bast' => 'date'];
+        return [
+            'tanggal_bast' => 'date',
+            'tampilkan_mengetahui' => 'boolean',
+        ];
     }
 
     public function pengajuan()

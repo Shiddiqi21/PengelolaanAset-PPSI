@@ -9,7 +9,9 @@ use App\Models\BeritaAcaraItem;
 use App\Models\Dokumen;
 use App\Models\PenerimaanAset;
 use App\Models\Pengajuan;
+use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Support\PeranNama;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -22,29 +24,67 @@ use Inertia\Response;
 
 class BastController extends Controller
 {
+    private const DASAR_HUKUM_DEFAULT = 'Berdasarkan Peraturan Rektor Nomor 10 Tahun 2023 tentang Pengelolaan Kekayaan Berupa Barang Milik Universitas Andalas.';
+
     /**
-     * Tampilkan meja kerja Pembuatan dan Arsip BAST (Figma 12 & KF-16).
+     * Tampilkan meja kerja Pembuatan dan Arsip BAST fleksibel untuk seluruh kondisi siklus aset.
      */
     public function index(Request $request): Response
     {
         Carbon::setLocale('id');
 
-        // 1. Query Daftar BAST
+        $pejabatDefault = $this->ambilPejabatDefault();
+        $wadek2 = $pejabatDefault['wadek2'];
+        $dekan = $pejabatDefault['dekan'];
+
+        $daftarPejabat = User::query()
+            ->where('is_aktif', true)
+            ->with(['peran', 'unit'])
+            ->orderBy('nama_lengkap')
+            ->get()
+            ->map(function (User $u) {
+                $jabatan = $u->peran?->nama_peran ?? 'Pegawai/Dosen';
+                if ($u->isWadek2()) {
+                    $jabatan = 'Wakil Dekan II';
+                } elseif ($u->isDekan()) {
+                    $jabatan = 'Dekan Fakultas Teknologi Informasi';
+                } elseif ($u->hasRole('pemohon') && $u->unit) {
+                    $jabatan = 'Ketua ' . $u->unit->nama_unit;
+                } elseif ($u->hasRole('kepala-kantor')) {
+                    $jabatan = 'Kepala Kantor Fakultas Teknologi Informasi';
+                } elseif ($u->isKasiAset()) {
+                    $jabatan = 'Kasi Keuangan dan Aset';
+                }
+
+                return [
+                    'id_pengguna' => $u->id_pengguna,
+                    'nama' => $u->nama_lengkap,
+                    'nip' => $u->nip ?? '',
+                    'jabatan' => $jabatan,
+                    'unit' => $u->unit
+                        ? "{$u->unit->nama_unit} — Fakultas Teknologi Informasi Universitas Andalas"
+                        : 'Fakultas Teknologi Informasi Universitas Andalas',
+                    'peran' => $u->peran?->nama_peran ?? '',
+                ];
+            })
+            ->values();
+
         $queryBast = BeritaAcara::query()
             ->with([
                 'items.aset',
                 'penerimaan.vendor',
                 'penerimaan.pengajuan.pemohon.unit',
                 'pengajuan.pemohon.unit',
+                'pengajuan.itemPenghapusan',
                 'dokumen.pengunggah',
                 'pembuat',
             ]);
 
-        // Filter pencarian
         if ($request->filled('q')) {
             $q = trim($request->q);
             $queryBast->where(function ($sub) use ($q) {
                 $sub->where('nomor_bast', 'like', "%{$q}%")
+                    ->orWhere('judul_bast', 'like', "%{$q}%")
                     ->orWhere('pihak_pertama', 'like', "%{$q}%")
                     ->orWhere('pihak_kedua', 'like', "%{$q}%")
                     ->orWhere('keterangan', 'like', "%{$q}%")
@@ -54,17 +94,20 @@ class BastController extends Controller
             });
         }
 
-        // Filter jenis BAST
         if ($request->filled('jenis') && $request->jenis !== 'semua') {
-            $queryBast->where('jenis_bast', $request->jenis);
+            if ($request->jenis === 'penjualan') {
+                $queryBast->whereIn('jenis_bast', ['penjualan', 'lelang']);
+            } elseif ($request->jenis === 'pengembalian') {
+                $queryBast->whereIn('jenis_bast', ['pengembalian', 'penghapusan']);
+            } else {
+                $queryBast->where('jenis_bast', $request->jenis);
+            }
         }
 
-        // Filter tahun
         if ($request->filled('tahun') && $request->tahun !== 'semua') {
             $queryBast->whereYear('tanggal_bast', (int) $request->tahun);
         }
 
-        // Filter status
         if ($request->filled('status') && $request->status !== 'semua') {
             $queryBast->where('status', $request->status);
         }
@@ -73,45 +116,147 @@ class BastController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // 2. Daftar Transaksi Siap Dibuatkan BAST (Belum ada BAST)
-        // a. Penerimaan yang belum memiliki BAST
-        $penerimaanSiap = PenerimaanAset::query()
+        // 2A. Penerimaan Pengadaan & Penerimaan Hibah Langsung yang belum memiliki BAST
+        $semuaPenerimaanSiap = PenerimaanAset::query()
             ->whereDoesntHave('beritaAcara')
             ->with([
                 'pengajuan.pemohon.unit',
                 'vendor',
                 'itemPenerimaan.itemPengadaan.kategori',
+                'itemPenerimaan.kategori',
+                'itemPenerimaan.aset',
             ])
             ->orderByDesc('id_penerimaan')
-            ->get()
-            ->map(function (PenerimaanAset $pen) {
-                return [
-                    'jenis' => 'penerimaan',
-                    'id_referensi' => $pen->id_penerimaan,
-                    'nomor_referensi' => $pen->nomor_nota,
-                    'label' => "Penerimaan: {$pen->nomor_nota} — Vendor: " . ($pen->vendor?->nama_vendor ?? '-'),
-                    'id_pengajuan' => $pen->id_pengajuan,
-                    'tanggal' => $pen->tanggal_terima?->toDateString(),
-                    'pihak_pertama_default' => $pen->vendor ? "{$pen->vendor->nama_vendor} (Pemasok / Vendor)" : 'Pejabat Pengadaan / Rekanan Vendor',
-                    'pihak_kedua_default' => 'Tim Pengelola BMN & Aset Fakultas Teknologi Informasi Universitas Andalas',
-                    'keterangan_default' => "Penerimaan pengadaan aset melalui Nota Penerimaan {$pen->nomor_nota}",
-                    'items' => $pen->itemPenerimaan->map(function ($it) {
-                        return [
-                            'id_aset' => null,
-                            'kode_aset' => '',
-                            'nama_barang' => $it->itemPengadaan?->nama_barang ?? 'Barang Penerimaan',
-                            'spesifikasi' => $it->itemPengadaan?->spesifikasi ?? '-',
-                            'nomor_seri' => '',
-                            'jumlah' => $it->jumlah_diterima ?? 1,
+            ->get();
+
+        $formatItemPenerimaan = function (PenerimaanAset $pen) {
+            $baris = [];
+            $tahunTerima = $pen->tanggal_terima ? $pen->tanggal_terima->format('Y') : date('Y');
+
+            foreach ($pen->itemPenerimaan as $it) {
+                $namaBarang = $it->nama_barang ?: ($it->itemPengadaan?->nama_barang ?? 'Barang Penerimaan');
+                $spesifikasi = $it->spesifikasi_diterima ?: ($it->itemPengadaan?->spesifikasi ?? '-');
+                $hargaEst = $it->harga_satuan
+                    ?? ($it->itemPengadaan && $it->itemPengadaan->jumlah > 0
+                        ? round((float) $it->itemPengadaan->estimasi_anggaran / $it->itemPengadaan->jumlah, 2)
+                        : null);
+
+                if ($it->aset && $it->aset->count() > 0) {
+                    foreach ($it->aset as $asetUnit) {
+                        $baris[] = [
+                            'id_aset' => $asetUnit->id_aset,
+                            'kode_aset' => $asetUnit->kode_aset ?? '',
+                            'nama_barang' => $asetUnit->nama_barang ?: $namaBarang,
+                            'spesifikasi' => $spesifikasi,
+                            'nomor_seri' => $asetUnit->nomor_seri ?? '',
+                            'tahun_pembuatan' => (string) ($asetUnit->tahun_perolehan ?? $tahunTerima),
+                            'tahun_perolehan' => (string) ($asetUnit->tahun_perolehan ?? $tahunTerima),
+                            'nilai_perolehan' => $asetUnit->harga_perolehan ?? $hargaEst ?? '',
+                            'jumlah' => 1,
                             'satuan' => 'unit',
-                            'kondisi' => 'baik',
+                            'kondisi' => $asetUnit->kondisi ?? 'baik',
                             'keterangan' => $it->catatan_kekurangan,
                         ];
-                    }),
+                    }
+                } else {
+                    $baris[] = [
+                        'id_aset' => null,
+                        'kode_aset' => '',
+                        'nama_barang' => $namaBarang,
+                        'spesifikasi' => $spesifikasi,
+                        'nomor_seri' => '',
+                        'tahun_pembuatan' => $tahunTerima,
+                        'tahun_perolehan' => $tahunTerima,
+                        'nilai_perolehan' => $hargaEst ?? '',
+                        'jumlah' => $it->jumlah_diterima ?? 1,
+                        'satuan' => 'unit',
+                        'kondisi' => 'baik',
+                        'keterangan' => $it->catatan_kekurangan,
+                    ];
+                }
+            }
+
+            return $baris;
+        };
+
+        // Serah terima barang pengadaan: Default sesuai SOP FTI (Wadek II → Pemohon / Ketua Departemen)
+        $penerimaanPengadaanSiap = $semuaPenerimaanSiap
+            ->filter(fn (PenerimaanAset $pen) => ($pen->jenis_penerimaan ?? 'pengadaan') !== 'hibah')
+            ->values()
+            ->map(function (PenerimaanAset $pen) use ($formatItemPenerimaan, $wadek2) {
+                $tanpaVendor = ! $pen->vendor;
+                $sumberLabel = $pen->vendor?->nama_vendor ?? ($pen->pemberi_barang ?: 'Tanpa Vendor');
+                $metodeInfo = $pen->metode_perolehan ? " • Metode: {$pen->metode_perolehan}" : '';
+                $pemohon = $pen->pengajuan?->pemohon;
+                $unitPemohon = $pemohon?->unit?->nama_unit;
+
+                return [
+                    'jenis' => 'penerimaan',
+                    'format_template' => 'serah_terima',
+                    'judul_default' => 'BERITA ACARA SERAH TERIMA (BAST)',
+                    'ref_tipe' => 'penerimaan',
+                    'id_referensi' => 'pen-' . $pen->id_penerimaan,
+                    'id_penerimaan' => $pen->id_penerimaan,
+                    'id_pengajuan' => $pen->id_pengajuan,
+                    'tanpa_vendor' => $tanpaVendor,
+                    'nomor_referensi' => $pen->nomor_nota,
+                    'label' => "Serah Terima Pengadaan: {$pen->nomor_nota} — {$sumberLabel}{$metodeInfo}",
+                    'tanggal' => $pen->tanggal_terima?->toDateString(),
+                    'pihak_pertama_default' => $wadek2['nama'],
+                    'pihak_pertama_nip_default' => $wadek2['nip'],
+                    'pihak_pertama_jabatan_default' => $wadek2['jabatan'],
+                    'pihak_pertama_unit_default' => $wadek2['unit'],
+                    'pihak_pertama_selaku_default' => 'Penanggung Jawab Barang Milik UNAND',
+                    'pihak_kedua_default' => $pemohon?->nama_lengkap ?? '',
+                    'pihak_kedua_nip_default' => $pemohon?->nip ?? '',
+                    'pihak_kedua_jabatan_default' => $unitPemohon ? "Ketua {$unitPemohon}" : 'Pemohon / Unit Penerima',
+                    'pihak_kedua_unit_default' => 'Fakultas Teknologi Informasi Universitas Andalas',
+                    'pihak_kedua_selaku_default' => 'Pemegang/Pengguna Barang Milik UNAND',
+                    'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
+                    'keterangan_default' => "Serah terima barang pengadaan (Nota {$pen->nomor_nota})"
+                        . ($pen->metode_perolehan ? " — Metode Perolehan: {$pen->metode_perolehan}" : ''),
+                    'items' => $formatItemPenerimaan($pen),
                 ];
             });
 
-        // b. Mutasi selesai yang belum memiliki BAST
+        // Barang Hibah Masuk: Pemberi Hibah (Pihak Pertama) → Wakil Dekan II (Pihak Kedua / Penerima)
+        $hibahMasukSiap = $semuaPenerimaanSiap
+            ->filter(fn (PenerimaanAset $pen) => ($pen->jenis_penerimaan ?? '') === 'hibah')
+            ->values()
+            ->map(function (PenerimaanAset $pen) use ($formatItemPenerimaan, $wadek2) {
+                $tanpaVendor = ! $pen->vendor;
+                $pemberi = $pen->vendor?->nama_vendor ?? ($pen->pemberi_barang ?: 'Pemberi Hibah');
+
+                return [
+                    'jenis' => 'hibah',
+                    'format_template' => 'serah_terima',
+                    'judul_default' => 'BERITA ACARA SERAH TERIMA BARANG HIBAH',
+                    'ref_tipe' => 'penerimaan',
+                    'id_referensi' => 'pen-' . $pen->id_penerimaan,
+                    'id_penerimaan' => $pen->id_penerimaan,
+                    'id_pengajuan' => null,
+                    'tanpa_vendor' => $tanpaVendor,
+                    'nomor_referensi' => $pen->nomor_nota,
+                    'label' => "Hibah Masuk (Tanpa Pengajuan): {$pen->nomor_nota} — {$pemberi}",
+                    'tanggal' => $pen->tanggal_terima?->toDateString(),
+                    'pihak_pertama_default' => $pen->vendor?->nama_vendor ?? ($pen->pemberi_barang ?: ''),
+                    'pihak_pertama_nip_default' => '',
+                    'pihak_pertama_jabatan_default' => 'Pemberi Hibah',
+                    'pihak_pertama_unit_default' => $pen->pemberi_barang ?: ($pen->vendor?->nama_vendor ?? ''),
+                    'pihak_pertama_selaku_default' => 'Pihak Pemberi Barang Hibah',
+                    'pihak_kedua_default' => $wadek2['nama'],
+                    'pihak_kedua_nip_default' => $wadek2['nip'],
+                    'pihak_kedua_jabatan_default' => $wadek2['jabatan'],
+                    'pihak_kedua_unit_default' => $wadek2['unit'],
+                    'pihak_kedua_selaku_default' => 'Penanggung Jawab Barang Milik UNAND (Penerima Hibah)',
+                    'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
+                    'keterangan_default' => "Penerimaan langsung barang hibah ({$pen->nomor_nota})"
+                        . ($pen->metode_perolehan ? " — Metode Perolehan: {$pen->metode_perolehan}" : ''),
+                    'items' => $formatItemPenerimaan($pen),
+                ];
+            });
+
+        // 2B. Mutasi selesai yang belum memiliki BAST
         $mutasiSiap = Pengajuan::query()
             ->where('jenis_pengajuan', 'mutasi')
             ->where('status', 'selesai')
@@ -121,7 +266,7 @@ class BastController extends Controller
                 'itemMutasi.aset.kategori',
                 'itemMutasi.ruanganAsal.gedung',
                 'itemMutasi.ruanganTujuan.gedung',
-                'itemMutasi.penanggungJawabTujuan',
+                'itemMutasi.penanggungJawabTujuan.unit',
             ])
             ->orderByDesc('id_pengajuan')
             ->get()
@@ -129,17 +274,31 @@ class BastController extends Controller
                 $itemPertama = $p->itemMutasi->first();
                 $ruanganAsal = $itemPertama?->ruanganAsal?->nama_ruangan ?? $p->pemohon?->unit?->nama_unit ?? 'Unit Asal';
                 $ruanganTujuan = $itemPertama?->ruanganTujuan?->nama_ruangan ?? 'Unit Tujuan';
-                $pjBaru = $itemPertama?->penanggungJawabTujuan?->nama_lengkap ?? 'Penanggung Jawab Baru';
+                $pjBaru = $itemPertama?->penanggungJawabTujuan;
 
                 return [
                     'jenis' => 'mutasi',
-                    'id_referensi' => $p->id_pengajuan,
+                    'format_template' => 'serah_terima',
+                    'judul_default' => 'BERITA ACARA SERAH TERIMA MUTASI ASET',
+                    'ref_tipe' => 'pengajuan',
+                    'id_referensi' => 'peng-' . $p->id_pengajuan,
+                    'id_penerimaan' => null,
+                    'id_pengajuan' => $p->id_pengajuan,
+                    'tanpa_vendor' => true,
                     'nomor_referensi' => $p->nomor_pengajuan,
                     'label' => "Mutasi: {$p->nomor_pengajuan} ({$ruanganAsal} → {$ruanganTujuan})",
-                    'id_pengajuan' => $p->id_pengajuan,
                     'tanggal' => now()->toDateString(),
-                    'pihak_pertama_default' => "{$p->pemohon?->nama_lengkap} ({$ruanganAsal})",
-                    'pihak_kedua_default' => "{$pjBaru} ({$ruanganTujuan})",
+                    'pihak_pertama_default' => $p->pemohon?->nama_lengkap ?? '',
+                    'pihak_pertama_nip_default' => $p->pemohon?->nip ?? '',
+                    'pihak_pertama_jabatan_default' => $p->pemohon?->unit ? "Ketua {$p->pemohon->unit->nama_unit}" : 'Penanggung Jawab Asal',
+                    'pihak_pertama_unit_default' => 'Fakultas Teknologi Informasi Universitas Andalas',
+                    'pihak_pertama_selaku_default' => "Pemegang Barang Asal ({$ruanganAsal})",
+                    'pihak_kedua_default' => $pjBaru?->nama_lengkap ?? '',
+                    'pihak_kedua_nip_default' => $pjBaru?->nip ?? '',
+                    'pihak_kedua_jabatan_default' => 'Penanggung Jawab Penerima',
+                    'pihak_kedua_unit_default' => $ruanganTujuan . ' — Fakultas Teknologi Informasi Universitas Andalas',
+                    'pihak_kedua_selaku_default' => "Pemegang/Pengguna Barang Tujuan ({$ruanganTujuan})",
+                    'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
                     'keterangan_default' => "Pemindahan fisik aset berdasarkan pengajuan mutasi {$p->nomor_pengajuan}",
                     'items' => $p->itemMutasi->map(function ($it) {
                         return [
@@ -147,7 +306,10 @@ class BastController extends Controller
                             'kode_aset' => $it->aset?->kode_aset ?? '',
                             'nama_barang' => $it->aset?->nama_barang ?? 'Aset Mutasi',
                             'spesifikasi' => $it->aset?->spesifikasi ?? '-',
-                            'nomor_seri' => '',
+                            'nomor_seri' => $it->aset?->nomor_seri ?? '',
+                            'tahun_pembuatan' => (string) ($it->aset?->tahun_perolehan ?? ''),
+                            'tahun_perolehan' => (string) ($it->aset?->tahun_perolehan ?? ''),
+                            'nilai_perolehan' => $it->aset?->harga_perolehan ?? '',
                             'jumlah' => 1,
                             'satuan' => 'unit',
                             'kondisi' => $it->aset?->kondisi ?? 'baik',
@@ -157,9 +319,9 @@ class BastController extends Controller
                 ];
             });
 
-        // c. Penghapusan selesai (Hibah / Penjualan) yang belum memiliki BAST
-        $penghapusanSiap = Pengajuan::query()
-            ->where('jenis_pengajuan', 'penghapusan')
+        // 2C. Pengembalian Aset ke Fakultas / Tindak Lanjut (Kadep → Wadek II) & Lelang / Transfer Keluar
+        $pengembalianDanPenghapusanSelesai = Pengajuan::query()
+            ->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
             ->where('status', 'selesai')
             ->whereDoesntHave('beritaAcara')
             ->with([
@@ -168,47 +330,125 @@ class BastController extends Controller
             ])
             ->orderByDesc('id_pengajuan')
             ->get()
-            ->map(function (Pengajuan $p) {
+            ->map(function (Pengajuan $p) use ($wadek2, $dekan) {
                 $itemPertama = $p->itemPenghapusan->first();
-                $jalur = $itemPertama?->jalur_penghapusan ?? 'penghapusan';
-                $isHibah = in_array($jalur, ['hibah_luar', 'hibah', 'sharing_internal'], true);
-                $jenisBast = $isHibah ? 'hibah' : 'penjualan';
-                $penerima = $itemPertama?->pihak_penerima ?? ($isHibah ? 'Instansi / Lembaga Penerima Hibah' : 'Pemenang Lelang / Pembeli');
+                $jalur = $itemPertama?->jalur_penghapusan ?? 'pengembalian';
+                $isHibahKeluar = in_array($jalur, ['hibah_luar', 'hibah', 'sharing_internal'], true);
+                $isLelang = in_array($jalur, ['dilelang', 'penjualan_lelang', 'penjualan'], true);
+
+                $jenisBast = $isHibahKeluar ? 'transfer_keluar' : ($isLelang ? 'penjualan' : 'pengembalian');
+                $unitPengusul = $p->pemohon?->unit?->nama_unit ?? 'Departemen Pengusul';
+                $namaKadep = $p->pemohon?->nama_lengkap ?? '';
+
+                if ($isHibahKeluar) {
+                    $formatTemplate = 'transfer_keluar';
+                    $judulDefault = 'BERITA ACARA TRANSFER KELUAR – TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI';
+                    $p1Nama = $dekan['nama'];
+                    $p1Nip = $dekan['nip'];
+                    $p1Jabatan = $dekan['jabatan'];
+                    $p1Unit = $dekan['unit'];
+                    $p1Selaku = 'Penanggung Jawab Barang Milik UNAND pada Unit Kerja Fakultas Teknologi Informasi';
+                    $p2Nama = $itemPertama?->pihak_penerima ?: '';
+                    $p2Nip = '';
+                    $p2Jabatan = 'Pimpinan / Pengelola Unit Penerima';
+                    $p2Unit = $itemPertama?->pihak_penerima ?: '';
+                    $p2Selaku = 'Pengelola Barang Milik UNAND';
+                    $label = "Transfer Keluar / Hibah Keluar: {$p->nomor_pengajuan}";
+                    $ketDefault = "Transfer keluar / pelepasan aset via {$jalur} ({$p->nomor_pengajuan})";
+                } elseif ($isLelang) {
+                    $hargaLelang = $itemPertama?->nilai_penjualan
+                        ? 'Rp ' . number_format((float) $itemPertama->nilai_penjualan, 0, ',', '.')
+                        : '-';
+                    $formatTemplate = 'serah_terima';
+                    $judulDefault = 'BERITA ACARA SERAH TERIMA ASET LELANG';
+                    $p1Nama = $wadek2['nama'];
+                    $p1Nip = $wadek2['nip'];
+                    $p1Jabatan = $wadek2['jabatan'];
+                    $p1Unit = $wadek2['unit'];
+                    $p1Selaku = 'Penanggung Jawab Barang Milik UNAND';
+                    $p2Nama = $itemPertama?->pihak_penerima ?: '';
+                    $p2Nip = '';
+                    $p2Jabatan = 'Pihak Penerima / Pelaksana Lelang';
+                    $p2Unit = '';
+                    $p2Selaku = 'Pihak Penerima Barang Lelang';
+                    $label = "Lelang Aset: {$p->nomor_pengajuan} (Harga Lelang: {$hargaLelang})";
+                    $ketDefault = "Berita acara penetapan lelang aset {$p->nomor_pengajuan} dengan Harga Lelang {$hargaLelang}";
+                } else {
+                    $tindakLanjutLabel = match ($jalur) {
+                        'dihapus' => 'Dihapuskan',
+                        'diperbaiki' => 'Diperbaiki Fakultas',
+                        'disimpan_gudang' => 'Disimpan di Gudang Fakultas',
+                        default => ucfirst(str_replace('_', ' ', $jalur)),
+                    };
+                    $formatTemplate = 'serah_terima';
+                    $judulDefault = 'BERITA ACARA PENGEMBALIAN BARANG MILIK UNAND';
+                    $p1Nama = $namaKadep;
+                    $p1Nip = $p->pemohon?->nip ?? '';
+                    $p1Jabatan = "Ketua {$unitPengusul}";
+                    $p1Unit = 'Fakultas Teknologi Informasi Universitas Andalas';
+                    $p1Selaku = 'Pemegang/Pengguna Barang Milik UNAND';
+                    $p2Nama = $wadek2['nama'];
+                    $p2Nip = $wadek2['nip'];
+                    $p2Jabatan = $wadek2['jabatan'];
+                    $p2Unit = $wadek2['unit'];
+                    $p2Selaku = 'Penanggung Jawab Barang Milik UNAND';
+                    $label = "Pengembalian ke Fakultas: {$p->nomor_pengajuan} ({$tindakLanjutLabel})";
+                    $ketDefault = "Pengembalian aset dari {$unitPengusul} ke Fakultas ({$p->nomor_pengajuan}) — Tindak lanjut: {$tindakLanjutLabel}";
+                }
 
                 return [
                     'jenis' => $jenisBast,
-                    'id_referensi' => $p->id_pengajuan,
-                    'nomor_referensi' => $p->nomor_pengajuan,
-                    'label' => ($isHibah ? 'Hibah: ' : 'Penjualan/Lelang: ') . "{$p->nomor_pengajuan} ({$penerima})",
+                    'format_template' => $formatTemplate,
+                    'judul_default' => $judulDefault,
+                    'ref_tipe' => 'pengajuan',
+                    'id_referensi' => 'peng-' . $p->id_pengajuan,
+                    'id_penerimaan' => null,
                     'id_pengajuan' => $p->id_pengajuan,
+                    'tanpa_vendor' => true,
+                    'nomor_referensi' => $p->nomor_pengajuan,
+                    'label' => $label,
                     'tanggal' => now()->toDateString(),
-                    'pihak_pertama_default' => 'Fakultas Teknologi Informasi Universitas Andalas',
-                    'pihak_kedua_default' => $penerima,
-                    'keterangan_default' => "Penghapusan aset via {$jalur} berdasarkan usulan {$p->nomor_pengajuan}",
+                    'pihak_pertama_default' => $p1Nama,
+                    'pihak_pertama_nip_default' => $p1Nip,
+                    'pihak_pertama_jabatan_default' => $p1Jabatan,
+                    'pihak_pertama_unit_default' => $p1Unit,
+                    'pihak_pertama_selaku_default' => $p1Selaku,
+                    'pihak_kedua_default' => $p2Nama,
+                    'pihak_kedua_nip_default' => $p2Nip,
+                    'pihak_kedua_jabatan_default' => $p2Jabatan,
+                    'pihak_kedua_unit_default' => $p2Unit,
+                    'pihak_kedua_selaku_default' => $p2Selaku,
+                    'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
+                    'keterangan_default' => $ketDefault,
                     'items' => $p->itemPenghapusan->map(function ($it) {
                         return [
                             'id_aset' => $it->id_aset,
                             'kode_aset' => $it->aset?->kode_aset ?? '',
-                            'nama_barang' => $it->aset?->nama_barang ?? 'Aset Dihapuskan',
+                            'nama_barang' => $it->aset?->nama_barang ?? 'Aset',
                             'spesifikasi' => $it->aset?->spesifikasi ?? '-',
-                            'nomor_seri' => '',
+                            'nomor_seri' => $it->aset?->nomor_seri ?? '',
+                            'tahun_pembuatan' => (string) ($it->aset?->tahun_perolehan ?? ''),
+                            'tahun_perolehan' => (string) ($it->aset?->tahun_perolehan ?? ''),
+                            'nilai_perolehan' => $it->nilai_penjualan ?? $it->aset?->harga_perolehan ?? '',
                             'jumlah' => 1,
                             'satuan' => 'unit',
                             'kondisi' => $it->aset?->kondisi ?? 'rusak_berat',
-                            'keterangan' => "Jalur: {$it->jalur_penghapusan}",
+                            'keterangan' => $it->jalur_penghapusan ? "Tindak lanjut: {$it->jalur_penghapusan}" : null,
                         ];
                     }),
                 ];
             });
 
         $transaksiSiapBast = [
-            'penerimaan' => $penerimaanSiap,
+            'penerimaan' => $penerimaanPengadaanSiap,
+            'hibah' => $hibahMasukSiap,
             'mutasi' => $mutasiSiap,
-            'hibah' => $penghapusanSiap->where('jenis', 'hibah')->values(),
-            'penjualan' => $penghapusanSiap->where('jenis', 'penjualan')->values(),
+            'pengembalian' => $pengembalianDanPenghapusanSelesai->where('jenis', 'pengembalian')->values(),
+            'transfer_keluar' => $pengembalianDanPenghapusanSelesai->where('jenis', 'transfer_keluar')->values(),
+            'penjualan' => $pengembalianDanPenghapusanSelesai->where('jenis', 'penjualan')->values(),
+            'manual' => [],
         ];
 
-        // 3. Statistik Dashboard BAST
         $statistik = [
             'total_bast' => BeritaAcara::count(),
             'draf_menunggu' => BeritaAcara::where('status', 'draft')->count(),
@@ -216,12 +456,16 @@ class BastController extends Controller
             'penerimaan' => BeritaAcara::where('jenis_bast', 'penerimaan')->count(),
             'mutasi' => BeritaAcara::where('jenis_bast', 'mutasi')->count(),
             'hibah' => BeritaAcara::where('jenis_bast', 'hibah')->count(),
-            'penjualan' => BeritaAcara::where('jenis_bast', 'penjualan')->count(),
+            'pengembalian' => BeritaAcara::whereIn('jenis_bast', ['pengembalian', 'penghapusan'])->count(),
+            'transfer_keluar' => BeritaAcara::where('jenis_bast', 'transfer_keluar')->count(),
+            'penjualan' => BeritaAcara::whereIn('jenis_bast', ['penjualan', 'lelang'])->count(),
         ];
 
         return Inertia::render('Bast/Index', [
             'daftarBast' => $daftarBast,
             'transaksiSiapBast' => $transaksiSiapBast,
+            'pejabatDefault' => $pejabatDefault,
+            'daftarPejabat' => $daftarPejabat,
             'statistik' => $statistik,
             'filters' => [
                 'q' => $request->input('q', ''),
@@ -240,37 +484,59 @@ class BastController extends Controller
         $user = $request->user();
 
         $bast = DB::transaction(function () use ($request, $user) {
-            $tahun = date('Y');
-            $nomorBast = $this->generateNomorBast($tahun);
+            $tahun = Carbon::parse($request->tanggal_bast)->format('Y');
+            $nomorBast = $request->filled('nomor_bast')
+                ? trim((string) $request->nomor_bast)
+                : $this->generateNomorBast($tahun);
 
-            $idPengajuan = $request->id_pengajuan;
-            $idPenerimaan = $request->id_penerimaan;
+            $idPengajuan = $request->filled('id_pengajuan') ? $request->id_pengajuan : null;
+            $idPenerimaan = $request->filled('id_penerimaan') ? $request->id_penerimaan : null;
 
-            if ($request->jenis_bast === 'penerimaan' && $idPenerimaan && empty($idPengajuan)) {
+            if (in_array($request->jenis_bast, ['penerimaan', 'hibah'], true) && $idPenerimaan && empty($idPengajuan)) {
                 $penerimaan = PenerimaanAset::find($idPenerimaan);
                 $idPengajuan = $penerimaan?->id_pengajuan;
             }
 
+            $formatTemplate = $request->input('format_template')
+                ?: ($request->jenis_bast === 'transfer_keluar' ? 'transfer_keluar' : 'serah_terima');
+
             $bast = new BeritaAcara();
             $bast->nomor_bast = $nomorBast;
             $bast->jenis_bast = $request->jenis_bast;
+            $bast->judul_bast = $request->filled('judul_bast') ? trim((string) $request->judul_bast) : null;
+            $bast->format_template = $formatTemplate;
             $bast->tanggal_bast = Carbon::parse($request->tanggal_bast);
-            $bast->pihak_pertama = $request->pihak_pertama;
-            $bast->pihak_kedua = $request->pihak_kedua;
+
+            $bast->pihak_pertama = trim((string) $request->pihak_pertama);
+            $bast->pihak_pertama_nip = $request->filled('pihak_pertama_nip') ? trim((string) $request->pihak_pertama_nip) : null;
+            $bast->pihak_pertama_jabatan = $request->filled('pihak_pertama_jabatan') ? trim((string) $request->pihak_pertama_jabatan) : null;
+            $bast->pihak_pertama_unit = $request->filled('pihak_pertama_unit') ? trim((string) $request->pihak_pertama_unit) : null;
+            $bast->pihak_pertama_selaku = $request->filled('pihak_pertama_selaku') ? trim((string) $request->pihak_pertama_selaku) : null;
+
+            $bast->pihak_kedua = trim((string) $request->pihak_kedua);
+            $bast->pihak_kedua_nip = $request->filled('pihak_kedua_nip') ? trim((string) $request->pihak_kedua_nip) : null;
+            $bast->pihak_kedua_jabatan = $request->filled('pihak_kedua_jabatan') ? trim((string) $request->pihak_kedua_jabatan) : null;
+            $bast->pihak_kedua_unit = $request->filled('pihak_kedua_unit') ? trim((string) $request->pihak_kedua_unit) : null;
+            $bast->pihak_kedua_selaku = $request->filled('pihak_kedua_selaku') ? trim((string) $request->pihak_kedua_selaku) : null;
+
             $bast->id_pengajuan = $idPengajuan;
             $bast->id_penerimaan = $idPenerimaan;
             $bast->id_dokumen = null;
 
-            // Atribut tambahan via forceFill
             $bast->forceFill([
                 'status' => 'draft',
                 'keterangan' => $request->keterangan,
+                'dasar_hukum' => $request->filled('dasar_hukum') ? trim((string) $request->dasar_hukum) : null,
+                'ketentuan' => $request->filled('ketentuan') ? trim((string) $request->ketentuan) : null,
+                'tampilkan_mengetahui' => (bool) $request->boolean('tampilkan_mengetahui', false),
+                'mengetahui_nama' => $request->filled('mengetahui_nama') ? trim((string) $request->mengetahui_nama) : null,
+                'mengetahui_nip' => $request->filled('mengetahui_nip') ? trim((string) $request->mengetahui_nip) : null,
+                'mengetahui_jabatan' => $request->filled('mengetahui_jabatan') ? trim((string) $request->mengetahui_jabatan) : null,
                 'id_pembuat' => $user->id_pengguna,
             ]);
 
             $bast->save();
 
-            // Simpan rincian unit aset
             foreach ($request->items as $item) {
                 BeritaAcaraItem::create([
                     'id_bast' => $bast->id_bast,
@@ -279,6 +545,11 @@ class BastController extends Controller
                     'nama_barang' => $item['nama_barang'],
                     'spesifikasi' => $item['spesifikasi'] ?? null,
                     'nomor_seri' => $item['nomor_seri'] ?? null,
+                    'tahun_pembuatan' => $item['tahun_pembuatan'] ?? null,
+                    'tahun_perolehan' => $item['tahun_perolehan'] ?? null,
+                    'nilai_perolehan' => isset($item['nilai_perolehan']) && $item['nilai_perolehan'] !== ''
+                        ? (float) $item['nilai_perolehan']
+                        : null,
                     'jumlah' => $item['jumlah'] ?? 1,
                     'satuan' => $item['satuan'] ?? 'unit',
                     'kondisi' => $item['kondisi'] ?? 'baik',
@@ -303,7 +574,7 @@ class BastController extends Controller
     }
 
     /**
-     * Unduh atau cetak dokumen PDF BAST resmi (Langkah 2).
+     * Unduh atau cetak dokumen PDF BAST resmi (Langkah 2) mengikuti standar resmi FTI UNAND.
      */
     public function cetakPdf(Request $request, BeritaAcara $beritaAcara): HttpResponse
     {
@@ -313,6 +584,7 @@ class BastController extends Controller
             'items.aset',
             'penerimaan.vendor',
             'pengajuan.pemohon.unit',
+            'pengajuan.itemPenghapusan',
         ]);
 
         $tanggal = Carbon::parse($beritaAcara->tanggal_bast);
@@ -321,23 +593,62 @@ class BastController extends Controller
         $tanggalHari = $this->terbilang((int) $tanggal->format('d'));
         $namaBulan = $tanggal->translatedFormat('F');
         $tahunTeks = $this->terbilang((int) $tanggal->format('Y'));
-        $tanggalFormatLengkap = $tanggal->translatedFormat('d F Y');
+        $tanggalFormatLengkap = $tanggal->format('j-n-Y');
+        $tanggalIndoPanjang = $tanggal->translatedFormat('d F Y');
 
-        // Teks referensi dokumen
-        $referensiTeks = null;
+        $referensiParts = [];
         if ($beritaAcara->penerimaan) {
-            $referensiTeks = "Nota Penerimaan {$beritaAcara->penerimaan->nomor_nota}";
-        } elseif ($beritaAcara->pengajuan) {
-            $referensiTeks = "Pengajuan {$beritaAcara->pengajuan->nomor_pengajuan}";
+            $referensiParts[] = "Nota / Tanda Terima {$beritaAcara->penerimaan->nomor_nota}";
+            if ($beritaAcara->penerimaan->metode_perolehan) {
+                $referensiParts[] = "Metode Perolehan: {$beritaAcara->penerimaan->metode_perolehan}";
+            }
+        }
+        if ($beritaAcara->pengajuan) {
+            $referensiParts[] = "Pengajuan {$beritaAcara->pengajuan->nomor_pengajuan}";
+            $itemHps = $beritaAcara->pengajuan->itemPenghapusan?->first();
+            if ($itemHps && $itemHps->jalur_penghapusan) {
+                $referensiParts[] = 'Tindak Lanjut: ' . ucfirst(str_replace('_', ' ', $itemHps->jalur_penghapusan));
+                if ($itemHps->nilai_penjualan) {
+                    $referensiParts[] = 'Harga Lelang: Rp ' . number_format((float) $itemHps->nilai_penjualan, 0, ',', '.');
+                }
+            }
+        }
+        $referensiTeks = ! empty($referensiParts) ? implode(' • ', $referensiParts) : null;
+
+        $judulDokumen = $beritaAcara->judul_bast ?: match ($beritaAcara->jenis_bast) {
+            'penerimaan' => 'BERITA ACARA SERAH TERIMA (BAST)',
+            'hibah' => 'BERITA ACARA SERAH TERIMA BARANG HIBAH',
+            'mutasi' => 'BERITA ACARA SERAH TERIMA MUTASI ASET',
+            'pengembalian', 'penghapusan' => 'BERITA ACARA PENGEMBALIAN BARANG MILIK UNAND',
+            'transfer_keluar' => 'BERITA ACARA TRANSFER KELUAR – TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI',
+            'penjualan', 'lelang' => 'BERITA ACARA SERAH TERIMA ASET LELANG',
+            default => 'BERITA ACARA SERAH TERIMA (BAST)',
+        };
+
+        $dasarHukum = $beritaAcara->dasar_hukum ?: self::DASAR_HUKUM_DEFAULT;
+
+        $ketentuanBaris = [];
+        if ($beritaAcara->ketentuan) {
+            $ketentuanBaris = array_values(array_filter(
+                array_map('trim', preg_split('/\r\n|\r|\n/', $beritaAcara->ketentuan)),
+                fn ($line) => $line !== ''
+            ));
         }
 
         $pdf = Pdf::loadView('pdf.bast', [
             'bast' => $beritaAcara,
+            'judulDokumen' => $judulDokumen,
+            'formatTemplate' => $beritaAcara->format_template ?: ($beritaAcara->jenis_bast === 'transfer_keluar' ? 'transfer_keluar' : 'serah_terima'),
+            'dasarHukum' => $dasarHukum,
+            'ketentuanBaris' => $ketentuanBaris,
+            'pejabatDefault' => $this->ambilPejabatDefault(),
             'namaHari' => $namaHari,
-            'tanggalHari' => ucwords($tanggalHari),
+            'tanggalHari' => $tanggalHari,
+            'tanggalAngka' => (int) $tanggal->format('d'),
             'namaBulan' => $namaBulan,
-            'tahunTeks' => ucwords($tahunTeks),
+            'tahunTeks' => $tahunTeks,
             'tanggalFormatLengkap' => $tanggalFormatLengkap,
+            'tanggalIndoPanjang' => $tanggalIndoPanjang,
             'referensiTeks' => $referensiTeks,
         ])->setPaper('a4', 'portrait');
 
@@ -363,7 +674,6 @@ class BastController extends Controller
             $namaSimpan = Str::uuid() . '.' . $file->getClientOriginalExtension();
             $path = $file->storeAs("dokumen/bast/{$beritaAcara->id_bast}", $namaSimpan, 'public');
 
-            // Simpan ke tabel dokumen
             $dokumen = Dokumen::create([
                 'id_pengajuan' => $beritaAcara->id_pengajuan,
                 'id_aset' => $beritaAcara->items->first()?->id_aset,
@@ -374,7 +684,6 @@ class BastController extends Controller
                 'tanggal_unggah' => now(),
             ]);
 
-            // Finalisasi berita acara
             $beritaAcara->id_dokumen = $dokumen->id_dokumen;
             $keteranganLama = $beritaAcara->keterangan;
             $catatanTambahan = $request->catatan_arsip ? " [Arsip: {$request->catatan_arsip}]" : '';
@@ -401,8 +710,38 @@ class BastController extends Controller
     }
 
     /**
-     * Generator nomor BAST unik per tahun berjalan.
+     * Ambil profil resmi Wakil Dekan II & Dekan FTI UNAND dari tabel pengguna (dengan fallback resmi).
+     *
+     * @return array{wadek2: array<string, string>, dekan: array<string, string>}
      */
+    private function ambilPejabatDefault(): array
+    {
+        $userWadek2 = User::query()
+            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_2))
+            ->first();
+
+        $userDekan = User::query()
+            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_1))
+            ->first();
+
+        return [
+            'wadek2' => [
+                'nama' => $userWadek2?->nama_lengkap ?? 'Husnil Kamil, M.T.',
+                'nip' => $userWadek2?->nip ?? '198201182008121002',
+                'jabatan' => 'Wakil Dekan II',
+                'unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+                'selaku' => 'Penanggung Jawab Barang Milik UNAND',
+            ],
+            'dekan' => [
+                'nama' => $userDekan?->nama_lengkap ?? 'Prof. Dr. Lusi Susanti, S.T., M.Eng.',
+                'nip' => $userDekan?->nip ?? '197608152006042040',
+                'jabatan' => 'Dekan Fakultas Teknologi Informasi',
+                'unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+                'selaku' => 'Penanggung Jawab Barang Milik UNAND pada Unit Kerja Fakultas Teknologi Informasi',
+            ],
+        ];
+    }
+
     private function generateNomorBast(string $tahun): string
     {
         $awalan = "BAST-{$tahun}-";
@@ -419,9 +758,6 @@ class BastController extends Controller
         return sprintf('BAST-%s-%04d', $tahun, $urutan);
     }
 
-    /**
-     * Konversi angka ke terbilang Bahasa Indonesia.
-     */
     private function terbilang(int $angka): string
     {
         $angka = abs($angka);

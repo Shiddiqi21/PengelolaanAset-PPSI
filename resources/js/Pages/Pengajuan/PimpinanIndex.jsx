@@ -22,7 +22,8 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu', filters = {} }) {
+export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu', peranPimpinan = 'dekan', filters = {} }) {
+    const isWadek2 = peranPimpinan === 'wadek2';
     const [q, setQ] = useState(filters.q || '');
     const [jenis, setJenis] = useState(filters.jenis || '');
     const isFirstRender = useRef(true);
@@ -94,7 +95,7 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
         {
             judul: 'Estimasi Anggaran',
             render: (b) => (
-                b.jenis_pengajuan === 'mutasi' || b.jenis_pengajuan === 'penghapusan' ? (
+                ['mutasi', 'penghapusan', 'pengembalian'].includes(b.jenis_pengajuan) ? (
                     <span className="text-xs text-ink-400">-</span>
                 ) : (
                     <span className="font-semibold text-brand-700">
@@ -105,7 +106,7 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
         },
         {
             kunci: 'tanggal_rekomendasi',
-            judul: 'Tgl Rekomendasi',
+            judul: isWadek2 ? 'Tgl Keputusan Dekan' : 'Tgl Pengajuan',
             className: 'whitespace-nowrap text-ink-600',
         },
         {
@@ -125,12 +126,16 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
 
     return (
         <AuthenticatedLayout>
-            <Head title="Persetujuan pengajuan — Pimpinan" />
+            <Head title={isWadek2 ? 'Verifikasi pengajuan — Wakil Dekan II' : 'Persetujuan pengajuan — Dekan'} />
 
             <PageHeader
-                breadcrumb={['FTI', 'Persetujuan pengajuan']}
-                judul="Persetujuan pengajuan"
-                deskripsi="Daftar usulan pengadaan, perbaikan, dan mutasi aset yang memerlukan persetujuan pimpinan fakultas."
+                breadcrumb={['FTI', isWadek2 ? 'Verifikasi Wakil Dekan II' : 'Persetujuan Dekan']}
+                judul={isWadek2 ? 'Verifikasi Wakil Dekan II (Pimpinan 2)' : 'Persetujuan Dekan (Pimpinan 1)'}
+                deskripsi={
+                    isWadek2
+                        ? 'Verifikasi diterima atau ditolaknya pengajuan dari Dekan sebelum diteruskan ke Kepala Kantor.'
+                        : 'Tinjau dan setujui pengajuan dari Ketua Departemen untuk diarahkan ke Wakil Dekan II.'
+                }
             />
 
             <div className="space-y-4">
@@ -187,7 +192,7 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Penghapusan</option>
+                            <option value="pengembalian">Pengembalian Aset</option>
                         </SelectInput>
 
                         {(q || jenis) && (

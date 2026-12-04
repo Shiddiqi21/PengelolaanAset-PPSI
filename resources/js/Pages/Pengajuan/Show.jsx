@@ -21,16 +21,30 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-// Langkah-langkah progres pengajuan
+// Langkah-langkah progres pengajuan sesuai alur terbaru:
+// Kadep -> Dekan (Pimpinan 1) -> Wakil Dekan II (Pimpinan 2) -> Kepala Kantor -> Kasi Aset & Operator -> Selesai
 const LANGKAH_STATUS = [
-    { status: ['draft'], label: 'Draf', keterangan: 'Pengajuan dibuat' },
-    { status: ['diajukan'], label: 'Diajukan', keterangan: 'Menunggu pemeriksaan Operator' },
-    { status: ['disetujui_kadep'], label: 'Rekomendasi Kepala Kantor', keterangan: 'Diteruskan ke Pimpinan' },
-    { status: ['disetujui_pimpinan', 'diproses'], label: 'Disetujui Pimpinan', keterangan: 'Sedang diproses' },
-    { status: ['selesai'], label: 'Selesai', keterangan: 'Pengajuan telah selesai' },
+    { status: ['draft'], label: 'Draf Unit', keterangan: 'Ketua Departemen' },
+    { status: ['diajukan'], label: 'Dekan', keterangan: 'Persetujuan Dekan' },
+    { status: ['disetujui_dekan', 'ditolak_dekan'], label: 'Wakil Dekan II', keterangan: 'Verifikasi Wadek II' },
+    { status: ['disetujui_wadek2', 'ditolak_wadek2', 'disetujui_kadep'], label: 'Kepala Kantor', keterangan: 'Konfirmasi Kakan' },
+    { status: ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], label: 'Kasi Aset & Operator', keterangan: 'Disposisi & Eksekusi' },
+    { status: ['selesai'], label: 'Selesai', keterangan: 'Selesai diproses' },
 ];
 
-const STATUS_URUTAN = ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses', 'selesai'];
+const STATUS_INDEKS_MAP = {
+    draft: 0,
+    diajukan: 1,
+    disetujui_dekan: 2,
+    ditolak_dekan: 2,
+    disetujui_wadek2: 3,
+    ditolak_wadek2: 3,
+    disetujui_kadep: 3,
+    diteruskan_kasi: 4,
+    disetujui_pimpinan: 4,
+    diproses: 4,
+    selesai: 5,
+};
 
 function StatusStepper({ status }) {
     const isDitolak = status === 'ditolak';
@@ -41,21 +55,20 @@ function StatusStepper({ status }) {
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bahaya-600 text-white text-xs font-bold">✕</div>
                 <div>
                     <p className="text-sm font-semibold text-bahaya-800">Pengajuan Ditolak</p>
-                    <p className="text-xs text-bahaya-600">Pimpinan telah menolak pengajuan ini. Lihat catatan di riwayat status.</p>
+                    <p className="text-xs text-bahaya-600">Penolakan pengajuan telah dikonfirmasi oleh Kepala Kantor. Lihat catatan pada riwayat status di bawah.</p>
                 </div>
             </div>
         );
     }
 
-    const urutan = STATUS_URUTAN.indexOf(status);
+    const indeksSaatIni = STATUS_INDEKS_MAP[status] ?? 0;
 
     return (
         <div className="relative">
             <div className="flex items-start gap-0">
                 {LANGKAH_STATUS.map((langkah, idx) => {
-                    const indeksLangkah = STATUS_URUTAN.indexOf(langkah.status[0]);
-                    const aktif = langkah.status.includes(status);
-                    const selesai = urutan > indeksLangkah;
+                    const aktif = idx === indeksSaatIni;
+                    const selesai = indeksSaatIni > idx;
                     const isLast = idx === LANGKAH_STATUS.length - 1;
 
                     return (
@@ -259,7 +272,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
     const [dialogKirim, setDialogKirim] = useState(false);
     const [memproses, setMemproses] = useState(false);
 
-    const perluDokumen = ['pengadaan', 'mutasi', 'penghapusan'].includes(pengajuan.jenis_pengajuan);
+    const perluDokumen = ['pengadaan', 'mutasi', 'penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan);
     const belumAdaDokumen = perluDokumen && (!pengajuan.dokumen || pengajuan.dokumen.length === 0);
 
     const totalNilaiPerolehan =
@@ -316,14 +329,16 @@ export default function Show({ pengajuan, modePegawai = false }) {
         pengadaan: 'Rincian kebutuhan aset',
         perbaikan: 'Detail aset yang diperbaiki',
         mutasi: 'Rincian aset yang dimutasi',
-        penghapusan: 'Rincian aset yang dihapuskan',
+        penghapusan: 'Rincian aset yang dikembalikan ke Fakultas',
+        pengembalian: 'Rincian aset yang dikembalikan ke Fakultas',
     }[pengajuan.jenis_pengajuan] ?? 'Rincian item';
 
     const deskripsiItem = {
         pengadaan: `Daftar barang yang diusulkan (${pengajuan.items.length} item).`,
         perbaikan: `Aset yang diajukan perbaikan (${pengajuan.items.length} item).`,
         mutasi: `Aset yang diajukan mutasi (${pengajuan.items.length} item).`,
-        penghapusan: `Aset yang diajukan penghapusan (${pengajuan.items.length} item).`,
+        penghapusan: `Aset yang dikembalikan ke Fakultas (${pengajuan.items.length} item).`,
+        pengembalian: `Aset yang dikembalikan ke Fakultas (${pengajuan.items.length} item).`,
     }[pengajuan.jenis_pengajuan] ?? `${pengajuan.items.length} item`;
 
     return (
@@ -567,10 +582,10 @@ export default function Show({ pengajuan, modePegawai = false }) {
                                 </table>
                             </div>
                         </Card>
-                    ) : pengajuan.jenis_pengajuan === 'penghapusan' ? (
+                    ) : ['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan) ? (
                         <Card
-                            judul="Rincian aset yang diusulkan dihapus"
-                            deskripsi={`Daftar unit aset yang diusulkan untuk dihapus (${pengajuan.items.length} unit).`}
+                            judul="Rincian aset yang dikembalikan ke Fakultas"
+                            deskripsi={`Daftar unit aset yang dikembalikan ke Fakultas untuk tindak lanjut (${pengajuan.items.length} unit).`}
                         >
                             <div className="overflow-x-auto px-4 pb-4">
                                 <table className="min-w-full text-xs">
@@ -733,7 +748,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
                                         </div>
                                     )}
                                 </div>
-                            ) : pengajuan.jenis_pengajuan === 'penghapusan' ? (
+                            ) : ['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan) ? (
                                 <div className="rounded-lg border border-line bg-surface p-4 space-y-2.5">
                                     <div>
                                         <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
@@ -817,8 +832,8 @@ export default function Show({ pengajuan, modePegawai = false }) {
                 }
                 pesan={
                     pengajuan.is_revisi
-                        ? 'Pengajuan yang telah Anda perbaiki akan dikirimkan kembali ke antrean verifikasi Operator Aset Fakultas.'
-                        : 'Setelah dikirimkan, usulan akan masuk ke antrean verifikasi Operator Aset Fakultas dan tidak dapat disunting kembali oleh pemohon.'
+                        ? 'Pengajuan yang telah Anda perbaiki akan dikirimkan kembali langsung ke Dekan (Pimpinan 1).'
+                        : 'Setelah dikirimkan, usulan dari Ketua Departemen langsung masuk ke Dekan (Pimpinan 1), lalu ke Wakil Dekan II, Kepala Kantor, Kasi Aset, dan Operator.'
                 }
                 labelKonfirmasi={pengajuan.is_revisi ? 'Ya, kirim ulang' : 'Ya, kirim pengajuan'}
                 memproses={memproses}

@@ -176,7 +176,7 @@ export default function Edit({
 
     return (
         <AuthenticatedLayout>
-            <Head title={`Edit Usulan Penghapusan ${pengajuan.nomor_pengajuan}`} />
+            <Head title={`Edit Usulan Pengembalian Aset ${pengajuan.nomor_pengajuan}`} />
 
             <PageHeader
                 breadcrumb={['FTI', 'Daftar pengajuan', pengajuan.nomor_pengajuan, 'Edit']}

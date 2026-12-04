@@ -24,7 +24,9 @@ import { useEffect, useRef, useState } from 'react';
 const TAB_STATUS = [
     { nilai: '', label: 'Semua aset' },
     { nilai: 'aktif', label: 'Aktif' },
-    { nilai: 'dalam_perbaikan', label: 'Dalam pemeliharaan' },
+    { nilai: 'dalam_perbaikan', label: 'Dalam perbaikan' },
+    { nilai: 'disimpan_gudang', label: 'Gudang Fakultas' },
+    { nilai: 'dilelang', label: 'Dilelang' },
     { nilai: 'dihapus', label: 'Dihapus' },
 ];
 

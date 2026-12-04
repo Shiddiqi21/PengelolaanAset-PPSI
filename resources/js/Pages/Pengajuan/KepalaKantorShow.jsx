@@ -1,3 +1,4 @@
+import DangerButton from '@/Components/DangerButton';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Alert from '@/Components/ui/Alert';
@@ -22,8 +23,12 @@ function formatRupiah(angka) {
 }
 
 export default function KepalaKantorShow({ pengajuan }) {
+    const diterimaWadek2 = pengajuan.status === 'disetujui_wadek2';
+    const ditolakWadek2 = pengajuan.status === 'ditolak_wadek2';
+    const bisaDiproses = diterimaWadek2 || ditolakWadek2;
+
     const formRekomendasi = useForm({
-        keputusan: 'rekomendasikan',
+        keputusan: diterimaWadek2 ? 'teruskan_kasi' : 'kembalikan',
         catatan: '',
     });
 
@@ -35,7 +40,7 @@ export default function KepalaKantorShow({ pengajuan }) {
     };
 
     const timelineItems = pengajuan.riwayat.map((r) => {
-        const isSelesai = ['disetujui_pimpinan', 'selesai', 'disetujui_kadep'].includes(r.status_baru);
+        const isSelesai = ['disetujui_dekan', 'disetujui_wadek2', 'diteruskan_kasi', 'disetujui_pimpinan', 'selesai'].includes(r.status_baru);
 
         return {
             ikon: isSelesai ? 'selesai' : 'jadwal',
@@ -44,9 +49,6 @@ export default function KepalaKantorShow({ pengajuan }) {
             waktu: r.waktu,
         };
     });
-
-    const sudahDiverifikasiOperator = Boolean(pengajuan.sudah_diverifikasi_operator);
-    const bisaDiproses = pengajuan.status === 'diajukan' && sudahDiverifikasiOperator;
 
     const totalNilaiPerolehan =
         pengajuan.total_nilai_perolehan ||
@@ -176,10 +178,10 @@ export default function KepalaKantorShow({ pengajuan }) {
                                 </table>
                             </div>
                         </Card>
-                    ) : pengajuan.jenis_pengajuan === 'penghapusan' ? (
+                    ) : ['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan) ? (
                         <Card
-                            judul="Rincian aset yang diusulkan dihapus"
-                            deskripsi={`Daftar unit aset yang diusulkan untuk dihapus (${pengajuan.items.length} unit).`}
+                            judul="Rincian aset yang dikembalikan ke Fakultas"
+                            deskripsi={`Daftar unit aset yang dikembalikan ke Fakultas (${pengajuan.items.length} unit).`}
                         >
                             <div className="overflow-x-auto px-4 pb-4">
                                 <table className="min-w-full text-xs">
@@ -438,120 +440,170 @@ export default function KepalaKantorShow({ pengajuan }) {
                         </Card>
                     )}
 
-                    {/* 4. Formulir Rekomendasi Kepala Kantor */}
+                    {/* 4. Formulir Konfirmasi Kepala Kantor */}
                     {bisaDiproses ? (
                         <Card
-                            judul="Formulir verifikasi operasional & rekomendasi"
-                            deskripsi="Tentukan apakah usulan direkomendasikan ke Pimpinan atau dikembalikan untuk revisi."
+                            judul="Formulir Konfirmasi Kepala Kantor"
+                            deskripsi={
+                                diterimaWadek2
+                                    ? 'Pengajuan ini telah disetujui Dekan dan diverifikasi diterima oleh Wakil Dekan II. Konfirmasi untuk diteruskan ke Kasi Aset atau kembalikan ke Ketua Departemen jika perlu revisi administrasi.'
+                                    : 'Pengajuan ini ditolak atau diminta revisi oleh Dekan / Wakil Dekan II. Kepala Kantor bertugas mengonfirmasi pengembalian revisi atau penolakan final kepada Ketua Departemen.'
+                            }
                         >
                             <form onSubmit={handleKirimRekomendasi}>
                                 <IsiKartu className="space-y-4">
-                                    <Field label="Keputusan verifikasi">
-                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                            <label
-                                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
-                                                    formRekomendasi.data.keputusan === 'rekomendasikan'
-                                                        ? 'border-brand-600 bg-brand-50/50'
-                                                        : 'border-line hover:bg-surface'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="keputusan"
-                                                    value="rekomendasikan"
-                                                    checked={
-                                                        formRekomendasi.data.keputusan ===
-                                                        'rekomendasikan'
-                                                    }
-                                                    onChange={(e) =>
-                                                        formRekomendasi.setData(
-                                                            'keputusan',
-                                                            e.target.value
-                                                        )
-                                                    }
-                                                    className="mt-0.5 text-brand-600 focus:ring-brand-600"
-                                                />
-                                                <div>
-                                                    <p className="text-sm font-semibold text-ink-900">
-                                                        Rekomendasikan ke Pimpinan
-                                                    </p>
-                                                    <p className="mt-0.5 text-xs text-ink-500">
-                                                        Usulan sesuai RKT dan siap diputuskan Pimpinan.
-                                                    </p>
-                                                </div>
-                                            </label>
+                                    <Field label="Tindakan konfirmasi Kepala Kantor">
+                                        {diterimaWadek2 ? (
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                <label
+                                                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
+                                                        formRekomendasi.data.keputusan === 'teruskan_kasi'
+                                                            ? 'border-brand-600 bg-brand-50/50'
+                                                            : 'border-line hover:bg-surface'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="keputusan"
+                                                        value="teruskan_kasi"
+                                                        checked={formRekomendasi.data.keputusan === 'teruskan_kasi'}
+                                                        onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
+                                                        className="mt-0.5 text-brand-600 focus:ring-brand-600"
+                                                    />
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-ink-900">
+                                                            Konfirmasi & Teruskan ke Kasi Aset
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs text-ink-500">
+                                                            Teruskan pengajuan yang diterima ke Kasi Aset untuk didisposisikan ke Operator.
+                                                        </p>
+                                                    </div>
+                                                </label>
 
-                                            <label
-                                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
-                                                    formRekomendasi.data.keputusan === 'kembalikan'
-                                                        ? 'border-warn-700 bg-warn-50/50'
-                                                        : 'border-line hover:bg-surface'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="keputusan"
-                                                    value="kembalikan"
-                                                    checked={
-                                                        formRekomendasi.data.keputusan ===
-                                                        'kembalikan'
-                                                    }
-                                                    onChange={(e) =>
-                                                        formRekomendasi.setData(
-                                                            'keputusan',
-                                                            e.target.value
-                                                        )
-                                                    }
-                                                    className="mt-0.5 text-warn-700 focus:ring-warn-700"
-                                                />
-                                                <div>
-                                                    <p className="text-sm font-semibold text-ink-900">
-                                                        Kembalikan untuk revisi
-                                                    </p>
-                                                    <p className="mt-0.5 text-xs text-ink-500">
-                                                        Memerlukan penyesuaian anggaran atau spesifikasi.
-                                                    </p>
-                                                </div>
-                                            </label>
-                                        </div>
+                                                <label
+                                                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
+                                                        formRekomendasi.data.keputusan === 'kembalikan'
+                                                            ? 'border-warn-700 bg-warn-50/50'
+                                                            : 'border-line hover:bg-surface'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="keputusan"
+                                                        value="kembalikan"
+                                                        checked={formRekomendasi.data.keputusan === 'kembalikan'}
+                                                        onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
+                                                        className="mt-0.5 text-warn-700 focus:ring-warn-700"
+                                                    />
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-ink-900">
+                                                            Kembalikan Revisi ke Ketua Departemen
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs text-ink-500">
+                                                            Kembalikan ke draf unit untuk dilengkapi/direvisi.
+                                                        </p>
+                                                    </div>
+                                                </label>
+                                            </div>
+                                        ) : (
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                <label
+                                                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
+                                                        formRekomendasi.data.keputusan === 'kembalikan'
+                                                            ? 'border-warn-700 bg-warn-50/50'
+                                                            : 'border-line hover:bg-surface'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="keputusan"
+                                                        value="kembalikan"
+                                                        checked={formRekomendasi.data.keputusan === 'kembalikan'}
+                                                        onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
+                                                        className="mt-0.5 text-warn-700 focus:ring-warn-700"
+                                                    />
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-ink-900">
+                                                            Kembalikan ke Ketua Departemen (Revisi)
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs text-ink-500">
+                                                            Ketua Departemen dapat memperbaiki dan mengajukan ulang usulan.
+                                                        </p>
+                                                    </div>
+                                                </label>
+
+                                                <label
+                                                    className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
+                                                        formRekomendasi.data.keputusan === 'konfirmasi_tolak'
+                                                            ? 'border-bahaya-600 bg-bahaya-50/50'
+                                                            : 'border-line hover:bg-surface'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="keputusan"
+                                                        value="konfirmasi_tolak"
+                                                        checked={formRekomendasi.data.keputusan === 'konfirmasi_tolak'}
+                                                        onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
+                                                        className="mt-0.5 text-bahaya-600 focus:ring-bahaya-600"
+                                                    />
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-ink-900">
+                                                            Konfirmasi Penolakan Final
+                                                        </p>
+                                                        <p className="mt-0.5 text-xs text-ink-500">
+                                                            Tutup pengajuan sebagai ditolak sesuai keputusan Pimpinan.
+                                                        </p>
+                                                    </div>
+                                                </label>
+                                            </div>
+                                        )}
                                     </Field>
 
                                     <Field
-                                        label="Catatan rekomendasi / perbaikan"
+                                        label={
+                                            formRekomendasi.data.keputusan === 'teruskan_kasi'
+                                                ? 'Catatan Pengantar ke Kasi Aset (Opsional)'
+                                                : 'Catatan Konfirmasi ke Ketua Departemen (Wajib)'
+                                        }
                                         error={formRekomendasi.errors.catatan}
-                                        petunjuk="Wajib diisi sebagai catatan pertimbangan bagi Pimpinan atau instruksi perbaikan bagi pemohon."
                                     >
                                         <textarea
                                             rows={3}
                                             value={formRekomendasi.data.catatan}
-                                            onChange={(e) =>
-                                                formRekomendasi.setData('catatan', e.target.value)
+                                            onChange={(e) => formRekomendasi.setData('catatan', e.target.value)}
+                                            placeholder={
+                                                formRekomendasi.data.keputusan === 'teruskan_kasi'
+                                                    ? 'Tuliskan catatan pengantar administrasi kepada Kasi Aset...'
+                                                    : 'Sampaikan alasan penolakan atau poin revisi dari Pimpinan kepada Ketua Departemen...'
                                             }
-                                            placeholder="Tuliskan analisis ketersediaan pagu anggaran, kesesuaian rencana kerja tahunan (RKT), serta rekomendasi..."
                                             className="w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
                                         />
                                     </Field>
 
                                     <div className="flex justify-end pt-2">
-                                        <PrimaryButton
-                                            type="submit"
-                                            disabled={formRekomendasi.processing}
-                                        >
-                                            Simpan rekomendasi
-                                        </PrimaryButton>
+                                        {formRekomendasi.data.keputusan === 'konfirmasi_tolak' ? (
+                                            <DangerButton type="submit" disabled={formRekomendasi.processing}>
+                                                Konfirmasi Penolakan ke Ketua Departemen
+                                            </DangerButton>
+                                        ) : (
+                                            <PrimaryButton type="submit" disabled={formRekomendasi.processing}>
+                                                {formRekomendasi.data.keputusan === 'teruskan_kasi'
+                                                    ? 'Teruskan ke Kasi Aset'
+                                                    : 'Kembalikan ke Ketua Departemen'}
+                                            </PrimaryButton>
+                                        )}
                                     </div>
                                 </IsiKartu>
                             </form>
                         </Card>
-                    ) : pengajuan.status === 'diajukan' && !sudahDiverifikasiOperator ? (
+                    ) : ['diajukan', 'disetujui_dekan', 'ditolak_dekan'].includes(pengajuan.status) ? (
                         <Alert nada="peringatan">
-                            Pengajuan ini belum diverifikasi kelengkapan berkasnya oleh Operator Aset Fakultas. Form rekomendasi akan aktif setelah Operator meneruskan pengajuan.
+                            Pengajuan ini masih berada pada tahap persetujuan Dekan atau verifikasi Wakil Dekan II. Form konfirmasi Kepala Kantor akan aktif setelah Wakil Dekan II menyelesaikan verifikasi.
                         </Alert>
                     ) : (
                         <Alert nada="info">
-                            Pengajuan ini saat ini berstatus{' '}
-                            <strong>{pengajuan.status_label}</strong> dan tidak memerlukan tindakan
-                            rekomendasi baru dari Kepala Kantor.
+                            Pengajuan ini saat ini berstatus <strong>{pengajuan.status_label}</strong> dan telah dikonfirmasi oleh Kepala Kantor.
                         </Alert>
                     )}
                 </div>
@@ -563,8 +615,8 @@ export default function KepalaKantorShow({ pengajuan }) {
                         judul={
                             pengajuan.jenis_pengajuan === 'mutasi'
                                 ? 'Ringkasan usulan mutasi'
-                                : pengajuan.jenis_pengajuan === 'penghapusan'
-                                ? 'Ringkasan penghapusan'
+                                : ['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan)
+                                ? 'Ringkasan pengembalian'
                                 : 'Ringkasan anggaran'
                         }
                     >
@@ -594,7 +646,7 @@ export default function KepalaKantorShow({ pengajuan }) {
                                         </div>
                                     )}
                                 </div>
-                            ) : pengajuan.jenis_pengajuan === 'penghapusan' ? (
+                            ) : ['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan) ? (
                                 <div className="rounded-lg border border-line bg-surface p-4 space-y-2.5">
                                     <div>
                                         <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-500">
@@ -635,15 +687,24 @@ export default function KepalaKantorShow({ pengajuan }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Hasil Pemeriksaan Operator */}
-                    {pengajuan.catatan_operator && (
-                        <Card judul="Pemeriksaan Operator Aset">
+                    {/* Catatan Dekan & Wakil Dekan II */}
+                    {pengajuan.catatan_dekan && (
+                        <Card judul="Keputusan Dekan (Pimpinan 1)">
                             <IsiKartu>
                                 <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 text-xs leading-relaxed text-ink-900">
-                                    <p className="font-semibold text-brand-800">
-                                        Catatan Verifikasi Berkas:
-                                    </p>
-                                    <p className="mt-1">{pengajuan.catatan_operator}</p>
+                                    <p className="font-semibold text-brand-800">Catatan Dekan:</p>
+                                    <p className="mt-1">{pengajuan.catatan_dekan}</p>
+                                </div>
+                            </IsiKartu>
+                        </Card>
+                    )}
+
+                    {pengajuan.catatan_wadek2 && (
+                        <Card judul="Verifikasi Wakil Dekan II (Pimpinan 2)">
+                            <IsiKartu>
+                                <div className="rounded-lg border border-info-200 bg-info-50 p-4 text-xs leading-relaxed text-ink-900">
+                                    <p className="font-semibold text-info-800">Catatan Wakil Dekan II:</p>
+                                    <p className="mt-1">{pengajuan.catatan_wadek2}</p>
                                 </div>
                             </IsiKartu>
                         </Card>

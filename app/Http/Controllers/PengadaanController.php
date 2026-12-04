@@ -197,7 +197,7 @@ class PengadaanController extends Controller
             return app(MutasiController::class)->edit($request, $pengajuan);
         }
 
-        if ($pengajuan->jenis_pengajuan === 'penghapusan') {
+        if (in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true)) {
             return app(PenghapusanController::class)->edit($request, $pengajuan);
         }
 

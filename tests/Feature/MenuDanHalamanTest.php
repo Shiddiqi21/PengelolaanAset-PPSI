@@ -25,17 +25,24 @@ class MenuDanHalamanTest extends TestCase
             'operator' => [PeranNama::OPERATOR, '/operator', [
                 'Dashboard',
                 'Master aset', 'Lokasi & penanggung jawab', 'Cetak label aset', 'Kartu kendali ruangan',
-                'Pemeriksaan pengajuan', 'Penerimaan aset', 'Mutasi aset', 'Penghapusan aset',
+                'Antrean eksekusi', 'Penerimaan aset', 'Mutasi aset', 'Pengembalian & tindak lanjut',
                 'Perbaikan aset', 'Pemeliharaan',
                 'Arsip BAST', 'Laporan & rekonsiliasi',
                 'Pengguna & hak akses',
             ]],
-            'pimpinan' => [PeranNama::PIMPINAN, '/pimpinan', ['Dashboard', 'Persetujuan pengajuan', 'Laporan aset']],
-            'kepala kantor' => [PeranNama::KEPALA_KANTOR, '/kepala-kantor', ['Dashboard', 'Daftar pengajuan', 'Laporan aset']],
+            'kasi aset' => [PeranNama::KASI_ASET, '/kasi-aset', [
+                'Dashboard',
+                'Monitoring penerimaan', 'Disposisi pengajuan',
+                'Penerimaan aset', 'Mutasi aset', 'Pengembalian & tindak lanjut', 'Perbaikan aset', 'Pemeliharaan',
+                'Master aset', 'Lokasi & penanggung jawab', 'Arsip BAST', 'Laporan & rekonsiliasi',
+            ]],
+            'pimpinan 1 dekan' => [PeranNama::PIMPINAN_1, '/pimpinan', ['Dashboard Dekan', 'Persetujuan Dekan', 'Laporan aset']],
+            'pimpinan 2 wadek ii' => [PeranNama::PIMPINAN_2, '/pimpinan', ['Dashboard Wadek II', 'Verifikasi Wadek II', 'Laporan aset']],
+            'kepala kantor' => [PeranNama::KEPALA_KANTOR, '/kepala-kantor', ['Dashboard', 'Konfirmasi pengajuan', 'Laporan aset']],
             'pemohon' => [PeranNama::PEMOHON, '/pemohon', [
                 'Dashboard',
                 'Daftar aset unit', 'Riwayat perpindahan',
-                'Daftar pengajuan', 'Pengajuan pengadaan', 'Pengajuan perbaikan', 'Pengajuan mutasi', 'Pengajuan penghapusan',
+                'Daftar pengajuan', 'Pengajuan pengadaan', 'Pengajuan perbaikan', 'Pengajuan mutasi', 'Pengajuan pengembalian',
             ]],
             'pegawai' => [PeranNama::PEGAWAI, '/pegawai', ['Dashboard', 'Aset tanggung jawab pribadi', 'Usulan aset ke unit', 'Riwayat pengajuan saya']],
             'teknisi' => [PeranNama::TEKNISI, '/teknisi', ['Dashboard', 'Tugas perbaikan', 'Riwayat pekerjaan']],
@@ -67,7 +74,7 @@ class MenuDanHalamanTest extends TestCase
     {
         $pegawai = $this->akun(PeranNama::PEGAWAI);
 
-        foreach (['/operator', '/pimpinan', '/kepala-kantor', '/pemohon', '/teknisi', '/master-aset', '/pemohon/pengajuan'] as $url) {
+        foreach (['/operator', '/kasi-aset', '/pimpinan', '/kepala-kantor', '/pemohon', '/teknisi', '/master-aset', '/pemohon/pengajuan'] as $url) {
             $this->actingAs($pegawai)->get($url)->assertForbidden();
         }
     }
@@ -130,8 +137,9 @@ class MenuDanHalamanTest extends TestCase
         }
 
         $this->actingAs($this->akun(PeranNama::OPERATOR))->get('/hak-akses')
-            ->assertInertia(fn (Assert $page) => $page->component('HakAkses/Index')->has('peran', 6)
-                ->where('peran.1.menu', ['Dashboard', 'Persetujuan pengajuan', 'Laporan aset']));
+            ->assertInertia(fn (Assert $page) => $page->component('HakAkses/Index')->has('peran', 8)
+                ->where('peran.2.menu', ['Dashboard Dekan', 'Persetujuan Dekan', 'Laporan aset'])
+                ->where('peran.3.menu', ['Dashboard Wadek II', 'Verifikasi Wadek II', 'Laporan aset']));
     }
 
     public function test_guest_is_redirected_to_login(): void
@@ -192,7 +200,7 @@ class MenuDanHalamanTest extends TestCase
                         'Pengajuan pengadaan',
                         'Pengajuan perbaikan',
                         'Pengajuan mutasi',
-                        'Pengajuan penghapusan',
+                        'Pengajuan pengembalian',
                     ], true))
                     ->pluck('grup')
                     ->unique()

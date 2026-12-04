@@ -9,11 +9,20 @@ class ItemPenerimaan extends Model
     public $timestamps = false;
 
     protected $table = 'item_penerimaan';
+
     protected $primaryKey = 'id_item_penerimaan';
 
     protected $fillable = [
-        'id_penerimaan', 'id_item_pengadaan', 'jumlah_diterima',
-        'spesifikasi_diterima', 'hasil_verifikasi', 'catatan_kekurangan',
+        'id_penerimaan',
+        'id_item_pengadaan',
+        'id_kategori',
+        'nama_barang',
+        'merek_tipe',
+        'harga_satuan',
+        'jumlah_diterima',
+        'spesifikasi_diterima',
+        'hasil_verifikasi',
+        'catatan_kekurangan',
     ];
 
     public function penerimaan()
@@ -24,6 +33,11 @@ class ItemPenerimaan extends Model
     public function itemPengadaan()
     {
         return $this->belongsTo(ItemPengadaan::class, 'id_item_pengadaan', 'id_item_pengadaan');
+    }
+
+    public function kategori()
+    {
+        return $this->belongsTo(KategoriAset::class, 'id_kategori', 'id_kategori');
     }
 
     public function aset()

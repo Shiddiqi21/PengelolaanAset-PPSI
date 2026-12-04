@@ -11,7 +11,7 @@ class ArsipkanBastRequest extends FormRequest
     {
         $user = $this->user();
 
-        return $user && ($user->hasRole(PeranNama::OPERATOR) || $user->hasRole('admin'));
+        return $user && ($user->hasAnyRole('operator', 'kasi-aset') || $user->hasRole('admin'));
     }
 
     public function rules(): array

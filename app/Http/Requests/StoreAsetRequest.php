@@ -10,7 +10,7 @@ class StoreAsetRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('operator') ?? false;
+        return $this->user()?->hasAnyRole('operator', 'kasi-aset') ?? false;
     }
 
     protected function prepareForValidation(): void
@@ -52,7 +52,7 @@ class StoreAsetRequest extends FormRequest
             'tahun_perolehan' => ['nullable', 'integer', 'min:1990', 'max:2100'],
             'harga_perolehan' => ['required', 'numeric', 'min:0', 'max:9999999999999.99'],
             'kondisi' => ['required', Rule::in(['baik', 'kurang_baik', 'rusak_berat'])],
-            'status_aset' => ['nullable', Rule::in(['aktif', 'dalam_perbaikan', 'dihapus', 'dimutasi'])],
+            'status_aset' => ['nullable', Rule::in(['aktif', 'dalam_perbaikan', 'dihapus', 'dimutasi', 'disimpan_gudang', 'dilelang'])],
             'id_ruangan' => ['required', 'integer', Rule::exists('ruangan', 'id_ruangan')],
             'id_pengguna_pj' => ['required', 'integer', Rule::exists('pengguna', 'id_pengguna')],
             'keterangan_penempatan' => ['nullable', 'string', 'max:255'],

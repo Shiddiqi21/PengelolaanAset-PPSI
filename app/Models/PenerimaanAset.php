@@ -9,16 +9,31 @@ class PenerimaanAset extends Model
     public $timestamps = false;
 
     protected $table = 'penerimaan_aset';
+
     protected $primaryKey = 'id_penerimaan';
 
     protected $fillable = [
-        'id_pengajuan', 'id_vendor', 'id_verifikator',
-        'tanggal_terima', 'nomor_nota', 'catatan',
+        'id_pengajuan',
+        'id_vendor',
+        'id_verifikator',
+        'jenis_penerimaan',
+        'metode_perolehan',
+        'pemberi_barang',
+        'tanggal_terima',
+        'nomor_nota',
+        'catatan',
+        'status_monitoring_kasi',
+        'catatan_monitoring_kasi',
+        'id_kasi_pemeriksa',
+        'waktu_monitoring_kasi',
     ];
 
     protected function casts(): array
     {
-        return ['tanggal_terima' => 'date'];
+        return [
+            'tanggal_terima' => 'date',
+            'waktu_monitoring_kasi' => 'datetime',
+        ];
     }
 
     public function pengajuan()
@@ -34,6 +49,11 @@ class PenerimaanAset extends Model
     public function verifikator()
     {
         return $this->belongsTo(User::class, 'id_verifikator', 'id_pengguna');
+    }
+
+    public function kasiPemeriksa()
+    {
+        return $this->belongsTo(User::class, 'id_kasi_pemeriksa', 'id_pengguna');
     }
 
     public function itemPenerimaan()

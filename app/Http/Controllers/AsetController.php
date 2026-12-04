@@ -29,7 +29,7 @@ class AsetController extends Controller
     {
         $filter = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:aktif,dalam_perbaikan,dihapus,dimutasi'],
+            'status' => ['nullable', 'in:aktif,dalam_perbaikan,dihapus,dimutasi,disimpan_gudang,dilelang'],
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'integer'],
@@ -1101,7 +1101,7 @@ class AsetController extends Controller
     {
         $filter = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:aktif,dalam_perbaikan,dihapus,dimutasi'],
+            'status' => ['nullable', 'in:aktif,dalam_perbaikan,dihapus,dimutasi,disimpan_gudang,dilelang'],
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'integer'],
@@ -1598,7 +1598,9 @@ class AsetController extends Controller
     {
         return match ($status) {
             'aktif' => 'Aktif',
-            'dalam_perbaikan' => 'Dalam pemeliharaan',
+            'dalam_perbaikan' => 'Dalam perbaikan',
+            'disimpan_gudang' => 'Disimpan di gudang',
+            'dilelang' => 'Dilelang',
             'dimutasi' => 'Dimutasi',
             'dihapus' => 'Dihapus',
             default => '-',
@@ -1610,6 +1612,8 @@ class AsetController extends Controller
         return match ($status) {
             'aktif' => 'sukses',
             'dalam_perbaikan' => 'peringatan',
+            'disimpan_gudang' => 'info',
+            'dilelang' => 'peringatan',
             'dimutasi' => 'info',
             'dihapus' => 'bahaya',
             default => 'netral',

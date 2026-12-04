@@ -5,9 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StorePenerimaanRequest;
 use App\Models\Aset;
 use App\Models\ItemPenerimaan;
+use App\Models\KategoriAset;
 use App\Models\PenerimaanAset;
-use App\Models\Pengajuan;
 use App\Models\PenempatanAset;
+use App\Models\Pengajuan;
 use App\Models\Ruangan;
 use App\Models\User;
 use App\Models\Vendor;
@@ -28,7 +29,7 @@ class PenerimaanController extends Controller
     }
 
     /**
-     * Tampilkan halaman utama verifikasi penerimaan aset dan riwayat verifikasi.
+     * Tampilkan halaman utama verifikasi penerimaan aset (Pengadaan & Barang Hibah Langsung) beserta riwayat.
      */
     public function index(Request $request): Response
     {
@@ -36,7 +37,7 @@ class PenerimaanController extends Controller
 
         $pengajuanList = Pengajuan::query()
             ->where('jenis_pengajuan', 'pengadaan')
-            ->whereIn('status', ['disetujui_pimpinan', 'diproses'])
+            ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'])
             ->with([
                 'pemohon.unit',
                 'itemPengadaan.kategori',
@@ -58,7 +59,6 @@ class PenerimaanController extends Controller
 
                 $pengajuan->total_sisa = $pengajuan->itemPengadaan->sum('sisa_jumlah');
 
-                // Ekstrak perihal, ruangan penempatan, dan penanggung jawab dari pengajuan
                 $perihal = $pengajuan->keterangan ?? '-';
                 if (preg_match('/^Perihal:\s*(.*)$/m', $pengajuan->keterangan ?? '', $mPerihal)) {
                     $perihal = trim($mPerihal[1]);
@@ -83,7 +83,6 @@ class PenerimaanController extends Controller
                     }
                 }
 
-                // Tentukan PJ default: jika ada pengusul awal (Pegawai/Dosen) di riwayat pertama, gunakan dia; jika tidak, gunakan Kepala Unit (id_pemohon)
                 $riwayatPertama = $pengajuan->riwayatStatus->sortBy('id_riwayat_status')->first();
                 $idPjDefault = $riwayatPertama?->id_pengguna ?? $pengajuan->id_pemohon;
                 $namaPjDefault = $riwayatPertama?->pengguna?->nama_lengkap ?? $pengajuan->pemohon?->nama_lengkap;
@@ -103,7 +102,9 @@ class PenerimaanController extends Controller
                 'pengajuan.pemohon.unit',
                 'vendor',
                 'verifikator',
+                'kasiPemeriksa',
                 'itemPenerimaan.itemPengadaan.kategori',
+                'itemPenerimaan.kategori',
                 'itemPenerimaan.aset',
                 'beritaAcara',
             ]);
@@ -112,6 +113,8 @@ class PenerimaanController extends Controller
             $q = trim($request->q);
             $query->where(function ($sub) use ($q) {
                 $sub->where('nomor_nota', 'like', "%{$q}%")
+                    ->orWhere('metode_perolehan', 'like', "%{$q}%")
+                    ->orWhere('pemberi_barang', 'like', "%{$q}%")
                     ->orWhere('catatan', 'like', "%{$q}%")
                     ->orWhereHas('pengajuan', function ($p) use ($q) {
                         $p->where('nomor_pengajuan', 'like', "%{$q}%")
@@ -132,6 +135,10 @@ class PenerimaanController extends Controller
             }
         }
 
+        if ($request->filled('jenis_penerimaan') && in_array($request->jenis_penerimaan, ['pengadaan', 'hibah'], true)) {
+            $query->where('jenis_penerimaan', $request->jenis_penerimaan);
+        }
+
         $riwayatPenerimaan = $query->orderByDesc('tanggal_terima')
             ->orderByDesc('id_penerimaan')
             ->paginate(10)
@@ -141,6 +148,10 @@ class PenerimaanController extends Controller
             ->withCount(['penerimaanAset', 'perbaikan', 'pemeliharaan'])
             ->orderBy('nama_vendor')
             ->get(['id_vendor', 'nama_vendor', 'kontak', 'alamat']);
+
+        $daftarKategori = KategoriAset::query()
+            ->orderBy('nama_kategori')
+            ->get(['id_kategori', 'kode_kategori', 'nama_kategori']);
 
         $daftarRuangan = Ruangan::query()
             ->with('gedung')
@@ -155,13 +166,14 @@ class PenerimaanController extends Controller
         $statistik = [
             'menunggu_penerimaan' => Pengajuan::query()
                 ->where('jenis_pengajuan', 'pengadaan')
-                ->where('status', 'disetujui_pimpinan')
+                ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan'])
                 ->count(),
             'dalam_proses' => Pengajuan::query()
                 ->where('jenis_pengajuan', 'pengadaan')
                 ->where('status', 'diproses')
                 ->count(),
             'total_penerimaan' => PenerimaanAset::query()->count(),
+            'total_hibah' => PenerimaanAset::query()->where('jenis_penerimaan', 'hibah')->count(),
             'total_aset_teregistrasi' => Aset::query()
                 ->whereNotNull('id_item_penerimaan')
                 ->count(),
@@ -171,49 +183,66 @@ class PenerimaanController extends Controller
             'daftarPengajuan' => $pengajuanList,
             'riwayatPenerimaan' => $riwayatPenerimaan,
             'daftarVendor' => $daftarVendor,
+            'daftarKategori' => $daftarKategori,
             'daftarRuangan' => $daftarRuangan,
             'daftarPengguna' => $daftarPengguna,
             'statistik' => $statistik,
+            'isKasiAset' => $request->user()->isKasiAset(),
             'filters' => [
                 'q' => $request->input('q', ''),
                 'hasil_verifikasi' => $request->input('hasil_verifikasi', ''),
+                'jenis_penerimaan' => $request->input('jenis_penerimaan', ''),
             ],
         ]);
     }
 
     /**
-     * Simpan hasil verifikasi barang datang dan daftarkan unit aset baru.
+     * Simpan hasil verifikasi penerimaan barang (Pengadaan maupun Barang Hibah langsung tanpa pengajuan)
+     * dan daftarkan unit aset baru.
      */
     public function store(StorePenerimaanRequest $request): RedirectResponse
     {
         $user = $request->user();
+        $isHibah = $request->input('jenis_penerimaan') === 'hibah';
 
-        DB::transaction(function () use ($request, $user) {
-            $pengajuan = Pengajuan::with('itemPengadaan')->lockForUpdate()->findOrFail($request->id_pengajuan);
+        $penerimaanBaru = DB::transaction(function () use ($request, $user, $isHibah) {
+            $pengajuan = null;
+            if (! $isHibah) {
+                $pengajuan = Pengajuan::with('itemPengadaan')->lockForUpdate()->findOrFail($request->id_pengajuan);
 
-            if (!in_array($pengajuan->status, ['disetujui_pimpinan', 'diproses'], true)) {
-                abort(422, 'Pengajuan belum disetujui Pimpinan atau tidak sedang dalam proses penerimaan.');
+                if (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true)) {
+                    abort(422, 'Pengajuan belum didisposisikan atau tidak sedang dalam proses penerimaan.');
+                }
             }
 
+            $statusMonitoringAwal = $user->isKasiAset() ? 'terverifikasi' : 'menunggu';
+
             $penerimaan = PenerimaanAset::create([
-                'id_pengajuan' => $pengajuan->id_pengajuan,
-                'id_vendor' => $request->id_vendor,
+                'id_pengajuan' => $pengajuan?->id_pengajuan,
+                'id_vendor' => $request->filled('id_vendor') ? $request->id_vendor : null,
                 'id_verifikator' => $user->id_pengguna,
+                'jenis_penerimaan' => $isHibah ? 'hibah' : 'pengadaan',
+                'metode_perolehan' => trim((string) $request->metode_perolehan),
+                'pemberi_barang' => $request->filled('pemberi_barang') ? trim((string) $request->pemberi_barang) : null,
                 'tanggal_terima' => $request->tanggal_terima,
                 'nomor_nota' => $request->nomor_nota,
                 'catatan' => $request->catatan,
+                'status_monitoring_kasi' => $statusMonitoringAwal,
+                'id_kasi_pemeriksa' => $user->isKasiAset() ? $user->id_pengguna : null,
+                'waktu_monitoring_kasi' => $user->isKasiAset() ? now() : null,
             ]);
 
             $registrasiAset = $request->boolean('registrasi_aset', true);
             $idRuangan = $request->id_ruangan;
             $idPenggunaPj = $request->id_pengguna_pj;
 
-            // Jika kolom ruangan/PJ tidak diubah manual, gunakan ruangan dan PJ sesuai informasi pada pengajuan
-            if (empty($idRuangan) && preg_match('/^Lokasi Penempatan:\s*([^\s-]+)/m', $pengajuan->keterangan ?? '', $mRuang)) {
-                $idRuangan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
-            }
-            if (empty($idPenggunaPj)) {
-                $idPenggunaPj = $pengajuan->id_pemohon;
+            if (! $isHibah && $pengajuan) {
+                if (empty($idRuangan) && preg_match('/^Lokasi Penempatan:\s*([^\s-]+)/m', $pengajuan->keterangan ?? '', $mRuang)) {
+                    $idRuangan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
+                }
+                if (empty($idPenggunaPj)) {
+                    $idPenggunaPj = $pengajuan->id_pemohon;
+                }
             }
 
             $tahunTerima = date('Y', strtotime($request->tanggal_terima));
@@ -229,12 +258,87 @@ class PenerimaanController extends Controller
                 $lastNumber = (int) $matches[1];
             }
 
+            // ALUR A: PENERIMAAN LANGSUNG BARANG HIBAH (TANPA PENGAJUAN)
+            if ($isHibah) {
+                foreach ($request->items as $itemData) {
+                    $jumlahDiterima = (int) ($itemData['jumlah_diterima'] ?? 1);
+                    $hasilVerifikasi = $itemData['hasil_verifikasi'] ?? 'sesuai';
+                    $spesifikasiDiterima = $itemData['spesifikasi_diterima'] ?? '-';
+                    $hargaSatuan = isset($itemData['harga_satuan']) ? (float) $itemData['harga_satuan'] : 0.0;
+                    $merekTipe = $itemData['merek_tipe'] ?? null;
+
+                    $itemPenerimaan = ItemPenerimaan::create([
+                        'id_penerimaan' => $penerimaan->id_penerimaan,
+                        'id_item_pengadaan' => null,
+                        'id_kategori' => (int) $itemData['id_kategori'],
+                        'nama_barang' => trim((string) $itemData['nama_barang']),
+                        'merek_tipe' => $merekTipe,
+                        'harga_satuan' => $hargaSatuan,
+                        'jumlah_diterima' => $jumlahDiterima,
+                        'spesifikasi_diterima' => $spesifikasiDiterima,
+                        'hasil_verifikasi' => $hasilVerifikasi,
+                        'catatan_kekurangan' => $itemData['catatan_kekurangan'] ?? null,
+                    ]);
+
+                    if ($registrasiAset && $hasilVerifikasi === 'sesuai' && $jumlahDiterima > 0) {
+                        for ($i = 0; $i < $jumlahDiterima; $i++) {
+                            $lastNumber++;
+                            $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
+                            while (Aset::where('kode_aset', $kodeAset)->exists()) {
+                                $lastNumber++;
+                                $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
+                            }
+
+                            $spesifikasiLengkap = trim($spesifikasiDiterima . "\n[Metode Perolehan: {$penerimaan->metode_perolehan}]");
+
+                            $asetBaru = Aset::create([
+                                'id_kategori' => (int) $itemData['id_kategori'],
+                                'id_item_penerimaan' => $itemPenerimaan->id_item_penerimaan,
+                                'kode_aset' => $kodeAset,
+                                'nama_barang' => trim((string) $itemData['nama_barang']),
+                                'merek_tipe' => $merekTipe,
+                                'nomor_seri' => null,
+                                'spesifikasi' => $spesifikasiLengkap,
+                                'foto_path' => null,
+                                'tahun_perolehan' => (int) $tahunTerima,
+                                'harga_perolehan' => $hargaSatuan,
+                                'kondisi' => 'baik',
+                                'status_aset' => 'aktif',
+                            ]);
+
+                            if (! empty($idRuangan)) {
+                                PenempatanAset::create([
+                                    'id_aset' => $asetBaru->id_aset,
+                                    'id_ruangan' => $idRuangan,
+                                    'id_pengguna_pj' => $idPenggunaPj ?: $user->id_pengguna,
+                                    'id_item_mutasi' => null,
+                                    'tanggal_mulai' => now(),
+                                    'tanggal_selesai' => null,
+                                    'keterangan' => 'Penempatan awal barang hibah ' . $penerimaan->nomor_nota,
+                                ]);
+                            }
+                        }
+                    }
+                }
+
+                ActivityLogger::record(
+                    'penerimaan_hibah',
+                    'penerimaan_aset',
+                    $penerimaan->id_penerimaan,
+                    "Penerimaan langsung barang hibah nota {$penerimaan->nomor_nota} (Metode: {$penerimaan->metode_perolehan})",
+                    $user->id_pengguna
+                );
+
+                return $penerimaan;
+            }
+
+            // ALUR B: PENERIMAAN BERDASARKAN PENGAJUAN PENGADAAN
             $daftarItemPengadaan = $pengajuan->itemPengadaan->keyBy('id_item_pengadaan');
             $adaKekurangan = false;
 
             foreach ($request->items as $itemData) {
                 $itemPengadaan = $daftarItemPengadaan->get($itemData['id_item_pengadaan']);
-                if (!$itemPengadaan) {
+                if (! $itemPengadaan) {
                     continue;
                 }
 
@@ -247,9 +351,16 @@ class PenerimaanController extends Controller
                     $adaKekurangan = true;
                 }
 
+                $hargaSatuan = $itemPengadaan->jumlah > 0
+                    ? (float) $itemPengadaan->estimasi_anggaran / $itemPengadaan->jumlah
+                    : 0;
+
                 $itemPenerimaan = ItemPenerimaan::create([
                     'id_penerimaan' => $penerimaan->id_penerimaan,
                     'id_item_pengadaan' => $itemPengadaan->id_item_pengadaan,
+                    'id_kategori' => $itemPengadaan->id_kategori,
+                    'nama_barang' => $itemPengadaan->nama_barang,
+                    'harga_satuan' => $hargaSatuan,
                     'jumlah_diterima' => $jumlahDiterima,
                     'spesifikasi_diterima' => $spesifikasiDiterima,
                     'hasil_verifikasi' => $hasilVerifikasi,
@@ -257,10 +368,6 @@ class PenerimaanController extends Controller
                 ]);
 
                 if ($registrasiAset && $hasilVerifikasi === 'sesuai' && $jumlahDiterima > 0) {
-                    $hargaSatuan = $itemPengadaan->jumlah > 0
-                        ? (float) $itemPengadaan->estimasi_anggaran / $itemPengadaan->jumlah
-                        : 0;
-
                     for ($i = 0; $i < $jumlahDiterima; $i++) {
                         $lastNumber++;
                         $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
@@ -269,6 +376,8 @@ class PenerimaanController extends Controller
                             $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
                         }
 
+                        $spesifikasiLengkap = trim(($spesifikasiDiterima ?: $itemPengadaan->spesifikasi) . "\n[Metode Perolehan: {$penerimaan->metode_perolehan}]");
+
                         $asetBaru = Aset::create([
                             'id_kategori' => $itemPengadaan->id_kategori,
                             'id_item_penerimaan' => $itemPenerimaan->id_item_penerimaan,
@@ -276,7 +385,7 @@ class PenerimaanController extends Controller
                             'nama_barang' => $itemPengadaan->nama_barang,
                             'merek_tipe' => null,
                             'nomor_seri' => null,
-                            'spesifikasi' => $spesifikasiDiterima ?: $itemPengadaan->spesifikasi,
+                            'spesifikasi' => $spesifikasiLengkap,
                             'foto_path' => null,
                             'tahun_perolehan' => (int) $tahunTerima,
                             'harga_perolehan' => $hargaSatuan,
@@ -284,7 +393,7 @@ class PenerimaanController extends Controller
                             'status_aset' => 'aktif',
                         ]);
 
-                        if (!empty($idRuangan) && !empty($idPenggunaPj)) {
+                        if (! empty($idRuangan) && ! empty($idPenggunaPj)) {
                             PenempatanAset::create([
                                 'id_aset' => $asetBaru->id_aset,
                                 'id_ruangan' => $idRuangan,
@@ -311,12 +420,12 @@ class PenerimaanController extends Controller
                 }
             }
 
-            if ($semuaTerpenuhi && !$adaKekurangan) {
+            if ($semuaTerpenuhi && ! $adaKekurangan) {
                 $this->statusService->ubahStatus(
                     $pengajuan,
                     'selesai',
                     $user->id_pengguna,
-                    'Seluruh barang telah diterima dan diverifikasi lengkap dengan hasil sesuai.'
+                    "Seluruh barang telah diterima (Metode: {$penerimaan->metode_perolehan}) dan diverifikasi lengkap dengan hasil sesuai."
                 );
             } else {
                 $this->statusService->ubahStatus(
@@ -331,13 +440,116 @@ class PenerimaanController extends Controller
                 'verifikasi_penerimaan',
                 'penerimaan_aset',
                 $penerimaan->id_penerimaan,
-                "Verifikasi penerimaan barang nota {$penerimaan->nomor_nota} untuk pengajuan {$pengajuan->nomor_pengajuan}",
+                "Verifikasi penerimaan barang nota {$penerimaan->nomor_nota} untuk pengajuan {$pengajuan->nomor_pengajuan} (Metode: {$penerimaan->metode_perolehan})",
                 $user->id_pengguna
             );
+
+            return $penerimaan;
         });
+
+        $pesanSukses = $isHibah
+            ? "Penerimaan barang hibah ({$penerimaanBaru->nomor_nota}) berhasil disimpan, unit aset telah teregistrasi, dan siap dibuatkan BAST di menu Arsip BAST."
+            : 'Verifikasi penerimaan barang berhasil disimpan dan unit aset baru telah didaftarkan.';
 
         return redirect()
             ->route('penerimaan.index')
-            ->with('status', 'Verifikasi penerimaan barang berhasil disimpan dan unit aset baru telah didaftarkan.');
+            ->with('status', $pesanSukses);
+    }
+
+    /**
+     * Halaman Monitoring Hasil Input Penerimaan Barang khusus Kasi Aset.
+     */
+    public function monitoringKasi(Request $request): Response
+    {
+        $query = PenerimaanAset::query()
+            ->with([
+                'pengajuan.pemohon.unit',
+                'vendor',
+                'verifikator',
+                'kasiPemeriksa',
+                'itemPenerimaan.itemPengadaan.kategori',
+                'itemPenerimaan.kategori',
+                'itemPenerimaan.aset',
+                'beritaAcara',
+            ]);
+
+        if ($request->filled('q')) {
+            $q = trim($request->q);
+            $query->where(function ($sub) use ($q) {
+                $sub->where('nomor_nota', 'like', "%{$q}%")
+                    ->orWhere('metode_perolehan', 'like', "%{$q}%")
+                    ->orWhere('pemberi_barang', 'like', "%{$q}%")
+                    ->orWhereHas('verifikator', fn ($u) => $u->where('nama_lengkap', 'like', "%{$q}%"))
+                    ->orWhereHas('vendor', fn ($v) => $v->where('nama_vendor', 'like', "%{$q}%"))
+                    ->orWhereHas('pengajuan', fn ($p) => $p->where('nomor_pengajuan', 'like', "%{$q}%"));
+            });
+        }
+
+        if ($request->filled('status_monitoring') && in_array($request->status_monitoring, ['menunggu', 'terverifikasi', 'perlu_pengecekan'], true)) {
+            $query->where('status_monitoring_kasi', $request->status_monitoring);
+        }
+
+        if ($request->filled('jenis_penerimaan') && in_array($request->jenis_penerimaan, ['pengadaan', 'hibah'], true)) {
+            $query->where('jenis_penerimaan', $request->jenis_penerimaan);
+        }
+
+        $daftarPenerimaan = $query
+            ->orderByRaw("CASE WHEN status_monitoring_kasi = 'menunggu' THEN 0 ELSE 1 END")
+            ->orderByDesc('tanggal_terima')
+            ->orderByDesc('id_penerimaan')
+            ->paginate(10)
+            ->withQueryString();
+
+        $statistik = [
+            'menunggu' => PenerimaanAset::query()->where('status_monitoring_kasi', 'menunggu')->count(),
+            'terverifikasi' => PenerimaanAset::query()->where('status_monitoring_kasi', 'terverifikasi')->count(),
+            'perlu_pengecekan' => PenerimaanAset::query()->where('status_monitoring_kasi', 'perlu_pengecekan')->count(),
+            'total_hibah' => PenerimaanAset::query()->where('jenis_penerimaan', 'hibah')->count(),
+        ];
+
+        return Inertia::render('KasiAset/MonitoringPenerimaan', [
+            'daftarPenerimaan' => $daftarPenerimaan,
+            'statistik' => $statistik,
+            'filters' => [
+                'q' => $request->input('q', ''),
+                'status_monitoring' => $request->input('status_monitoring', ''),
+                'jenis_penerimaan' => $request->input('jenis_penerimaan', ''),
+            ],
+        ]);
+    }
+
+    /**
+     * Simpan hasil monitoring Kasi Aset terhadap input penerimaan barang Operator.
+     */
+    public function verifikasiMonitoringKasi(Request $request, PenerimaanAset $penerimaan): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status_monitoring_kasi' => ['required', 'string', 'in:terverifikasi,perlu_pengecekan'],
+            'catatan_monitoring_kasi' => [
+                $request->input('status_monitoring_kasi') === 'perlu_pengecekan' ? 'required' : 'nullable',
+                'string',
+                'max:1000',
+            ],
+        ], [
+            'status_monitoring_kasi.required' => 'Pilih status hasil monitoring.',
+            'catatan_monitoring_kasi.required' => 'Catatan pengecekan wajib diisi bila terdapat ketidaksesuaian input Operator.',
+        ]);
+
+        $penerimaan->update([
+            'status_monitoring_kasi' => $validated['status_monitoring_kasi'],
+            'catatan_monitoring_kasi' => $validated['catatan_monitoring_kasi'] ?? null,
+            'id_kasi_pemeriksa' => $request->user()->id_pengguna,
+            'waktu_monitoring_kasi' => now(),
+        ]);
+
+        ActivityLogger::record(
+            'monitoring_penerimaan_kasi',
+            'penerimaan_aset',
+            $penerimaan->id_penerimaan,
+            "Monitoring Kasi Aset nota {$penerimaan->nomor_nota}: {$validated['status_monitoring_kasi']}",
+            $request->user()->id_pengguna
+        );
+
+        return redirect()->back()->with('status', "Hasil monitoring penerimaan ({$penerimaan->nomor_nota}) berhasil disimpan.");
     }
 }

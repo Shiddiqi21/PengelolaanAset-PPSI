@@ -368,6 +368,8 @@ export default function Form({
                                     >
                                         <option value="aktif">Aktif</option>
                                         <option value="dalam_perbaikan">Dalam pemeliharaan / perbaikan</option>
+                                        <option value="disimpan_gudang">Disimpan di Gudang Fakultas</option>
+                                        <option value="dilelang">Dilelang</option>
                                         <option value="dimutasi">Dimutasi</option>
                                         <option value="dihapus">Dihapus</option>
                                     </KotakSelect>

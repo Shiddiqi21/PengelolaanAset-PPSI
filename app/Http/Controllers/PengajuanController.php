@@ -85,7 +85,11 @@ class PengajuanController extends Controller
             ->orderByDesc('id_pengajuan');
 
         if ($request->filled('jenis')) {
-            $query->where('jenis_pengajuan', $request->jenis);
+            if (in_array($request->jenis, ['penghapusan', 'pengembalian'], true)) {
+                $query->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian']);
+            } else {
+                $query->where('jenis_pengajuan', $request->jenis);
+            }
         }
 
         if ($request->filled('status')) {
@@ -112,7 +116,7 @@ class PengajuanController extends Controller
                 'id_pengajuan' => $p->id_pengajuan,
                 'nomor_pengajuan' => $p->nomor_pengajuan,
                 'jenis_pengajuan' => $p->jenis_pengajuan,
-                'jenis_label' => ucfirst($p->jenis_pengajuan),
+                'jenis_label' => self::getJenisLabel($p->jenis_pengajuan),
                 'tanggal_pengajuan' => $p->tanggal_pengajuan?->format('d M Y') ?? '-',
                 'keterangan_singkat' => $this->ambilPerihal($p->keterangan),
                 'keterangan' => $p->keterangan,
@@ -201,10 +205,10 @@ class PengajuanController extends Controller
                 ]);
         }
 
-        if ($pengajuan->jenis_pengajuan === 'penghapusan' && $pengajuan->dokumen()->count() < 1) {
+        if (in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true) && $pengajuan->dokumen()->count() < 1) {
             return redirect()->route('pemohon.pengajuan.show', $pengajuan->id_pengajuan)
                 ->withErrors([
-                    'status' => 'Pengajuan penghapusan tidak dapat dikirim karena belum ada dokumen foto fisik atau surat usulan yang dilampirkan. Silakan klik Edit pengajuan untuk mengunggah berkas terlebih dahulu.',
+                    'status' => 'Pengajuan pengembalian aset tidak dapat dikirim karena belum ada dokumen foto fisik atau surat usulan yang dilampirkan. Silakan klik Edit pengajuan untuk mengunggah berkas terlebih dahulu.',
                 ]);
         }
 
@@ -773,7 +777,7 @@ class PengajuanController extends Controller
     }
 
     /**
-     * Simpan usulan penghapusan aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
+     * Simpan usulan pengembalian aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
      */
     public function storeUsulanPenghapusanPegawai(Request $request): RedirectResponse
     {
@@ -788,16 +792,16 @@ class PengajuanController extends Controller
             'lampiran' => ['nullable', 'array'],
             'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
         ], [
-            'perihal.required' => 'Perihal usulan penghapusan wajib diisi.',
-            'dasar_usulan.required' => 'Dasar usulan penghapusan wajib dipilih.',
-            'alasan_penghapusan.required' => 'Alasan penghapusan dan penjelasan kondisi fisik wajib diisi.',
-            'items.required' => 'Minimal satu aset wajib dipilih untuk usulan penghapusan.',
+            'perihal.required' => 'Perihal usulan pengembalian aset wajib diisi.',
+            'dasar_usulan.required' => 'Dasar usulan pengembalian wajib dipilih.',
+            'alasan_penghapusan.required' => 'Alasan pengembalian dan penjelasan kondisi fisik wajib diisi.',
+            'items.required' => 'Minimal satu aset wajib dipilih untuk usulan pengembalian.',
             'items.*.id_aset.required' => 'Aset wajib dipilih.',
         ]);
 
         $pengajuan = DB::transaction(function () use ($request, $user, $validated) {
             $tahun = now()->format('Y');
-            $prefix = "HPS-{$tahun}-";
+            $prefix = "PKB-{$tahun}-";
             $terakhir = Pengajuan::query()
                 ->where('nomor_pengajuan', 'like', "{$prefix}%")
                 ->lockForUpdate()
@@ -805,7 +809,7 @@ class PengajuanController extends Controller
                 ->value('nomor_pengajuan');
 
             $urut = 1;
-            if ($terakhir && preg_match('/^HPS-\d{4}-(\d{4})$/', $terakhir, $m)) {
+            if ($terakhir && preg_match('/^PKB-\d{4}-(\d{4})$/', $terakhir, $m)) {
                 $urut = ((int) $m[1]) + 1;
             }
             $nomor = $prefix . str_pad((string) $urut, 4, '0', STR_PAD_LEFT);
@@ -830,7 +834,7 @@ class PengajuanController extends Controller
             $pengajuan = Pengajuan::query()->create([
                 'id_pemohon' => $user->id_pengguna,
                 'nomor_pengajuan' => $nomor,
-                'jenis_pengajuan' => 'penghapusan',
+                'jenis_pengajuan' => 'pengembalian',
                 'tanggal_pengajuan' => now(),
                 'keterangan' => implode("\n", $keteranganParts),
                 'status' => 'draft',
@@ -874,15 +878,15 @@ class PengajuanController extends Controller
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_pengguna' => $user->id_pengguna,
                 'status_baru' => 'draft',
-                'catatan' => "Usulan penghapusan aset ({$jumlahAset} aset) disampaikan oleh {$user->nama_lengkap} (Pegawai/Dosen) dan ditampung oleh Kepala Unit.",
+                'catatan' => "Usulan pengembalian aset ke Fakultas ({$jumlahAset} aset) disampaikan oleh {$user->nama_lengkap} (Pegawai/Dosen) dan ditampung oleh Kepala Unit.",
                 'waktu' => now(),
             ]);
 
             ActivityLogger::record(
-                'usulan_penghapusan_pegawai_ke_unit',
+                'usulan_pengembalian_pegawai_ke_unit',
                 'pengajuan',
                 $pengajuan->id_pengajuan,
-                "Usulan penghapusan {$nomor} ({$jumlahAset} aset) dikirim oleh Pegawai/Dosen {$user->nama_lengkap} untuk ditampung Kepala Unit",
+                "Usulan pengembalian {$nomor} ({$jumlahAset} aset) dikirim oleh Pegawai/Dosen {$user->nama_lengkap} untuk ditampung Kepala Unit",
                 $user->id_pengguna
             );
 
@@ -891,7 +895,7 @@ class PengajuanController extends Controller
 
         return redirect()
             ->route('pegawai.riwayat-pengajuan')
-            ->with('status', "Usulan penghapusan aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung di daftar pengajuan Kepala Unit.");
+            ->with('status', "Usulan pengembalian aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung di daftar pengajuan Kepala Unit.");
     }
 
     /**
@@ -911,7 +915,11 @@ class PengajuanController extends Controller
             ->orderByDesc('id_pengajuan');
 
         if ($request->filled('jenis')) {
-            $query->where('jenis_pengajuan', $request->jenis);
+            if (in_array($request->jenis, ['penghapusan', 'pengembalian'], true)) {
+                $query->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian']);
+            } else {
+                $query->where('jenis_pengajuan', $request->jenis);
+            }
         }
 
         if ($request->filled('status')) {
@@ -937,7 +945,7 @@ class PengajuanController extends Controller
                 'id_pengajuan' => $p->id_pengajuan,
                 'nomor_pengajuan' => $p->nomor_pengajuan,
                 'jenis_pengajuan' => $p->jenis_pengajuan,
-                'jenis_label' => ucfirst($p->jenis_pengajuan),
+                'jenis_label' => self::getJenisLabel($p->jenis_pengajuan),
                 'tanggal_pengajuan' => $p->tanggal_pengajuan?->format('d M Y') ?? '-',
                 'keterangan_singkat' => $this->ambilPerihal($p->keterangan),
                 'penanggung_jawab_usulan' => $p->pemohon?->nama_lengkap ?? '-',
@@ -987,13 +995,50 @@ class PengajuanController extends Controller
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 2. OPERATOR ASET FAKULTAS (role:operator)
+    // 2. KASI ASET & OPERATOR ASET FAKULTAS (Disposisi & Eksekusi)
     // ─────────────────────────────────────────────────────────────
 
     /**
-     * Tampilkan antrean pemeriksaan pengajuan masuk bagi Operator.
+     * Halaman Disposisi Kasi Aset: meneruskan pengajuan yang dikonfirmasi Kepala Kantor ke Operator.
+     */
+    public function disposisiKasiIndex(Request $request): Response
+    {
+        return $this->renderAntreanKasiAtauOperator($request, true);
+    }
+
+    /**
+     * Proses Disposisi oleh Kasi Aset ke Operator ('diteruskan_kasi' -> 'disetujui_pimpinan').
+     */
+    public function prosesDisposisiKasi(Request $request, Pengajuan $pengajuan): RedirectResponse
+    {
+        if ($pengajuan->status !== 'diteruskan_kasi') {
+            abort(403, 'Pengajuan ini tidak sedang menunggu disposisi Kasi Aset.');
+        }
+
+        $validated = $request->validate([
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $this->statusService->catatDisposisiKasiAset(
+            $pengajuan,
+            $request->user()->id_pengguna,
+            $validated['catatan'] ?? ''
+        );
+
+        return redirect()
+            ->route('kasi-aset.disposisi')
+            ->with('status', "Pengajuan {$pengajuan->nomor_pengajuan} berhasil didisposisikan ke Operator Aset Fakultas untuk dieksekusi.");
+    }
+
+    /**
+     * Tampilkan antrean eksekusi pengajuan masuk bagi Operator (dan Kasi Aset).
      */
     public function indexOperator(Request $request): Response
+    {
+        return $this->renderAntreanKasiAtauOperator($request, false);
+    }
+
+    protected function renderAntreanKasiAtauOperator(Request $request, bool $modeKasiDisposisi): Response
     {
         $tab = $request->query('tab', 'antrean');
         if (! in_array($tab, ['antrean', 'menunggu', 'semua', 'riwayat'], true)) {
@@ -1015,24 +1060,25 @@ class PengajuanController extends Controller
                 'riwayatStatus.pengguna.peran',
             ])
             ->where('status', '!=', 'draft')
-            ->orderByDesc('tanggal_pengajuan');
+            ->orderByDesc('tanggal_pengajuan')
+            ->orderByDesc('id_pengajuan');
 
         if ($tab === 'antrean' || $tab === 'menunggu') {
-            // Pengajuan masuk yang belum diverifikasi oleh Operator
-            $query->where('status', 'diajukan')
-                ->whereNotExists(function ($sub) {
-                    $sub->selectRaw(1)
-                        ->from('riwayat_status_pengajuan as r')
-                        ->whereColumn('r.id_pengajuan', 'pengajuan.id_pengajuan')
-                        ->where('r.catatan', 'like', 'Pemeriksaan Operator:%')
-                        ->whereRaw('r.id_riwayat_status = (select max(r2.id_riwayat_status) from riwayat_status_pengajuan r2 where r2.id_pengajuan = pengajuan.id_pengajuan)');
-                });
+            if ($modeKasiDisposisi) {
+                $query->where('status', 'diteruskan_kasi');
+            } else {
+                $query->whereIn('status', ['disetujui_pimpinan', 'diproses']);
+            }
         } elseif ($tab === 'riwayat') {
-            $query->where('status', '!=', 'diajukan');
+            $query->whereIn('status', ['disetujui_pimpinan', 'diproses', 'selesai']);
         }
 
         if ($request->filled('jenis')) {
-            $query->where('jenis_pengajuan', $request->jenis);
+            if (in_array($request->jenis, ['penghapusan', 'pengembalian'], true)) {
+                $query->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian']);
+            } else {
+                $query->where('jenis_pengajuan', $request->jenis);
+            }
         }
 
         if ($request->filled('q')) {
@@ -1044,16 +1090,21 @@ class PengajuanController extends Controller
             });
         }
 
-        $daftarPemeriksaan = $query->paginate(10)->withQueryString()->through(function (Pengajuan $p) {
+        $daftarPemeriksaan = $query->paginate(10)->withQueryString()->through(function (Pengajuan $p) use ($modeKasiDisposisi) {
             $meta = self::getStatusMeta($p->status);
             $totalEstimasi = $this->hitungTotalEstimasi($p);
+            $isPengembalian = in_array($p->jenis_pengajuan, ['penghapusan', 'pengembalian'], true);
 
-            $terakhir = $p->riwayatStatus->sortByDesc('id_riwayat_status')->first();
-            $sudahDiperiksaOperator = $p->status !== 'diajukan'
-                ? (! in_array($p->status, ['draft'], true))
-                : (bool) ($terakhir && str_contains($terakhir->catatan ?? '', 'Pemeriksaan Operator:'));
-            $bisaDiperiksa = $p->status === 'diajukan' && ! $sudahDiperiksaOperator;
-            $catatanOperator = $p->riwayatStatus->filter(fn ($r) => str_contains($r->catatan ?? '', 'Pemeriksaan Operator:'))->sortByDesc('id_riwayat_status')->first()?->catatan;
+            $bisaDisposisiKasi = $modeKasiDisposisi && $p->status === 'diteruskan_kasi';
+            $bisaDieksekusi = in_array($p->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true);
+
+            $urlEksekusi = match ($p->jenis_pengajuan) {
+                'pengadaan' => route('penerimaan.index'),
+                'mutasi' => route('mutasi.index'),
+                'penghapusan', 'pengembalian' => route('penghapusan.index'),
+                'perbaikan' => route('perbaikan.index'),
+                default => route('aset.index'),
+            };
 
             $riwayat = $p->riwayatStatus
                 ->sortByDesc('waktu')
@@ -1068,15 +1119,15 @@ class PengajuanController extends Controller
                 ]);
 
             $mutasiMeta = $p->jenis_pengajuan === 'mutasi' ? $this->ekstrakMutasiMeta($p) : null;
-            $penghapusanMeta = $p->jenis_pengajuan === 'penghapusan' ? $this->ekstrakPenghapusanMeta($p) : null;
+            $penghapusanMeta = $isPengembalian ? $this->ekstrakPenghapusanMeta($p) : null;
             $items = $this->formatItemsByJenis($p, $mutasiMeta);
-            $totalNilaiPerolehan = $p->jenis_pengajuan === 'penghapusan' ? (float) $items->sum('harga_perolehan') : 0.0;
+            $totalNilaiPerolehan = $isPengembalian ? (float) $items->sum('harga_perolehan') : 0.0;
 
             return [
                 'id_pengajuan' => $p->id_pengajuan,
                 'nomor_pengajuan' => $p->nomor_pengajuan,
                 'jenis_pengajuan' => $p->jenis_pengajuan,
-                'jenis_label' => ucfirst($p->jenis_pengajuan),
+                'jenis_label' => self::getJenisLabel($p->jenis_pengajuan),
                 'pemohon_nama' => $p->pemohon?->nama_lengkap ?? '-',
                 'unit_nama' => $p->pemohon?->unit?->nama_unit ?? '-',
                 'tanggal_pengajuan' => $p->tanggal_pengajuan?->format('d M Y') ?? '-',
@@ -1084,9 +1135,9 @@ class PengajuanController extends Controller
                 'keterangan' => $p->keterangan ?? '-',
                 'total_estimasi' => $totalEstimasi,
                 'total_nilai_perolehan' => $totalNilaiPerolehan,
-                'sudah_diperiksa_operator' => $sudahDiperiksaOperator,
-                'bisa_diperiksa' => $bisaDiperiksa,
-                'catatan_operator' => $catatanOperator,
+                'bisa_diperiksa' => $bisaDisposisiKasi,
+                'bisa_dieksekusi' => $bisaDieksekusi,
+                'url_eksekusi' => $urlEksekusi,
                 'items' => $items,
                 'mutasi_meta' => $mutasiMeta,
                 'penghapusan_meta' => $penghapusanMeta,
@@ -1114,6 +1165,7 @@ class PengajuanController extends Controller
             'daftarPemeriksaan' => $daftarPemeriksaan,
             'detailAktif' => $detailAktif,
             'tabAktif' => $tab,
+            'modeKasiDisposisi' => $modeKasiDisposisi,
             'filters' => [
                 'q' => $request->q ?? '',
                 'jenis' => $request->jenis ?? '',
@@ -1123,49 +1175,25 @@ class PengajuanController extends Controller
     }
 
     /**
-     * Proses hasil pemeriksaan oleh Operator (teruskan / kembalikan).
+     * Proses disposisi cepat ke Operator (kompatibilitas endpoint /pemeriksaan/{pengajuan}).
      */
     public function prosesPemeriksaanOperator(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
-        if ($pengajuan->status === 'draft') {
-            abort(404, 'Pengajuan berstatus draf tidak dapat diproses.');
-        }
-
-        $pengajuan->load('riwayatStatus');
-        $terakhir = $pengajuan->riwayatStatus->sortByDesc('id_riwayat_status')->first();
-        $sudahDiperiksaOperator = $pengajuan->status !== 'diajukan'
-            || ($terakhir && str_contains($terakhir->catatan ?? '', 'Pemeriksaan Operator:'));
-
-        if ($sudahDiperiksaOperator) {
-            abort(403, 'Pengajuan ini sudah diverifikasi oleh Operator dan tidak dapat diubah kembali.');
+        if ($pengajuan->status !== 'diteruskan_kasi') {
+            abort(403, 'Pengajuan ini tidak berada pada tahap disposisi Kasi Aset.');
         }
 
         $validated = $request->validate([
-            'keputusan' => ['required', 'string', 'in:teruskan,kembalikan'],
-            'catatan' => [
-                $request->input('keputusan') === 'kembalikan' ? 'required' : 'nullable',
-                'string',
-                'max:1000',
-            ],
-        ], [
-            'keputusan.required' => 'Pilih keputusan pemeriksaan.',
-            'keputusan.in' => 'Keputusan pemeriksaan tidak valid.',
-            'catatan.required' => 'Catatan kekurangan wajib diisi jika mengembalikan pengajuan.',
-            'catatan.max' => 'Catatan maksimal 1000 karakter.',
+            'catatan' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $this->statusService->catatPemeriksaanOperator(
+        $this->statusService->catatDisposisiKasiAset(
             $pengajuan,
             $request->user()->id_pengguna,
-            $validated['keputusan'],
             $validated['catatan'] ?? ''
         );
 
-        $pesan = $validated['keputusan'] === 'teruskan'
-            ? 'Pemeriksaan pengajuan berhasil diverifikasi dan diteruskan ke Kepala Kantor.'
-            : 'Pengajuan berhasil dikembalikan ke pemohon untuk revisi.';
-
-        return redirect()->route('pemeriksaan.index')->with('status', $pesan);
+        return redirect()->back()->with('status', 'Pengajuan berhasil didisposisikan ke Operator untuk dieksekusi.');
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -1177,47 +1205,36 @@ class PengajuanController extends Controller
      */
     public function indexKepalaKantor(Request $request): Response
     {
-        // Helper callback: pengajuan 'diajukan' yang SUDAH diverifikasi oleh Operator
-        $sudahDiverifikasiOperator = function ($q) {
-            $q->where('status', 'diajukan')
-                ->whereExists(function ($sub) {
-                    $sub->selectRaw(1)
-                        ->from('riwayat_status_pengajuan as r')
-                        ->whereColumn('r.id_pengajuan', 'pengajuan.id_pengajuan')
-                        ->where('r.catatan', 'like', 'Pemeriksaan Operator:%')
-                        ->whereRaw('r.id_riwayat_status = (select max(r2.id_riwayat_status) from riwayat_status_pengajuan r2 where r2.id_pengajuan = pengajuan.id_pengajuan)');
-                });
-        };
-
-        // Statistik ringkas (SELALU mengecualikan draft)
-        $statMenunggu = Pengajuan::query()->where($sudahDiverifikasiOperator)->count();
-        $statRekomendasi = Pengajuan::query()->where('status', 'disetujui_kadep')->count();
-        $statDiputuskan = Pengajuan::query()->whereIn('status', ['disetujui_pimpinan', 'selesai', 'ditolak'])->count();
+        $statMenunggu = Pengajuan::query()->whereIn('status', ['disetujui_wadek2', 'ditolak_wadek2'])->count();
+        $statDiteruskanKasi = Pengajuan::query()->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses', 'selesai'])->count();
+        $statPerluKonfirmasiTolak = Pengajuan::query()->where('status', 'ditolak_wadek2')->count();
         $statTotal = Pengajuan::query()->where('status', '!=', 'draft')->count();
 
         $query = Pengajuan::query()
             ->with(['pemohon.unit', 'itemPengadaan', 'riwayatStatus'])
             ->where('status', '!=', 'draft')
-            ->orderByDesc('tanggal_pengajuan');
+            ->orderByRaw("CASE WHEN status IN ('disetujui_wadek2', 'ditolak_wadek2') THEN 0 ELSE 1 END")
+            ->orderByDesc('tanggal_pengajuan')
+            ->orderByDesc('id_pengajuan');
 
         $tab = $request->query('tab');
 
         if ($tab === 'menunggu') {
-            $query->where($sudahDiverifikasiOperator);
+            $query->whereIn('status', ['disetujui_wadek2', 'ditolak_wadek2']);
         } elseif ($tab === 'rekomendasi' || $tab === 'direkomendasikan') {
-            $query->where('status', 'disetujui_kadep');
+            $query->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan']);
         } elseif ($tab === 'riwayat') {
-            $query->whereIn('status', ['disetujui_kadep', 'disetujui_pimpinan', 'ditolak', 'selesai']);
+            $query->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses', 'ditolak', 'selesai']);
         } elseif ($request->filled('status') && $request->status !== 'draft') {
-            if ($request->status === 'diajukan') {
-                $query->where($sudahDiverifikasiOperator);
-            } else {
-                $query->where('status', $request->status);
-            }
+            $query->where('status', $request->status);
         }
 
         if ($request->filled('jenis')) {
-            $query->where('jenis_pengajuan', $request->jenis);
+            if (in_array($request->jenis, ['penghapusan', 'pengembalian'], true)) {
+                $query->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian']);
+            } else {
+                $query->where('jenis_pengajuan', $request->jenis);
+            }
         }
 
         if ($request->filled('q')) {
@@ -1232,23 +1249,18 @@ class PengajuanController extends Controller
         $daftarPengajuan = $query->paginate(10)->withQueryString()->through(function (Pengajuan $p) {
             $meta = self::getStatusMeta($p->status);
             $totalEstimasi = $this->hitungTotalEstimasi($p);
-
-            // Periksa apakah pada siklus berjalan sudah diverifikasi operator
-            $terakhir = $p->riwayatStatus->sortByDesc('id_riwayat_status')->first();
-            $sudahDiperiksaOperator = $p->status !== 'diajukan'
-                ? (! in_array($p->status, ['draft'], true))
-                : (bool) ($terakhir && str_contains($terakhir->catatan ?? '', 'Pemeriksaan Operator:'));
+            $siapKonfirmasi = in_array($p->status, ['disetujui_wadek2', 'ditolak_wadek2'], true);
 
             return [
                 'id_pengajuan' => $p->id_pengajuan,
                 'nomor_pengajuan' => $p->nomor_pengajuan,
                 'jenis_pengajuan' => $p->jenis_pengajuan,
-                'jenis_label' => ucfirst($p->jenis_pengajuan),
+                'jenis_label' => self::getJenisLabel($p->jenis_pengajuan),
                 'pemohon_nama' => $p->pemohon?->nama_lengkap ?? '-',
                 'unit_nama' => $p->pemohon?->unit?->nama_unit ?? '-',
                 'tanggal_pengajuan' => $p->tanggal_pengajuan?->format('d M Y') ?? '-',
                 'total_estimasi' => $totalEstimasi,
-                'sudah_diperiksa_operator' => $sudahDiperiksaOperator,
+                'siap_konfirmasi' => $siapKonfirmasi,
                 'status' => $p->status,
                 'status_label' => $meta['label'],
                 'status_nada' => $meta['nada'],
@@ -1259,9 +1271,9 @@ class PengajuanController extends Controller
             'daftarPengajuan' => $daftarPengajuan,
             'statistik' => [
                 'menunggu' => $statMenunggu,
-                'direkomendasikan' => $statRekomendasi,
-                'perlu_revisi' => 0,
-                'diputuskan' => $statDiputuskan,
+                'direkomendasikan' => $statDiteruskanKasi,
+                'perlu_revisi' => $statPerluKonfirmasiTolak,
+                'diputuskan' => $statDiteruskanKasi,
                 'total' => $statTotal,
             ],
             'filters' => [
@@ -1274,7 +1286,7 @@ class PengajuanController extends Controller
     }
 
     /**
-     * Tampilkan detail pengajuan untuk tinjauan dan rekomendasi Kepala Kantor.
+     * Tampilkan detail pengajuan untuk konfirmasi Kepala Kantor.
      */
     public function showKepalaKantor(Pengajuan $pengajuan): Response
     {
@@ -1290,7 +1302,9 @@ class PengajuanController extends Controller
     }
 
     /**
-     * Proses hasil verifikasi Kepala Kantor (rekomendasikan / kembalikan).
+     * Proses konfirmasi Kepala Kantor:
+     * - Dari 'disetujui_wadek2': 'teruskan_kasi' (atau 'rekomendasikan') -> Kasi Aset, atau 'kembalikan' -> Ketua Departemen.
+     * - Dari 'ditolak_wadek2': 'kembalikan' (revisi ke Ketua Departemen) atau 'konfirmasi_tolak' (tolak final ke Ketua Departemen).
      */
     public function prosesKepalaKantor(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
@@ -1298,23 +1312,24 @@ class PengajuanController extends Controller
             abort(404, 'Pengajuan berstatus draf tidak dapat diproses.');
         }
 
-        $pengajuan->load('riwayatStatus');
-        $terakhir = $pengajuan->riwayatStatus->sortByDesc('id_riwayat_status')->first();
-        $sudahDiverifikasiOperator = $pengajuan->status !== 'diajukan'
-            ? (! in_array($pengajuan->status, ['draft'], true))
-            : (bool) ($terakhir && str_contains($terakhir->catatan ?? '', 'Pemeriksaan Operator:'));
-
-        if (! $sudahDiverifikasiOperator) {
-            abort(403, 'Pengajuan ini belum diverifikasi kelengkapan berkasnya oleh Operator Aset Fakultas.');
+        if (! in_array($pengajuan->status, ['disetujui_wadek2', 'ditolak_wadek2'], true)) {
+            abort(403, 'Pengajuan ini belum selesai diverifikasi oleh Dekan & Wakil Dekan II atau sudah dikonfirmasi sebelumnya.');
         }
 
+        $opsiValid = $pengajuan->status === 'disetujui_wadek2'
+            ? 'teruskan_kasi,rekomendasikan,kembalikan'
+            : 'kembalikan,konfirmasi_tolak';
+
+        $keputusanInput = $request->input('keputusan');
+        $wajibCatatan = in_array($keputusanInput, ['kembalikan', 'konfirmasi_tolak'], true);
+
         $validated = $request->validate([
-            'keputusan' => ['required', 'string', 'in:rekomendasikan,kembalikan'],
-            'catatan' => ['required', 'string', 'max:1000'],
+            'keputusan' => ['required', 'string', "in:{$opsiValid}"],
+            'catatan' => [$wajibCatatan ? 'required' : 'nullable', 'string', 'max:1000'],
         ], [
-            'keputusan.required' => 'Pilih keputusan rekomendasi.',
-            'keputusan.in' => 'Keputusan rekomendasi tidak valid.',
-            'catatan.required' => 'Catatan rekomendasi / perbaikan wajib diisi.',
+            'keputusan.required' => 'Pilih tindakan konfirmasi Kepala Kantor.',
+            'keputusan.in' => 'Keputusan konfirmasi tidak sesuai dengan status verifikasi Wakil Dekan II.',
+            'catatan.required' => 'Catatan konfirmasi pengembalian / penolakan wajib diisi agar Ketua Departemen mengetahui alasannya.',
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
@@ -1322,25 +1337,31 @@ class PengajuanController extends Controller
             $pengajuan,
             $request->user()->id_pengguna,
             $validated['keputusan'],
-            $validated['catatan']
+            $validated['catatan'] ?? ''
         );
 
-        $pesan = $validated['keputusan'] === 'rekomendasikan'
-            ? 'Pengajuan berhasil direkomendasikan ke Pimpinan.'
-            : 'Pengajuan berhasil dikembalikan untuk revisi.';
+        $pesan = match ($validated['keputusan']) {
+            'teruskan_kasi', 'rekomendasikan' => 'Pengajuan telah dikonfirmasi dan diteruskan kepada Kasi Aset.',
+            'konfirmasi_tolak' => 'Penolakan pengajuan telah dikonfirmasi dan diinformasikan ke Ketua Departemen.',
+            default => 'Pengajuan telah dikembalikan ke Ketua Departemen untuk diperbaiki/direvisi.',
+        };
 
         return redirect()->route('kepala-kantor.pengajuan')->with('status', $pesan);
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 4. PIMPINAN (role:pimpinan)
+    // 4. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
     // ─────────────────────────────────────────────────────────────
 
     /**
-     * Tampilkan daftar pengajuan yang memerlukan keputusan Pimpinan.
+     * Tampilkan daftar pengajuan yang memerlukan keputusan Dekan atau verifikasi Wakil Dekan II.
      */
     public function indexPimpinan(Request $request): Response
     {
+        $user = $request->user();
+        $isWadek2 = $user->isWadek2() && ! $user->isDekan();
+        $peranPimpinan = $isWadek2 ? 'wadek2' : 'dekan';
+
         $tab = $request->query('tab', 'menunggu');
 
         if (! in_array($tab, ['menunggu', 'riwayat', 'semua', 'antrean'], true)) {
@@ -1352,21 +1373,31 @@ class PengajuanController extends Controller
 
         $query = Pengajuan::query()
             ->with(['pemohon.unit', 'itemPengadaan', 'riwayatStatus'])
-            ->orderByDesc('tanggal_pengajuan');
+            ->orderByDesc('tanggal_pengajuan')
+            ->orderByDesc('id_pengajuan');
 
         if ($tab === 'menunggu') {
-            // 1. Tab "Menunggu persetujuan" (menunggu): menampilkan pengajuan berstatus 'disetujui_kadep'
-            $query->where('status', 'disetujui_kadep');
+            if ($isWadek2) {
+                $query->whereIn('status', ['disetujui_dekan', 'ditolak_dekan']);
+            } else {
+                $query->where('status', 'diajukan');
+            }
         } elseif ($tab === 'riwayat') {
-            // 2. Tab "Riwayat keputusan" (riwayat): menampilkan pengajuan yang sudah diputuskan
-            $query->whereIn('status', ['disetujui_pimpinan', 'ditolak', 'diproses', 'selesai']);
-        } elseif ($tab === 'semua') {
-            // 3. Tab "Semua usulan" (semua): menampilkan seluruh pengajuan non-draft (status !== 'draft')
+            if ($isWadek2) {
+                $query->whereIn('status', ['disetujui_wadek2', 'ditolak_wadek2', 'diteruskan_kasi', 'disetujui_pimpinan', 'diproses', 'selesai', 'ditolak']);
+            } else {
+                $query->whereIn('status', ['disetujui_dekan', 'ditolak_dekan', 'disetujui_wadek2', 'ditolak_wadek2', 'diteruskan_kasi', 'disetujui_pimpinan', 'diproses', 'selesai', 'ditolak']);
+            }
+        } else {
             $query->where('status', '!=', 'draft');
         }
 
         if ($request->filled('jenis')) {
-            $query->where('jenis_pengajuan', $request->jenis);
+            if (in_array($request->jenis, ['penghapusan', 'pengembalian'], true)) {
+                $query->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian']);
+            } else {
+                $query->where('jenis_pengajuan', $request->jenis);
+            }
         }
 
         if ($request->filled('q')) {
@@ -1381,19 +1412,17 @@ class PengajuanController extends Controller
         $daftarPersetujuan = $query->paginate(10)->withQueryString()->through(function (Pengajuan $p) {
             $meta = $this->getStatusMeta($p->status, $p->is_revisi);
             $totalEstimasi = $this->hitungTotalEstimasi($p);
-
-            // Waktu rekomendasi kadep
-            $riwayatKadep = $p->riwayatStatus->firstWhere('status_baru', 'disetujui_kadep');
+            $riwayatDekan = $p->riwayatStatus->whereIn('status_baru', ['disetujui_dekan', 'ditolak_dekan'])->sortByDesc('id_riwayat_status')->first();
 
             return [
                 'id_pengajuan' => $p->id_pengajuan,
                 'nomor_pengajuan' => $p->nomor_pengajuan,
                 'jenis_pengajuan' => $p->jenis_pengajuan,
-                'jenis_label' => ucfirst($p->jenis_pengajuan),
+                'jenis_label' => self::getJenisLabel($p->jenis_pengajuan),
                 'pemohon_nama' => $p->pemohon?->nama_lengkap ?? '-',
                 'unit_nama' => $p->pemohon?->unit?->nama_unit ?? '-',
                 'tanggal_pengajuan' => $p->tanggal_pengajuan?->format('d M Y') ?? '-',
-                'tanggal_rekomendasi' => $riwayatKadep?->waktu?->format('d M Y') ?? '-',
+                'tanggal_rekomendasi' => $riwayatDekan?->waktu?->format('d M Y') ?? ($p->tanggal_pengajuan?->format('d M Y') ?? '-'),
                 'total_estimasi' => $totalEstimasi,
                 'status' => $p->status,
                 'status_label' => $meta['label'],
@@ -1404,6 +1433,7 @@ class PengajuanController extends Controller
         return Inertia::render('Pengajuan/PimpinanIndex', [
             'daftarPersetujuan' => $daftarPersetujuan,
             'tabAktif' => $tab,
+            'peranPimpinan' => $peranPimpinan,
             'filters' => [
                 'q' => $request->q ?? '',
                 'jenis' => $request->jenis ?? '',
@@ -1413,25 +1443,32 @@ class PengajuanController extends Controller
     }
 
     /**
-     * Tampilkan detail pengajuan dan formulir keputusan Pimpinan (Frame Figma 5-58373).
+     * Tampilkan detail pengajuan dan formulir keputusan Dekan / Wakil Dekan II.
      */
-    public function showPimpinan(Pengajuan $pengajuan): Response
+    public function showPimpinan(Request $request, Pengajuan $pengajuan): Response
     {
         if ($pengajuan->status === 'draft') {
             abort(404, 'Pengajuan berstatus draf tidak dapat diakses.');
         }
 
+        $user = $request->user();
+        $isWadek2 = $user->isWadek2() && ! $user->isDekan();
+        $peranPimpinan = $isWadek2 ? 'wadek2' : 'dekan';
+
         $detail = $this->formatPengajuanDetail($pengajuan);
-        $dapatDiputuskan = $pengajuan->status === 'disetujui_kadep';
+        $dapatDiputuskan = $isWadek2
+            ? in_array($pengajuan->status, ['disetujui_dekan', 'ditolak_dekan'], true)
+            : $pengajuan->status === 'diajukan';
 
         return Inertia::render('Pengajuan/PimpinanShow', [
             'pengajuan' => $detail,
             'dapatDiputuskan' => $dapatDiputuskan,
+            'peranPimpinan' => $peranPimpinan,
         ]);
     }
 
     /**
-     * Simpan keputusan Pimpinan (setujui / tolak / kembalikan).
+     * Simpan keputusan Dekan (Pimpinan 1) atau verifikasi Wakil Dekan II (Pimpinan 2).
      */
     public function prosesPimpinan(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
@@ -1439,36 +1476,74 @@ class PengajuanController extends Controller
             abort(404, 'Pengajuan berstatus draf tidak dapat diproses.');
         }
 
-        if ($pengajuan->status !== 'disetujui_kadep') {
-            abort(403, 'Pengajuan belum direkomendasikan oleh Kepala Kantor atau sudah diputuskan sebelumnya.');
+        $user = $request->user();
+        $isWadek2 = $user->isWadek2() && ! $user->isDekan();
+
+        if ($isWadek2) {
+            if (! in_array($pengajuan->status, ['disetujui_dekan', 'ditolak_dekan'], true)) {
+                abort(403, 'Pengajuan ini belum diputuskan oleh Dekan atau sudah diverifikasi sebelumnya.');
+            }
+
+            $wajibCatatan = $request->input('keputusan') === 'tolak' && $pengajuan->status !== 'ditolak_dekan';
+
+            $validated = $request->validate([
+                'keputusan' => ['required', 'string', 'in:setujui,tolak'],
+                'catatan' => [
+                    $wajibCatatan ? 'required' : 'nullable',
+                    'string',
+                    'max:1000',
+                ],
+            ], [
+                'keputusan.required' => 'Pilih hasil verifikasi Wakil Dekan II.',
+                'keputusan.in' => 'Pilihan verifikasi tidak valid.',
+                'catatan.required' => 'Alasan penolakan/revisi wajib diisi agar Kepala Kantor dapat mengonfirmasi ke Ketua Departemen.',
+                'catatan.max' => 'Catatan maksimal 1000 karakter.',
+            ]);
+
+            $keputusanWadek = $pengajuan->status === 'ditolak_dekan' ? 'tolak' : $validated['keputusan'];
+
+            $this->statusService->catatVerifikasiWadek2(
+                $pengajuan,
+                $user->id_pengguna,
+                $keputusanWadek,
+                $validated['catatan'] ?? ''
+            );
+
+            $pesan = $keputusanWadek === 'setujui'
+                ? 'Pengajuan diverifikasi diterima oleh Wakil Dekan II dan diteruskan ke Kepala Kantor.'
+                : 'Hasil penolakan/revisi telah diverifikasi Wakil Dekan II dan diteruskan ke Kepala Kantor untuk dikembalikan ke Ketua Departemen.';
+
+            return redirect()->route('pimpinan.persetujuan')->with('status', $pesan);
+        }
+
+        if ($pengajuan->status !== 'diajukan') {
+            abort(403, 'Pengajuan ini sudah diputuskan sebelumnya.');
         }
 
         $validated = $request->validate([
-            'keputusan' => ['required', 'string', 'in:setujui,tolak,kembalikan'],
+            'keputusan' => ['required', 'string', 'in:setujui,tolak'],
             'catatan' => [
-                in_array($request->input('keputusan'), ['tolak', 'kembalikan'], true) ? 'required' : 'nullable',
+                $request->input('keputusan') === 'tolak' ? 'required' : 'nullable',
                 'string',
                 'max:1000',
             ],
         ], [
-            'keputusan.required' => 'Pilih keputusan persetujuan.',
+            'keputusan.required' => 'Pilih keputusan persetujuan Dekan.',
             'keputusan.in' => 'Keputusan persetujuan tidak valid.',
-            'catatan.required' => 'Alasan wajib diisi jika menolak atau mengembalikan pengajuan.',
+            'catatan.required' => 'Alasan penolakan wajib diisi sebelum diteruskan ke Wakil Dekan II dan Kepala Kantor.',
             'catatan.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
-        $this->statusService->catatKeputusanPimpinan(
+        $this->statusService->catatKeputusanDekan(
             $pengajuan,
-            $request->user()->id_pengguna,
+            $user->id_pengguna,
             $validated['keputusan'],
             $validated['catatan'] ?? ''
         );
 
-        $pesan = match ($validated['keputusan']) {
-            'setujui' => 'Pengajuan berhasil disetujui.',
-            'tolak' => 'Pengajuan telah ditolak.',
-            default => 'Pengajuan berhasil dikembalikan untuk perbaikan.',
-        };
+        $pesan = $validated['keputusan'] === 'setujui'
+            ? 'Pengajuan disetujui Dekan dan langsung diarahkan ke Wakil Dekan II untuk verifikasi.'
+            : 'Penolakan Dekan telah dicatat dan diarahkan ke Wakil Dekan II serta Kepala Kantor.';
 
         return redirect()->route('pimpinan.persetujuan')->with('status', $pesan);
     }
@@ -1486,8 +1561,11 @@ class PengajuanController extends Controller
         $isPemohon = $pengajuan && $pengajuan->id_pemohon === $user->id_pengguna;
         $hasRole = $user->hasAnyRole(
             'operator',
+            'kasi-aset',
             'kepala-kantor',
             'pimpinan',
+            'pimpinan1',
+            'pimpinan2',
             'teknisi'
         );
 
@@ -1569,12 +1647,14 @@ class PengajuanController extends Controller
                 'harga_satuan' => 0,
                 'subtotal' => 0,
             ])->values(),
-            'penghapusan' => $pengajuan->itemPenghapusan->map(fn ($item) => [
+            'penghapusan', 'pengembalian' => $pengajuan->itemPenghapusan->map(fn ($item) => [
                 'id' => $item->id_item_penghapusan,
-                'kategori' => 'Penghapusan Aset',
+                'kategori' => 'Pengembalian Aset',
                 'nama_barang' => $item->aset?->nama_barang ?? "Aset #{$item->id_aset}",
                 'kode_aset' => $item->aset?->kode_aset ?? '-',
-                'spesifikasi' => "Jalur: {$item->jalur_penghapusan}" . ($item->catatan_tim_penilai ? " — {$item->catatan_tim_penilai}" : ''),
+                'spesifikasi' => $item->jalur_penghapusan
+                    ? "Tindak lanjut: {$item->jalur_penghapusan}" . ($item->catatan_tim_penilai ? " — {$item->catatan_tim_penilai}" : '')
+                    : 'Menunggu tindak lanjut Fakultas',
                 'jumlah' => 1,
                 'harga_satuan' => (float) $item->nilai_penjualan,
                 'subtotal' => (float) $item->nilai_penjualan,
@@ -1609,12 +1689,13 @@ class PengajuanController extends Controller
         $isRevisi = $pengajuan->is_revisi;
         $meta = self::getStatusMeta($pengajuan->status, $isRevisi);
 
+        $isPengembalian = in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true);
         $mutasiMeta = $pengajuan->jenis_pengajuan === 'mutasi' ? $this->ekstrakMutasiMeta($pengajuan) : null;
-        $penghapusanMeta = $pengajuan->jenis_pengajuan === 'penghapusan' ? $this->ekstrakPenghapusanMeta($pengajuan) : null;
+        $penghapusanMeta = $isPengembalian ? $this->ekstrakPenghapusanMeta($pengajuan) : null;
         $items = $this->formatItemsByJenis($pengajuan, $mutasiMeta);
 
-        $totalEstimasi = $pengajuan->jenis_pengajuan === 'penghapusan' ? 0.0 : $items->sum('subtotal');
-        $totalNilaiPerolehan = $pengajuan->jenis_pengajuan === 'penghapusan' ? (float) $items->sum('harga_perolehan') : 0.0;
+        $totalEstimasi = $isPengembalian ? 0.0 : $items->sum('subtotal');
+        $totalNilaiPerolehan = $isPengembalian ? (float) $items->sum('harga_perolehan') : 0.0;
 
         $dokumen = $pengajuan->dokumen->map(fn ($d) => [
             'id_dokumen' => $d->id_dokumen,
@@ -1639,19 +1720,24 @@ class PengajuanController extends Controller
             ]);
 
         // Catatan khusus per tahap
-        $pemeriksaanOperator = $pengajuan->riwayatStatus
-            ->filter(fn ($r) => str_starts_with($r->catatan ?? '', 'Pemeriksaan Operator') || str_starts_with($r->catatan ?? '', 'Dikembalikan oleh Operator'))
-            ->sortByDesc('waktu')
+        $catatanDekan = $pengajuan->riwayatStatus
+            ->whereIn('status_baru', ['disetujui_dekan', 'ditolak_dekan'])
+            ->sortByDesc('id_riwayat_status')
+            ->first();
+
+        $catatanWadek2 = $pengajuan->riwayatStatus
+            ->whereIn('status_baru', ['disetujui_wadek2', 'ditolak_wadek2'])
+            ->sortByDesc('id_riwayat_status')
             ->first();
 
         $rekomendasiKepalaKantor = $pengajuan->riwayatStatus
-            ->filter(fn ($r) => str_starts_with($r->catatan ?? '', 'Rekomendasi Kepala Kantor') || str_starts_with($r->catatan ?? '', 'Dikembalikan untuk revisi oleh Kepala Kantor'))
-            ->sortByDesc('waktu')
+            ->filter(fn ($r) => in_array($r->status_baru, ['diteruskan_kasi', 'disetujui_kadep'], true) || str_contains($r->catatan ?? '', 'Kepala Kantor'))
+            ->sortByDesc('id_riwayat_status')
             ->first();
 
-        $keputusanPimpinan = $pengajuan->riwayatStatus
-            ->filter(fn ($r) => $r->status_baru === 'disetujui_pimpinan' || $r->status_baru === 'ditolak' || str_starts_with($r->catatan ?? '', 'Disetujui oleh Pimpinan') || str_starts_with($r->catatan ?? '', 'Ditolak oleh Pimpinan'))
-            ->sortByDesc('waktu')
+        $disposisiKasi = $pengajuan->riwayatStatus
+            ->filter(fn ($r) => str_contains($r->catatan ?? '', 'Disposisi Kasi Aset'))
+            ->sortByDesc('id_riwayat_status')
             ->first();
 
         // Ambil catatan pengembalian revisi terakhir jika status draft dengan is_revisi true
@@ -1666,23 +1752,17 @@ class PengajuanController extends Controller
                 ->first()?->catatan;
         }
 
-        // Cek apakah pengajuan sudah diverifikasi oleh Operator Aset Fakultas
-        $terakhir = $pengajuan->riwayatStatus->sortByDesc('id_riwayat_status')->first();
-        $sudahDiverifikasiOperator = $pengajuan->status !== 'diajukan'
-            ? (! in_array($pengajuan->status, ['draft'], true))
-            : (bool) ($terakhir && str_contains($terakhir->catatan ?? '', 'Pemeriksaan Operator:'));
-
         return [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'nomor_pengajuan' => $pengajuan->nomor_pengajuan,
             'jenis_pengajuan' => $pengajuan->jenis_pengajuan,
-            'jenis_label' => ucfirst($pengajuan->jenis_pengajuan),
+            'jenis_label' => self::getJenisLabel($pengajuan->jenis_pengajuan),
             'tanggal_pengajuan' => $pengajuan->tanggal_pengajuan?->format('d M Y, H:i') ?? '-',
             'tanggal_singkat' => $pengajuan->tanggal_pengajuan?->format('d M Y') ?? '-',
             'status' => $pengajuan->status,
             'is_revisi' => $isRevisi,
             'catatan_revisi_terakhir' => $catatanRevisiTerakhir,
-            'sudah_diverifikasi_operator' => $sudahDiverifikasiOperator,
+            'siap_konfirmasi_kakan' => in_array($pengajuan->status, ['disetujui_wadek2', 'ditolak_wadek2'], true),
             'status_label' => $meta['label'],
             'status_nada' => $meta['nada'],
             'keterangan' => $pengajuan->keterangan ?? '-',
@@ -1700,9 +1780,11 @@ class PengajuanController extends Controller
             'total_nilai_perolehan' => $totalNilaiPerolehan,
             'dokumen' => $dokumen,
             'riwayat' => $riwayat,
-            'catatan_operator' => $pemeriksaanOperator?->catatan,
+            'catatan_dekan' => $catatanDekan?->catatan,
+            'catatan_wadek2' => $catatanWadek2?->catatan,
             'catatan_kepala_kantor' => $rekomendasiKepalaKantor?->catatan,
-            'catatan_pimpinan' => $keputusanPimpinan?->catatan,
+            'catatan_kasi_aset' => $disposisiKasi?->catatan,
+            'catatan_pimpinan' => $catatanWadek2?->catatan ?? $catatanDekan?->catatan,
         ];
     }
 
@@ -1779,7 +1861,7 @@ class PengajuanController extends Controller
      */
     public function ekstrakPenghapusanMeta(Pengajuan $pengajuan): ?array
     {
-        if ($pengajuan->jenis_pengajuan !== 'penghapusan') {
+        if (! in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true)) {
             return null;
         }
 
@@ -1888,16 +1970,16 @@ class PengajuanController extends Controller
                     'alasan_mutasi' => $mutasiMeta['alasan_mutasi'] ?? '-',
                 ];
             })->values(),
-            'penghapusan' => $pengajuan->itemPenghapusan->map(function ($item) {
+            'penghapusan', 'pengembalian' => $pengajuan->itemPenghapusan->map(function ($item) {
                 $aset = $item->aset;
                 $spesifikasi = $item->jalur_penghapusan
-                    ? "Jalur: " . ucfirst(str_replace('_', ' ', $item->jalur_penghapusan)) . ($item->pihak_penerima ? " (Penerima: {$item->pihak_penerima})" : '') . ($item->catatan_tim_penilai ? " — {$item->catatan_tim_penilai}" : '')
+                    ? "Tindak Lanjut: " . ucfirst(str_replace('_', ' ', $item->jalur_penghapusan)) . ($item->pihak_penerima ? " (Penerima: {$item->pihak_penerima})" : '') . ($item->catatan_tim_penilai ? " — {$item->catatan_tim_penilai}" : '')
                     : ("Kondisi: " . ucfirst($aset?->kondisi ?? 'rusak_berat') . ($aset?->tahun_perolehan ? " • Tahun: {$aset->tahun_perolehan}" : ''));
 
                 return [
                     'id' => $item->id_item_penghapusan,
                     'id_aset' => $item->id_aset,
-                    'kategori' => $aset?->kategori?->nama_kategori ?? 'Penghapusan Aset',
+                    'kategori' => $aset?->kategori?->nama_kategori ?? 'Pengembalian Aset',
                     'nama_barang' => $aset ? "{$aset->nama_barang} ({$aset->kode_aset})" : "Aset #{$item->id_aset}",
                     'spesifikasi' => $spesifikasi,
                     'jumlah' => 1,
@@ -1917,6 +1999,15 @@ class PengajuanController extends Controller
         };
     }
 
+    public static function getJenisLabel(string $jenis): string
+    {
+        return match ($jenis) {
+            'pengembalian' => 'Pengembalian Aset',
+            'penghapusan' => 'Pengembalian / Penghapusan',
+            default => ucfirst($jenis),
+        };
+    }
+
     /**
      * Ambil label dan nada badge untuk status pengajuan.
      *
@@ -1930,13 +2021,18 @@ class PengajuanController extends Controller
 
         return match ($status) {
             'draft' => ['label' => 'Draf', 'nada' => 'netral'],
-            'diajukan' => ['label' => 'Diajukan', 'nada' => 'peringatan'],
+            'diajukan' => ['label' => 'Menunggu Persetujuan Dekan', 'nada' => 'peringatan'],
+            'disetujui_dekan' => ['label' => 'Disetujui Dekan (Verifikasi Wadek II)', 'nada' => 'info'],
+            'ditolak_dekan' => ['label' => 'Ditolak Dekan (Verifikasi Wadek II)', 'nada' => 'bahaya'],
+            'disetujui_wadek2' => ['label' => 'Diterima Wadek II (Konfirmasi Kakan)', 'nada' => 'info'],
+            'ditolak_wadek2' => ['label' => 'Ditolak / Revisi (Konfirmasi Kakan)', 'nada' => 'peringatan'],
+            'diteruskan_kasi' => ['label' => 'Menunggu Disposisi Kasi Aset', 'nada' => 'info'],
             'disetujui_kadep' => ['label' => 'Direkomendasikan Kepala Kantor', 'nada' => 'info'],
-            'disetujui_pimpinan' => ['label' => 'Disetujui Pimpinan', 'nada' => 'sukses'],
-            'diproses' => ['label' => 'Sedang Diproses', 'nada' => 'info'],
+            'disetujui_pimpinan' => ['label' => 'Didisposisikan ke Operator', 'nada' => 'sukses'],
+            'diproses' => ['label' => 'Sedang Dieksekusi', 'nada' => 'info'],
             'selesai' => ['label' => 'Selesai', 'nada' => 'sukses'],
             'ditolak' => ['label' => 'Ditolak', 'nada' => 'bahaya'],
-            default => ['label' => ucfirst($status), 'nada' => 'netral'],
+            default => ['label' => ucfirst(str_replace('_', ' ', $status)), 'nada' => 'netral'],
         };
     }
 }

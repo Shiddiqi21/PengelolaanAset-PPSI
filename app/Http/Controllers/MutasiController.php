@@ -569,10 +569,10 @@ class MutasiController extends Controller
      */
     public function indexOperator(Request $request): Response
     {
-        // 1. Antrean mutasi yang siap dieksekusi (status: disetujui_pimpinan)
+        // 1. Antrean mutasi yang siap dieksekusi
         $antreanMutasi = Pengajuan::query()
             ->where('jenis_pengajuan', 'mutasi')
-            ->where('status', 'disetujui_pimpinan')
+            ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan'])
             ->with([
                 'pemohon.unit',
                 'itemMutasi.aset.kategori',
@@ -698,8 +698,8 @@ class MutasiController extends Controller
             abort(422, 'Pengajuan ini bukan pengajuan mutasi aset.');
         }
 
-        if ($pengajuan->status !== 'disetujui_pimpinan') {
-            abort(422, 'Pengajuan mutasi belum disetujui Pimpinan atau sudah selesai diproses.');
+        if (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan'], true)) {
+            abort(422, 'Pengajuan mutasi belum didisposisikan atau sudah selesai diproses.');
         }
 
         DB::transaction(function () use ($request, $user, $pengajuan) {

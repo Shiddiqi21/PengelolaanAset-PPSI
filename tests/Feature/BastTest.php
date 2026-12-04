@@ -322,4 +322,113 @@ class BastTest extends TestCase
 
         $response->assertRedirect(route('bast.index'));
     }
+
+    public function test_bast_fleksibel_wadek2_ke_kadep_hibah_ke_wadek2_dan_transfer_keluar_fti(): void
+    {
+        $operator = $this->akun(PeranNama::OPERATOR);
+
+        // 1. Format 1: BAST Wadek II -> Ketua Departemen (seperti BAST Wadek ke Kadep.pdf)
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => '32/UN16.15.WDII/PL.15/2026',
+            'jenis_bast' => 'penerimaan',
+            'format_template' => 'serah_terima',
+            'judul_bast' => 'BERITA ACARA SERAH TERIMA (BAST)',
+            'tanggal_bast' => '2026-07-01',
+            'pihak_pertama' => 'Husnil Kamil, M.T.',
+            'pihak_pertama_nip' => '198201182008121002',
+            'pihak_pertama_jabatan' => 'Wakil Dekan II',
+            'pihak_pertama_unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+            'pihak_pertama_selaku' => 'Penanggung Jawab Barang Milik UNAND',
+            'pihak_kedua' => 'Dr. Eng Tati Erlina',
+            'pihak_kedua_nip' => '197804142002122003',
+            'pihak_kedua_jabatan' => 'Ketua Departemen Teknik Komputer',
+            'pihak_kedua_unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+            'pihak_kedua_selaku' => 'Pemegang/Pengguna Barang Milik UNAND',
+            'tampilkan_mengetahui' => false,
+            'items' => [
+                [
+                    'nama_barang' => 'Laptop',
+                    'spesifikasi' => 'Macbook Air M5 13" 16gb/512gb Starlight',
+                    'tahun_pembuatan' => '2026',
+                    'tahun_perolehan' => '2026',
+                    'nilai_perolehan' => 24500000,
+                    'jumlah' => 1,
+                    'kondisi' => 'Baik dan Lengkap',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bastWadek = BeritaAcara::where('nomor_bast', '32/UN16.15.WDII/PL.15/2026')->firstOrFail();
+        $this->assertEquals('Husnil Kamil, M.T.', $bastWadek->pihak_pertama);
+        $this->assertEquals('Dr. Eng Tati Erlina', $bastWadek->pihak_kedua);
+        $this->assertFalse($bastWadek->tampilkan_mengetahui);
+        $this->assertEquals('2026', $bastWadek->items->first()->tahun_pembuatan);
+        $this->actingAs($operator)->get(route('bast.pdf', $bastWadek->id_bast))->assertOk();
+
+        // 2. Format 1 (Arah Terbalik): Barang Hibah Masuk -> Penerimanya Wakil Dekan II
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'jenis_bast' => 'hibah',
+            'format_template' => 'serah_terima',
+            'judul_bast' => 'BERITA ACARA SERAH TERIMA BARANG HIBAH',
+            'tanggal_bast' => '2026-08-10',
+            'pihak_pertama' => 'Ir. Hendra Pratama (Ketua Ikatan Alumni FTI)',
+            'pihak_pertama_jabatan' => 'Pemberi Hibah',
+            'pihak_pertama_unit' => 'Ikatan Alumni FTI Universitas Andalas',
+            'pihak_pertama_selaku' => 'Pihak Pemberi Barang Hibah',
+            'pihak_kedua' => 'Husnil Kamil, M.T.',
+            'pihak_kedua_nip' => '198201182008121002',
+            'pihak_kedua_jabatan' => 'Wakil Dekan II',
+            'pihak_kedua_unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+            'pihak_kedua_selaku' => 'Penanggung Jawab Barang Milik UNAND (Penerima Hibah)',
+            'items' => [
+                [
+                    'nama_barang' => 'Smart TV 65 Inch',
+                    'spesifikasi' => '4K UHD Display',
+                    'tahun_pembuatan' => '2026',
+                    'tahun_perolehan' => '2026',
+                    'jumlah' => 2,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bastHibah = BeritaAcara::where('jenis_bast', 'hibah')->latest('id_bast')->firstOrFail();
+        $this->assertEquals('Husnil Kamil, M.T.', $bastHibah->pihak_kedua);
+        $this->actingAs($operator)->get(route('bast.pdf', $bastHibah->id_bast))->assertOk();
+
+        // 3. Format 2: Transfer Keluar FTI ke Luar FTI (seperti BAST Barang FTI Ke Luar FTI.pdf)
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => '1069/UN16.15.D/PL.9/2026',
+            'jenis_bast' => 'transfer_keluar',
+            'format_template' => 'transfer_keluar',
+            'judul_bast' => 'BERITA ACARA TRANSFER KELUAR – TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI KEPADA UPT PERPUSTAKAAN UNIVERSITAS ANDALAS',
+            'tanggal_bast' => '2026-10-20',
+            'pihak_pertama' => 'Dr. Eng. Lusi Susanti, S.T., M.Eng.',
+            'pihak_pertama_nip' => '197608152006042040',
+            'pihak_pertama_jabatan' => 'Dekan Fakultas Teknologi Informasi',
+            'pihak_pertama_unit' => 'Fakultas Teknologi Informasi',
+            'pihak_pertama_selaku' => 'Penanggung Jawab Barang Milik UNAND pada Unit Kerja Fakultas Teknologi Informasi',
+            'pihak_kedua' => 'Yori Yuliandra, Ph.D.',
+            'pihak_kedua_nip' => '198507142012121002',
+            'pihak_kedua_jabatan' => 'Kepala UPT Perpustakaan',
+            'pihak_kedua_unit' => 'UPT Perpustakaan Universitas Andalas',
+            'pihak_kedua_selaku' => 'Pengelola Barang Milik UNAND',
+            'items' => [
+                [
+                    'kode_aset' => '3050201009',
+                    'nomor_seri' => '64',
+                    'nama_barang' => 'Meja Komputer',
+                    'spesifikasi' => 'Meja Kayu Custom 80x60x120',
+                    'tahun_perolehan' => '17-05-2022',
+                    'nilai_perolehan' => 1637250,
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bastTransfer = BeritaAcara::where('nomor_bast', '1069/UN16.15.D/PL.9/2026')->firstOrFail();
+        $this->assertEquals('transfer_keluar', $bastTransfer->format_template);
+        $this->actingAs($operator)->get(route('bast.pdf', $bastTransfer->id_bast))->assertOk();
+    }
 }

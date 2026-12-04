@@ -35,9 +35,19 @@ use Illuminate\Support\Facades\Route;
 
 $sementara = ModulBelumTersediaController::class;
 
-Route::middleware('role:operator')->group(function () use ($sementara) {
+Route::middleware('role:operator')->group(function () {
     Route::get('/operator', [DashboardController::class, 'operator'])->name('operator.dashboard');
+});
 
+Route::middleware('role:kasi-aset')->prefix('kasi-aset')->group(function () {
+    Route::get('/', [DashboardController::class, 'kasiAset'])->name('kasi-aset.dashboard');
+    Route::get('/disposisi', [PengajuanController::class, 'disposisiKasiIndex'])->name('kasi-aset.disposisi');
+    Route::post('/disposisi/{pengajuan}', [PengajuanController::class, 'prosesDisposisiKasi'])->name('kasi-aset.disposisi.proses');
+    Route::get('/monitoring-penerimaan', [PenerimaanController::class, 'monitoringKasi'])->name('kasi-aset.monitoring-penerimaan');
+    Route::post('/monitoring-penerimaan/{penerimaan}', [PenerimaanController::class, 'verifikasiMonitoringKasi'])->name('kasi-aset.monitoring-penerimaan.verifikasi');
+});
+
+Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara) {
     // Master Aset
     Route::get('/master-aset', [AsetController::class, 'index'])->name('aset.index');
     Route::get('/master-aset/ekspor', [AsetController::class, 'export'])->name('aset.export');
@@ -57,7 +67,7 @@ Route::middleware('role:operator')->group(function () use ($sementara) {
     Route::put('/lokasi/{ruangan}', [LokasiController::class, 'update'])->whereNumber('ruangan')->name('lokasi.update');
     Route::delete('/lokasi/{ruangan}', [LokasiController::class, 'destroy'])->whereNumber('ruangan')->name('lokasi.destroy');
 
-    // Pemeriksaan Pengajuan
+    // Pemeriksaan / Antrean Eksekusi Pengajuan
     Route::get('/pemeriksaan', [PengajuanController::class, 'indexOperator'])->name('pemeriksaan.index');
     Route::post('/pemeriksaan/{pengajuan}', [PengajuanController::class, 'prosesPemeriksaanOperator'])->name('pemeriksaan.proses');
 
@@ -90,7 +100,7 @@ Route::middleware('role:operator')->group(function () use ($sementara) {
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
 });
 
-Route::middleware('role:pimpinan')->prefix('pimpinan')->group(function () use ($sementara) {
+Route::middleware('role:pimpinan1,pimpinan2')->prefix('pimpinan')->group(function () use ($sementara) {
     Route::get('/', [DashboardController::class, 'pimpinan'])->name('pimpinan.dashboard');
     Route::get('/persetujuan', [PengajuanController::class, 'indexPimpinan'])->name('pimpinan.persetujuan');
     Route::get('/persetujuan/{pengajuan}', [PengajuanController::class, 'showPimpinan'])->name('pimpinan.persetujuan.show');

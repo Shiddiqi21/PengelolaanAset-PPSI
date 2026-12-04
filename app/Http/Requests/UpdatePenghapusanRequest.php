@@ -26,7 +26,7 @@ class UpdatePenghapusanRequest extends FormRequest
             return false;
         }
 
-        if ($pengajuan->status !== 'draft' || $pengajuan->jenis_pengajuan !== 'penghapusan') {
+        if ($pengajuan->status !== 'draft' || ! in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true)) {
             return false;
         }
 
@@ -132,7 +132,7 @@ class UpdatePenghapusanRequest extends FormRequest
 
                 $sedangDimutasi = ItemMutasi::where('id_aset', $idAset)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
+                        $q->whereNotIn('status', ['selesai', 'ditolak']);
                     })
                     ->exists();
 
@@ -144,7 +144,7 @@ class UpdatePenghapusanRequest extends FormRequest
                 $sedangDihapus = ItemPenghapusan::where('id_aset', $idAset)
                     ->where('id_pengajuan', '!=', $pengajuan?->id_pengajuan)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
+                        $q->whereNotIn('status', ['selesai', 'ditolak']);
                     })
                     ->exists();
 

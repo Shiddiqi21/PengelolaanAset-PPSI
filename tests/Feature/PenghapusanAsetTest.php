@@ -141,15 +141,15 @@ class PenghapusanAsetTest extends TestCase
         $pengajuan = Pengajuan::query()->where('id_pemohon', $pemohon->id_pengguna)->first();
 
         $this->assertNotNull($pengajuan);
-        $this->assertEquals('penghapusan', $pengajuan->jenis_pengajuan);
+        $this->assertEquals('pengembalian', $pengajuan->jenis_pengajuan);
         $this->assertEquals('draft', $pengajuan->status);
-        $this->assertStringStartsWith('HPS-', $pengajuan->nomor_pengajuan);
+        $this->assertStringStartsWith('PKB-', $pengajuan->nomor_pengajuan);
         $this->assertCount(1, $pengajuan->itemPenghapusan);
         $this->assertEquals($aset->id_aset, $pengajuan->itemPenghapusan->first()->id_aset);
         $this->assertCount(0, $pengajuan->dokumen);
 
         $response->assertRedirect(route('pemohon.pengajuan.show', $pengajuan->id_pengajuan));
-        $response->assertSessionHas('status', 'Draf usulan penghapusan aset berhasil disimpan.');
+        $response->assertSessionHas('status', 'Draf usulan pengembalian aset berhasil disimpan.');
     }
 
     public function test_pemohon_wajib_lampirkan_dokumen_saat_langsung_mengajukan_penghapusan(): void
@@ -285,18 +285,20 @@ class PenghapusanAsetTest extends TestCase
 
         $unit = Unit::query()->create(['nama_unit' => 'Departemen TI', 'jenis_unit' => 'departemen']);
         $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unit->id_unit]);
-        $operator = $this->akun(PeranNama::OPERATOR);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $operator = $this->akun(PeranNama::OPERATOR);
 
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // 1. Pengajuan oleh pemohon
+        // 1. Pengajuan pengembalian oleh Ketua Departemen ke Dekan
         $berkas = UploadedFile::fake()->create('usulan_sharing.pdf', 300, 'application/pdf');
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.penghapusan.store'), [
             'aksi' => 'diajukan',
-            'perihal' => 'Penghapusan Switch untuk Hibah Internal',
+            'perihal' => 'Pengembalian Switch Rusak ke Fakultas',
             'dasar_usulan' => 'Rusak berat / tidak ekonomis',
             'alasan_penghapusan' => 'Dapat dimanfaatkan kanibalisme komponen oleh Lab Komputer Dasar.',
             'lampiran' => [$berkas],
@@ -307,22 +309,27 @@ class PenghapusanAsetTest extends TestCase
 
         $pengajuan = Pengajuan::query()->where('id_pemohon', $pemohon->id_pengguna)->first();
 
-        // 2. Verifikasi Operator
-        $this->actingAs($operator)->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-            'keputusan' => 'teruskan',
-            'catatan' => 'Berkas dan kondisi fisik telah diperiksa operator.',
-        ]);
-
-        // 3. Rekomendasi Kepala Kantor
-        $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
-            'keputusan' => 'rekomendasikan',
-            'catatan' => 'Direkomendasikan untuk sharing internal.',
-        ]);
-
-        // 4. Persetujuan Pimpinan
-        $this->actingAs($pimpinan)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+        // 2. Persetujuan Dekan -> diarahkan ke Wadek II
+        $this->actingAs($dekan)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'setujui',
-            'catatan' => 'Disetujui untuk dialihkan ke Lab Komputer Dasar.',
+            'catatan' => 'Disetujui Dekan untuk ditindaklanjuti Fakultas.',
+        ]);
+
+        // 3. Verifikasi Wakil Dekan II -> diteruskan ke Kepala Kantor
+        $this->actingAs($wadek2)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+            'keputusan' => 'setujui',
+            'catatan' => 'Diverifikasi diterima oleh Wadek II.',
+        ]);
+
+        // 4. Konfirmasi Kepala Kantor -> diteruskan ke Kasi Aset
+        $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
+            'keputusan' => 'teruskan_kasi',
+            'catatan' => 'Dikonfirmasi untuk diteruskan ke Kasi Aset.',
+        ]);
+
+        // 5. Disposisi Kasi Aset -> Operator
+        $this->actingAs($kasiAset)->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+            'catatan' => 'Silakan dieksekusi oleh Operator.',
         ]);
 
         $pengajuan->refresh();
@@ -551,5 +558,162 @@ class PenghapusanAsetTest extends TestCase
                 $this->assertNotEmpty($target['item_penghapusan']);
                 $this->assertEquals('sharing_internal', $target['item_penghapusan'][0]['jalur_penghapusan']);
             });
+    }
+
+    public function test_empat_tindak_lanjut_fakultas_atas_pengembalian_aset_dan_bast_lelang_serta_pengembalian(): void
+    {
+        $unit = Unit::query()->create(['nama_unit' => 'Departemen Informatika', 'jenis_unit' => 'departemen']);
+        $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unit->id_unit]);
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $ruangan = $this->buatRuangan('Lab AI', 'LAI-201', $unit);
+        $gudang = $this->buatRuangan('Gudang Aset Fakultas', 'GDG-001', $unit);
+
+        // 1. Tindak Lanjut 1: DIHAPUS
+        $asetHapus = $this->buatAsetAktif($ruangan, $pemohon);
+        $p1 = Pengajuan::query()->create([
+            'id_pemohon' => $pemohon->id_pengguna,
+            'nomor_pengajuan' => 'PKB-2026-0201',
+            'jenis_pengajuan' => 'pengembalian',
+            'status' => 'disetujui_pimpinan',
+            'keterangan' => 'Pengembalian aset rusak parah ke Fakultas',
+            'tanggal_pengajuan' => now(),
+        ]);
+        ItemPenghapusan::query()->create(['id_pengajuan' => $p1->id_pengajuan, 'id_aset' => $asetHapus->id_aset]);
+
+        $this->actingAs($operator)->post(route('penghapusan.proses', $p1->id_pengajuan), [
+            'jalur_penghapusan' => 'dihapus',
+            'tanggal_penghapusan' => now()->toDateString(),
+            'catatan_tindak_lanjut' => 'Aset rusak total dan dihapus dari daftar aktif.',
+        ])->assertRedirect(route('penghapusan.index'));
+
+        $this->assertEquals('dihapus', $asetHapus->fresh()->status_aset);
+        $this->assertEquals('selesai', $p1->fresh()->status);
+
+        // 2. Tindak Lanjut 2: DIPERBAIKI (otomatis masuk antrean perbaikan Fakultas)
+        $asetPerbaiki = $this->buatAsetAktif($ruangan, $pemohon);
+        $p2 = Pengajuan::query()->create([
+            'id_pemohon' => $pemohon->id_pengguna,
+            'nomor_pengajuan' => 'PKB-2026-0202',
+            'jenis_pengajuan' => 'pengembalian',
+            'status' => 'disetujui_pimpinan',
+            'keterangan' => 'Pengembalian aset ke Fakultas untuk dicek kelayakan',
+            'tanggal_pengajuan' => now(),
+        ]);
+        ItemPenghapusan::query()->create(['id_pengajuan' => $p2->id_pengajuan, 'id_aset' => $asetPerbaiki->id_aset]);
+
+        $this->actingAs($operator)->post(route('penghapusan.proses', $p2->id_pengajuan), [
+            'jalur_penghapusan' => 'diperbaiki',
+            'tanggal_penghapusan' => now()->toDateString(),
+            'catatan_tindak_lanjut' => 'Masih layak diperbaiki oleh Teknisi Fakultas.',
+        ])->assertRedirect(route('penghapusan.index'));
+
+        $this->assertEquals('dalam_perbaikan', $asetPerbaiki->fresh()->status_aset);
+        $this->assertDatabaseHas('item_perbaikan', [
+            'id_aset' => $asetPerbaiki->id_aset,
+            'status_perbaikan' => 'disetujui',
+        ]);
+
+        // 3. Tindak Lanjut 3: DISIMPAN DI GUDANG
+        $asetGudang = $this->buatAsetAktif($ruangan, $pemohon, 'baik');
+        $p3 = Pengajuan::query()->create([
+            'id_pemohon' => $pemohon->id_pengguna,
+            'nomor_pengajuan' => 'PKB-2026-0203',
+            'jenis_pengajuan' => 'pengembalian',
+            'status' => 'disetujui_pimpinan',
+            'keterangan' => 'Pengembalian aset tidak terpakai ke Fakultas',
+            'tanggal_pengajuan' => now(),
+        ]);
+        ItemPenghapusan::query()->create(['id_pengajuan' => $p3->id_pengajuan, 'id_aset' => $asetGudang->id_aset]);
+
+        $this->actingAs($operator)->post(route('penghapusan.proses', $p3->id_pengajuan), [
+            'jalur_penghapusan' => 'disimpan_gudang',
+            'tanggal_penghapusan' => now()->toDateString(),
+            'id_ruangan_gudang' => $gudang->id_ruangan,
+            'catatan_tindak_lanjut' => 'Disimpan di Gudang Aset Fakultas sebagai cadangan.',
+        ])->assertRedirect(route('penghapusan.index'));
+
+        $this->assertEquals('disimpan_gudang', $asetGudang->fresh()->status_aset);
+        $this->assertDatabaseHas('penempatan_aset', [
+            'id_aset' => $asetGudang->id_aset,
+            'id_ruangan' => $gudang->id_ruangan,
+            'tanggal_selesai' => null,
+        ]);
+
+        // 4. Tindak Lanjut 4: DILELANG (cukup status dilelang & harga lelang, tanpa penaksiran Rektorat di sistem)
+        $asetLelang = $this->buatAsetAktif($ruangan, $pemohon);
+        $p4 = Pengajuan::query()->create([
+            'id_pemohon' => $pemohon->id_pengguna,
+            'nomor_pengajuan' => 'PKB-2026-0204',
+            'jenis_pengajuan' => 'pengembalian',
+            'status' => 'disetujui_pimpinan',
+            'keterangan' => 'Pengembalian aset eks-server untuk dilelang',
+            'tanggal_pengajuan' => now(),
+        ]);
+        ItemPenghapusan::query()->create(['id_pengajuan' => $p4->id_pengajuan, 'id_aset' => $asetLelang->id_aset]);
+
+        // Gagal jika harga_lelang kosong
+        $this->actingAs($operator)->post(route('penghapusan.proses', $p4->id_pengajuan), [
+            'jalur_penghapusan' => 'dilelang',
+            'tanggal_penghapusan' => now()->toDateString(),
+        ])->assertSessionHasErrors(['nilai_taksiran']);
+
+        // Berhasil hanya dengan harga_lelang (permohonan & penaksiran Rektorat di luar sistem)
+        $this->actingAs($operator)->post(route('penghapusan.proses', $p4->id_pengajuan), [
+            'jalur_penghapusan' => 'dilelang',
+            'tanggal_penghapusan' => now()->toDateString(),
+            'harga_lelang' => 3500000,
+            'catatan_tindak_lanjut' => 'Ditetapkan dilelang; hasil lelang masuk ke FTI.',
+        ])->assertRedirect(route('penghapusan.index'));
+
+        $this->assertEquals('dilelang', $asetLelang->fresh()->status_aset);
+        $this->assertDatabaseHas('item_penghapusan', [
+            'id_pengajuan' => $p4->id_pengajuan,
+            'id_aset' => $asetLelang->id_aset,
+            'jalur_penghapusan' => 'dilelang',
+            'nilai_penjualan' => 3500000,
+        ]);
+
+        // 5. Buat BAST Pengembalian & BAST Lelang dengan Pihak Kedua diketik manual + cek PDF
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'jenis_bast' => 'pengembalian',
+            'id_pengajuan' => $p3->id_pengajuan,
+            'tanggal_bast' => now()->toDateString(),
+            'pihak_pertama' => 'Ketua Departemen Informatika',
+            'pihak_kedua' => 'Pengelola Gudang Aset Fakultas Teknologi Informasi',
+            'keterangan' => 'Pengembalian barang tidak terpakai dari Departemen ke Fakultas.',
+            'items' => [
+                [
+                    'id_aset' => $asetGudang->id_aset,
+                    'kode_aset' => $asetGudang->kode_aset,
+                    'nama_barang' => $asetGudang->nama_barang,
+                    'jumlah' => 1,
+                    'satuan' => 'Unit',
+                    'kondisi' => 'Baik',
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'jenis_bast' => 'lelang',
+            'id_pengajuan' => $p4->id_pengajuan,
+            'tanggal_bast' => now()->toDateString(),
+            'pihak_pertama' => 'Fakultas Teknologi Informasi Universitas Andalas',
+            'pihak_kedua' => 'CV Karya Mandiri (Pemenang Lelang — Diketik Manual)',
+            'keterangan' => 'Serah terima barang lelang seharga Rp 3.500.000.',
+            'items' => [
+                [
+                    'id_aset' => $asetLelang->id_aset,
+                    'kode_aset' => $asetLelang->kode_aset,
+                    'nama_barang' => $asetLelang->nama_barang,
+                    'jumlah' => 1,
+                    'satuan' => 'Unit',
+                    'kondisi' => 'Rusak Berat',
+                ],
+            ],
+        ])->assertRedirect();
+
+        $bastLelang = \App\Models\BeritaAcara::where('id_pengajuan', $p4->id_pengajuan)->firstOrFail();
+        $this->assertEquals('lelang', $bastLelang->jenis_bast);
+        $this->actingAs($operator)->get(route('bast.pdf', $bastLelang->id_bast))->assertOk();
     }
 }

@@ -242,16 +242,18 @@ class MutasiAsetTest extends TestCase
 
         $unit = Unit::query()->create(['nama_unit' => 'Departemen TI', 'jenis_unit' => 'departemen']);
         $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unit->id_unit]);
-        $operator = $this->akun(PeranNama::OPERATOR);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $operator = $this->akun(PeranNama::OPERATOR);
         $pjBaru = $this->akun(PeranNama::PEGAWAI);
 
         $ruanganAsal = $this->buatRuangan('Lab Pemrograman', 'LAB-101', $unit);
         $ruanganTujuan = $this->buatRuangan('Ruang Server FTI', 'SRV-01', $unit);
         $aset = $this->buatAsetAktif($ruanganAsal, $pemohon);
 
-        // 1. Pemohon Mengajukan Mutasi
+        // 1. Ketua Departemen Mengajukan Mutasi langsung ke Dekan
         $berkas = UploadedFile::fake()->create('memo_mutasi.pdf', 300, 'application/pdf');
 
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.mutasi.store'), [
@@ -273,34 +275,42 @@ class MutasiAsetTest extends TestCase
         $pengajuan = Pengajuan::where('id_pemohon', $pemohon->id_pengguna)->first();
         $this->assertEquals('diajukan', $pengajuan->status);
 
-        // 2. Operator Memeriksa Berkas
-        $this->actingAs($operator)->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-            'keputusan' => 'teruskan',
-            'catatan' => 'Berkas lengkap dan sesuai prosedur',
-        ]);
-
-        $pengajuan->refresh();
-        $this->assertEquals('diajukan', $pengajuan->status);
-
-        // 3. Kepala Kantor Merekomendasikan
-        $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
-            'keputusan' => 'rekomendasikan',
-            'catatan' => 'Disetujui untuk diteruskan ke pimpinan',
-        ]);
-
-        $pengajuan->refresh();
-        $this->assertEquals('disetujui_kadep', $pengajuan->status);
-
-        // 4. Pimpinan Menyetujui
-        $this->actingAs($pimpinan)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+        // 2. Dekan (Pimpinan 1) Menyetujui -> diarahkan ke Wakil Dekan II
+        $this->actingAs($dekan)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'setujui',
-            'catatan' => 'Silakan segera dieksekusi pemindahannya',
+            'catatan' => 'Disetujui Dekan, arahkan ke Wadek II',
+        ]);
+
+        $pengajuan->refresh();
+        $this->assertEquals('disetujui_dekan', $pengajuan->status);
+
+        // 3. Wakil Dekan II (Pimpinan 2) Memverifikasi Diterima -> diteruskan ke Kepala Kantor
+        $this->actingAs($wadek2)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+            'keputusan' => 'setujui',
+            'catatan' => 'Diverifikasi diterima oleh Wadek II',
+        ]);
+
+        $pengajuan->refresh();
+        $this->assertEquals('disetujui_wadek2', $pengajuan->status);
+
+        // 4. Kepala Kantor Mengonfirmasi & Meneruskan ke Kasi Aset
+        $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
+            'keputusan' => 'teruskan_kasi',
+            'catatan' => 'Dikonfirmasi untuk diteruskan ke Kasi Aset',
+        ]);
+
+        $pengajuan->refresh();
+        $this->assertEquals('diteruskan_kasi', $pengajuan->status);
+
+        // 5. Kasi Aset Mendisposisikan ke Operator
+        $this->actingAs($kasiAset)->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+            'catatan' => 'Silakan segera dieksekusi pemindahannya oleh Operator',
         ]);
 
         $pengajuan->refresh();
         $this->assertEquals('disetujui_pimpinan', $pengajuan->status);
 
-        // 5. Operator Mengeksekusi Mutasi di /mutasi/{pengajuan}/proses
+        // 6. Operator Mengeksekusi Mutasi di /mutasi/{pengajuan}/proses
         $itemMutasi = $pengajuan->itemMutasi->first();
         $tanggalEksekusi = now()->toDateString();
 
@@ -319,7 +329,7 @@ class MutasiAsetTest extends TestCase
 
         $response->assertRedirect(route('mutasi.index'));
 
-        // 6. Verifikasi Integritas Database Setelah Eksekusi
+        // 7. Verifikasi Integritas Database Setelah Eksekusi
         $pengajuan->refresh();
         $this->assertEquals('selesai', $pengajuan->status);
 
@@ -527,7 +537,7 @@ class MutasiAsetTest extends TestCase
             'id_pemohon' => $pemohon->id_pengguna,
             'nomor_pengajuan' => 'MTS-2026-0099',
             'jenis_pengajuan' => 'mutasi',
-            'status' => 'diajukan',
+            'status' => 'disetujui_pimpinan',
             'keterangan' => implode("\n", $keteranganParts),
             'tanggal_pengajuan' => now(),
         ]);

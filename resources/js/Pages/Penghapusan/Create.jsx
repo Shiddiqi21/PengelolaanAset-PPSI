@@ -160,12 +160,12 @@ export default function Create({ pemohon, daftarAset = [] }) {
 
     return (
         <AuthenticatedLayout>
-            <Head title="Pengajuan Penghapusan Aset" />
+            <Head title="Pengajuan Pengembalian Aset ke Fakultas" />
 
             <PageHeader
-                breadcrumb={['FTI', 'Pengajuan penghapusan', 'Baru']}
-                judul="Pengajuan penghapusan aset"
-                deskripsi="Ajukan usulan pelepasan atau penghapusan aset unit yang rusak berat, usang, atau tidak ekonomis diperbaiki."
+                breadcrumb={['FTI', 'Pengajuan pengembalian aset', 'Baru']}
+                judul="Pengajuan pengembalian aset ke Fakultas"
+                deskripsi="Barang yang rusak parah atau tidak terpakai dikembalikan ke Fakultas melalui Ketua Departemen lalu ke Dekan untuk ditentukan tindak lanjutnya (dihapus, diperbaiki, disimpan di gudang, atau dilelang)."
             />
 
             {/* Stepper Progres Dinamis */}

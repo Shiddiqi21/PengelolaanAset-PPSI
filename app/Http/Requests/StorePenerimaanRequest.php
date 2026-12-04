@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\ItemPengadaan;
+use App\Models\ItemPenerimaan;
 use App\Models\Pengajuan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -12,14 +13,36 @@ class StorePenerimaanRequest extends FormRequest
     public function authorize(): bool
     {
         $user = $this->user();
-        return $user && $user->hasRole('operator');
+
+        return $user && $user->hasAnyRole('operator', 'kasi-aset');
+    }
+
+    protected function prepareForValidation(): void
+    {
+        if (! $this->filled('jenis_penerimaan')) {
+            $this->merge(['jenis_penerimaan' => 'pengadaan']);
+        }
     }
 
     public function rules(): array
     {
-        return [
-            'id_pengajuan' => ['required', 'integer', 'exists:pengajuan,id_pengajuan'],
-            'id_vendor' => ['required', 'integer', 'exists:vendor,id_vendor'],
+        $isHibah = $this->input('jenis_penerimaan') === 'hibah';
+
+        $baseRules = [
+            'jenis_penerimaan' => ['required', 'string', 'in:pengadaan,hibah'],
+            'metode_perolehan' => ['required', 'string', 'max:150'],
+            'id_vendor' => [
+                $isHibah ? 'nullable' : 'required_without:pemberi_barang',
+                'nullable',
+                'integer',
+                'exists:vendor,id_vendor',
+            ],
+            'pemberi_barang' => [
+                'required_without:id_vendor',
+                'nullable',
+                'string',
+                'max:200',
+            ],
             'tanggal_terima' => ['required', 'date'],
             'nomor_nota' => ['required', 'string', 'max:50'],
             'catatan' => ['nullable', 'string'],
@@ -27,30 +50,53 @@ class StorePenerimaanRequest extends FormRequest
             'id_ruangan' => ['nullable', 'integer', 'exists:ruangan,id_ruangan'],
             'id_pengguna_pj' => ['nullable', 'integer', 'exists:pengguna,id_pengguna'],
             'items' => ['required', 'array', 'min:1'],
+        ];
+
+        if ($isHibah) {
+            return array_merge($baseRules, [
+                'id_pengajuan' => ['nullable'],
+                'items.*.id_kategori' => ['required', 'integer', 'exists:kategori_aset,id_kategori'],
+                'items.*.nama_barang' => ['required', 'string', 'max:150'],
+                'items.*.merek_tipe' => ['nullable', 'string', 'max:100'],
+                'items.*.harga_satuan' => ['nullable', 'numeric', 'min:0'],
+                'items.*.jumlah_diterima' => ['required', 'integer', 'min:1'],
+                'items.*.spesifikasi_diterima' => ['nullable', 'string'],
+                'items.*.hasil_verifikasi' => ['nullable', 'string', 'in:sesuai,kurang,tidak_sesuai'],
+                'items.*.catatan_kekurangan' => ['nullable', 'string'],
+            ]);
+        }
+
+        return array_merge($baseRules, [
+            'id_pengajuan' => ['required', 'integer', 'exists:pengajuan,id_pengajuan'],
             'items.*.id_item_pengadaan' => ['required', 'integer', 'exists:item_pengadaan,id_item_pengadaan'],
             'items.*.jumlah_diterima' => ['required', 'integer', 'min:0'],
             'items.*.spesifikasi_diterima' => ['nullable', 'string'],
             'items.*.hasil_verifikasi' => ['required', 'string', 'in:sesuai,kurang,tidak_sesuai'],
             'items.*.catatan_kekurangan' => ['nullable', 'string'],
-        ];
+        ]);
     }
 
     public function messages(): array
     {
         return [
+            'metode_perolehan.required' => 'Metode perolehan barang wajib diketik manual oleh operator.',
+            'metode_perolehan.max' => 'Metode perolehan barang maksimal 150 karakter.',
             'id_pengajuan.required' => 'Pengajuan pengadaan wajib dipilih.',
             'id_pengajuan.exists' => 'Pengajuan yang dipilih tidak valid.',
-            'id_vendor.required' => 'Vendor pemasok wajib dipilih.',
+            'id_vendor.required_without' => 'Pilih vendor pemasok atau ketik nama pihak pemberi barang secara manual.',
             'id_vendor.exists' => 'Vendor pemasok yang dipilih tidak ditemukan.',
+            'pemberi_barang.required_without' => 'Nama pihak pemberi barang / pemberi hibah wajib diketik jika tanpa vendor.',
             'tanggal_terima.required' => 'Tanggal terima barang wajib diisi.',
             'tanggal_terima.date' => 'Format tanggal terima barang tidak valid.',
-            'nomor_nota.required' => 'Nomor nota / surat jalan wajib diisi.',
+            'nomor_nota.required' => 'Nomor nota / surat serah terima wajib diisi.',
             'nomor_nota.max' => 'Nomor nota maksimal 50 karakter.',
-            'items.required' => 'Daftar item verifikasi tidak boleh kosong.',
-            'items.min' => 'Minimal satu item harus diverifikasi.',
+            'items.required' => 'Daftar item barang tidak boleh kosong.',
+            'items.min' => 'Minimal satu item barang harus dicatat.',
+            'items.*.id_kategori.required' => 'Kategori aset untuk barang hibah wajib dipilih.',
+            'items.*.nama_barang.required' => 'Nama barang hibah wajib diisi.',
             'items.*.jumlah_diterima.required' => 'Jumlah diterima wajib diisi.',
             'items.*.jumlah_diterima.integer' => 'Jumlah diterima harus berupa angka bulat.',
-            'items.*.jumlah_diterima.min' => 'Jumlah diterima minimal 0.',
+            'items.*.jumlah_diterima.min' => 'Jumlah diterima tidak valid.',
             'items.*.hasil_verifikasi.required' => 'Hasil verifikasi item wajib ditentukan.',
             'items.*.hasil_verifikasi.in' => 'Hasil verifikasi harus bernilai sesuai, kurang, atau tidak sesuai.',
             'id_ruangan.exists' => 'Ruangan penempatan yang dipilih tidak valid.',
@@ -61,12 +107,16 @@ class StorePenerimaanRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
+            if ($this->input('jenis_penerimaan') === 'hibah') {
+                return;
+            }
+
             if ($this->filled('id_pengajuan')) {
                 $pengajuan = Pengajuan::find($this->id_pengajuan);
-                if (!$pengajuan || $pengajuan->jenis_pengajuan !== 'pengadaan') {
+                if (! $pengajuan || $pengajuan->jenis_pengajuan !== 'pengadaan') {
                     $validator->errors()->add('id_pengajuan', 'Pengajuan harus berupa pengajuan pengadaan aset.');
-                } elseif (!in_array($pengajuan->status, ['disetujui_pimpinan', 'diproses'], true)) {
-                    $validator->errors()->add('id_pengajuan', 'Pengajuan belum disetujui Pimpinan atau tidak sedang dalam proses penerimaan.');
+                } elseif (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true)) {
+                    $validator->errors()->add('id_pengajuan', 'Pengajuan belum didisposisikan ke Operator atau tidak sedang dalam proses penerimaan.');
                 }
             }
 
@@ -80,7 +130,7 @@ class StorePenerimaanRequest extends FormRequest
 
                     $itemPengadaan = $idItemPengadaan ? ItemPengadaan::find($idItemPengadaan) : null;
                     if ($itemPengadaan) {
-                        $diterimaSebelumnya = \App\Models\ItemPenerimaan::where('id_item_pengadaan', $itemPengadaan->id_item_pengadaan)
+                        $diterimaSebelumnya = ItemPenerimaan::where('id_item_pengadaan', $itemPengadaan->id_item_pengadaan)
                             ->where('hasil_verifikasi', 'sesuai')
                             ->sum('jumlah_diterima');
                         $sisaDiminta = max(0, $itemPengadaan->jumlah - $diterimaSebelumnya);

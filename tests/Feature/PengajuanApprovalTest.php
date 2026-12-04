@@ -174,21 +174,21 @@ class PengajuanApprovalTest extends TestCase
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 2. OPERATOR ASET FAKULTAS
+    // 2. KASI ASET & OPERATOR ASET FAKULTAS (Disposisi & Eksekusi)
     // ─────────────────────────────────────────────────────────────
 
     public function test_operator_can_view_pemeriksaan_index(): void
     {
         $operator = $this->akun(PeranNama::OPERATOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $this->buatPengajuan($pemohon, 'diajukan');
+        $this->buatPengajuan($pemohon, 'disetujui_pimpinan');
 
         $this->actingAs($operator)
             ->get(route('pemeriksaan.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengajuan/PemeriksaanIndex')
-                ->has('daftarPemeriksaan.data')
+                ->has('daftarPemeriksaan.data', 1)
                 ->has('daftarPemeriksaan.data.0.riwayat')
             );
     }
@@ -202,96 +202,73 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_operator_can_approve_and_forward_proposal(): void
+    public function test_kasi_aset_can_dispose_confirmed_proposal_to_operator(): void
     {
-        $operator = $this->akun(PeranNama::OPERATOR);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
+        $pengajuan = $this->buatPengajuan($pemohon, 'diteruskan_kasi');
 
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'teruskan',
-                'catatan' => 'Berkas penawaran harga lengkap dan spesifikasi valid.',
+        $this->actingAs($kasiAset)
+            ->get(route('kasi-aset.disposisi'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Pengajuan/PemeriksaanIndex')
+                ->where('modeKasiDisposisi', true)
+                ->has('daftarPemeriksaan.data', 1)
+            );
+
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+                'catatan' => 'Silakan dieksekusi oleh Operator Aset Fakultas.',
             ])
-            ->assertRedirect(route('pemeriksaan.index'))
-            ->assertSessionHas('status', 'Pemeriksaan pengajuan berhasil diverifikasi dan diteruskan ke Kepala Kantor.');
+            ->assertRedirect(route('kasi-aset.disposisi'));
 
         $this->assertDatabaseHas('pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
-            'status' => 'diajukan',
+            'status' => 'disetujui_pimpinan',
         ]);
 
         $this->assertDatabaseHas('riwayat_status_pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
-            'id_pengguna' => $operator->id_pengguna,
-            'status_baru' => 'diajukan',
+            'id_pengguna' => $kasiAset->id_pengguna,
+            'status_baru' => 'disetujui_pimpinan',
         ]);
 
         $this->assertDatabaseHas('log_aktivitas', [
-            'aksi' => 'verifikasi',
+            'aksi' => 'disposisi_kasi_aset',
             'nama_tabel' => 'pengajuan',
             'id_data' => $pengajuan->id_pengajuan,
         ]);
     }
 
-    public function test_operator_cannot_reprocess_already_verified_proposal(): void
+    public function test_kasi_aset_cannot_reprocess_already_disposed_proposal(): void
     {
-        $operator = $this->akun(PeranNama::OPERATOR);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
+        $pengajuan = $this->buatPengajuan($pemohon, 'diteruskan_kasi');
 
-        // Pertama kali diverifikasi -> berhasil
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'teruskan',
-                'catatan' => 'Berkas lengkap dan spesifikasi valid.',
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+                'catatan' => 'Disposisi pertama.',
             ])
-            ->assertRedirect(route('pemeriksaan.index'));
+            ->assertRedirect(route('kasi-aset.disposisi'));
 
-        // Mencoba verifikasi ulang -> ditolak 403
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'teruskan',
-                'catatan' => 'Mencoba verifikasi ulang berkas yang sama.',
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+                'catatan' => 'Mencoba disposisi ulang.',
             ])
             ->assertForbidden();
     }
 
-    public function test_operator_can_return_proposal_to_draft(): void
-    {
-        $operator = $this->akun(PeranNama::OPERATOR);
-        $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
-
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'kembalikan',
-                'catatan' => 'RAB belum mencantumkan rincian PPN.',
-            ])
-            ->assertRedirect(route('pemeriksaan.index'))
-            ->assertSessionHas('status', 'Pengajuan berhasil dikembalikan ke pemohon untuk revisi.');
-
-        $this->assertDatabaseHas('pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'status' => 'draft',
-        ]);
-
-        $this->assertDatabaseHas('riwayat_status_pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'id_pengguna' => $operator->id_pengguna,
-            'status_baru' => 'draft',
-        ]);
-    }
-
     // ─────────────────────────────────────────────────────────────
-    // 3. KEPALA KANTOR
+    // 3. KEPALA KANTOR (Konfirmasi Penerusan ke Kasi Aset / Pengembalian ke Kadep)
     // ─────────────────────────────────────────────────────────────
 
     public function test_kepala_kantor_can_view_proposals_and_detail(): void
     {
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
+        $pengajuan = $this->buatPengajuan($pemohon, 'disetujui_wadek2');
 
         $this->actingAs($kepalaKantor)
             ->get(route('kepala-kantor.pengajuan'))
@@ -320,124 +297,157 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_kepala_kantor_can_recommend_proposal_to_pimpinan(): void
+    public function test_kepala_kantor_can_confirm_and_forward_proposal_to_kasi_aset(): void
     {
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
-        $operator = $this->akun(PeranNama::OPERATOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
-
-        // Operator memverifikasi dan meneruskan ke Kepala Kantor terlebih dahulu
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'teruskan',
-                'catatan' => 'Berkas dan spesifikasi valid.',
-            ]);
+        $pengajuan = $this->buatPengajuan($pemohon, 'disetujui_wadek2');
 
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'rekomendasikan',
-                'catatan' => 'Sesuai dengan target Renstra FTI dan ketersediaan anggaran RKAT.',
+                'keputusan' => 'teruskan_kasi',
+                'catatan' => 'Telah diverifikasi Dekan dan Wadek II, diteruskan ke Kasi Aset.',
             ])
             ->assertRedirect(route('kepala-kantor.pengajuan'))
-            ->assertSessionHas('status', 'Pengajuan berhasil direkomendasikan ke Pimpinan.');
+            ->assertSessionHas('status', 'Pengajuan telah dikonfirmasi dan diteruskan kepada Kasi Aset.');
 
         $this->assertDatabaseHas('pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
-            'status' => 'disetujui_kadep',
+            'status' => 'diteruskan_kasi',
         ]);
 
         $this->assertDatabaseHas('riwayat_status_pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'id_pengguna' => $kepalaKantor->id_pengguna,
-            'status_baru' => 'disetujui_kadep',
+            'status_baru' => 'diteruskan_kasi',
         ]);
     }
 
-    public function test_kepala_kantor_can_return_proposal_for_revision(): void
+    public function test_kepala_kantor_can_return_proposal_for_revision_or_confirm_rejection(): void
     {
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
-        $operator = $this->akun(PeranNama::OPERATOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
 
-        // Operator memverifikasi dan meneruskan ke Kepala Kantor terlebih dahulu
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'teruskan',
-                'catatan' => 'Berkas dan spesifikasi valid.',
-            ]);
+        // 1. Kembalikan ke Ketua Departemen untuk revisi
+        $pengajuanRevisi = $this->buatPengajuan($pemohon, 'ditolak_wadek2');
 
         $this->actingAs($kepalaKantor)
-            ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
+            ->post(route('kepala-kantor.pengajuan.proses', $pengajuanRevisi->id_pengajuan), [
                 'keputusan' => 'kembalikan',
-                'catatan' => 'Mohon kurangi jumlah server menjadi 1 unit.',
+                'catatan' => 'Mohon sesuaikan spesifikasi dan pagu anggaran sesuai catatan Wadek II.',
             ])
             ->assertRedirect(route('kepala-kantor.pengajuan'))
-            ->assertSessionHas('status', 'Pengajuan berhasil dikembalikan untuk revisi.');
+            ->assertSessionHas('status', 'Pengajuan telah dikembalikan ke Ketua Departemen untuk diperbaiki/direvisi.');
 
         $this->assertDatabaseHas('pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_pengajuan' => $pengajuanRevisi->id_pengajuan,
             'status' => 'draft',
+        ]);
+
+        // 2. Konfirmasi penolakan final ke Ketua Departemen
+        $pengajuanTolak = $this->buatPengajuan($pemohon, 'ditolak_wadek2');
+
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $pengajuanTolak->id_pengajuan), [
+                'keputusan' => 'konfirmasi_tolak',
+                'catatan' => 'Ditolak karena pagu anggaran tahun berjalan telah habis.',
+            ])
+            ->assertRedirect(route('kepala-kantor.pengajuan'))
+            ->assertSessionHas('status', 'Penolakan pengajuan telah dikonfirmasi dan diinformasikan ke Ketua Departemen.');
+
+        $this->assertDatabaseHas('pengajuan', [
+            'id_pengajuan' => $pengajuanTolak->id_pengajuan,
+            'status' => 'ditolak',
         ]);
     }
 
-    public function test_kepala_kantor_cannot_process_unverified_by_operator_proposal(): void
+    public function test_kepala_kantor_cannot_process_proposal_before_verified_by_wadek2(): void
     {
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
+        $pengajuanBaru = $this->buatPengajuan($pemohon, 'diajukan');
+        $pengajuanBaruDekan = $this->buatPengajuan($pemohon, 'disetujui_dekan');
 
-        // Belum diverifikasi operator -> ditolak 403
-        $this->actingAs($kepalaKantor)
-            ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'rekomendasikan',
-                'catatan' => 'Mencoba rekomendasi langsung tanpa operator.',
-            ])
-            ->assertForbidden();
+        foreach ([$pengajuanBaru, $pengajuanBaruDekan] as $p) {
+            $this->actingAs($kepalaKantor)
+                ->post(route('kepala-kantor.pengajuan.proses', $p->id_pengajuan), [
+                    'keputusan' => 'teruskan_kasi',
+                    'catatan' => 'Mencoba memproses sebelum Wadek II memverifikasi.',
+                ])
+                ->assertForbidden();
+        }
     }
 
     // ─────────────────────────────────────────────────────────────
-    // 4. PIMPINAN
+    // 4. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
     // ─────────────────────────────────────────────────────────────
 
-    public function test_pimpinan_can_view_approval_queue_and_detail(): void
+    public function test_dekan_and_wadek2_can_view_their_respective_queues_and_details(): void
     {
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'disetujui_kadep');
 
-        $this->actingAs($pimpinan)
+        $pengajuanDekan = $this->buatPengajuan($pemohon, 'diajukan');
+        $pengajuanWadek = $this->buatPengajuan($pemohon, 'disetujui_dekan');
+
+        // Dekan melihat antrean status 'diajukan'
+        $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengajuan/PimpinanIndex')
                 ->where('tabAktif', 'menunggu')
-                ->has('daftarPersetujuan.data')
+                ->where('peranPimpinan', 'dekan')
+                ->has('daftarPersetujuan.data', 1)
+                ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuanDekan->id_pengajuan)
             );
 
-        $this->actingAs($pimpinan)
-            ->get(route('pimpinan.persetujuan.show', $pengajuan->id_pengajuan))
+        $this->actingAs($dekan)
+            ->get(route('pimpinan.persetujuan.show', $pengajuanDekan->id_pengajuan))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Pengajuan/PimpinanShow')
-                ->where('pengajuan.id_pengajuan', $pengajuan->id_pengajuan)
+                ->where('pengajuan.id_pengajuan', $pengajuanDekan->id_pengajuan)
                 ->where('dapatDiputuskan', true)
+                ->where('peranPimpinan', 'dekan')
+            );
+
+        // Wakil Dekan II melihat antrean status 'disetujui_dekan' / 'ditolak_dekan'
+        $this->actingAs($wadek2)
+            ->get(route('pimpinan.persetujuan'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Pengajuan/PimpinanIndex')
+                ->where('tabAktif', 'menunggu')
+                ->where('peranPimpinan', 'wadek2')
+                ->has('daftarPersetujuan.data', 1)
+                ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuanWadek->id_pengajuan)
+            );
+
+        $this->actingAs($wadek2)
+            ->get(route('pimpinan.persetujuan.show', $pengajuanWadek->id_pengajuan))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Pengajuan/PimpinanShow')
+                ->where('pengajuan.id_pengajuan', $pengajuanWadek->id_pengajuan)
+                ->where('dapatDiputuskan', true)
+                ->where('peranPimpinan', 'wadek2')
             );
     }
 
     public function test_pimpinan_tabs_filter_proposals_correctly(): void
     {
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
         $pemohon = $this->akun(PeranNama::PEMOHON);
 
-        $pengajuanMenunggu = $this->buatPengajuan($pemohon, 'disetujui_kadep');
+        $pengajuanMenunggu = $this->buatPengajuan($pemohon, 'diajukan');
         $pengajuanDisetujui = $this->buatPengajuan($pemohon, 'disetujui_pimpinan');
         $pengajuanDitolak = $this->buatPengajuan($pemohon, 'ditolak');
         $pengajuanDraft = $this->buatPengajuan($pemohon, 'draft');
 
-        // 1. Tab Menunggu persetujuan (menunggu) -> status disetujui_kadep
-        $this->actingAs($pimpinan)
+        // 1. Tab Menunggu persetujuan Dekan -> status diajukan
+        $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -447,8 +457,8 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuanMenunggu->id_pengajuan)
             );
 
-        // 2. Tab Riwayat keputusan (riwayat) -> status disetujui_pimpinan, ditolak, diproses, selesai
-        $this->actingAs($pimpinan)
+        // 2. Tab Riwayat keputusan -> yang sudah melewati keputusan Dekan
+        $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'riwayat']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -457,8 +467,8 @@ class PengajuanApprovalTest extends TestCase
                 ->has('daftarPersetujuan.data', 2)
             );
 
-        // 3. Tab Semua usulan (semua) -> seluruh non-draft
-        $this->actingAs($pimpinan)
+        // 3. Tab Semua usulan -> seluruh non-draft
+        $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'semua']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -473,11 +483,11 @@ class PengajuanApprovalTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
 
+        $pengajuanSiapEksekusi = $this->buatPengajuan($pemohon, 'disetujui_pimpinan');
         $pengajuanDiajukan = $this->buatPengajuan($pemohon, 'diajukan');
-        $pengajuanKadep = $this->buatPengajuan($pemohon, 'disetujui_kadep');
         $pengajuanDraft = $this->buatPengajuan($pemohon, 'draft');
 
-        // Tab Antrean -> status diajukan
+        // Tab Antrean Operator -> hanya yang sudah didisposisikan Kasi Aset ('disetujui_pimpinan' / 'diproses')
         $this->actingAs($operator)
             ->get(route('pemeriksaan.index', ['tab' => 'antrean']))
             ->assertOk()
@@ -485,7 +495,7 @@ class PengajuanApprovalTest extends TestCase
                 ->component('Pengajuan/PemeriksaanIndex')
                 ->where('tabAktif', 'antrean')
                 ->has('daftarPemeriksaan.data', 1)
-                ->where('daftarPemeriksaan.data.0.id_pengajuan', $pengajuanDiajukan->id_pengajuan)
+                ->where('daftarPemeriksaan.data.0.id_pengajuan', $pengajuanSiapEksekusi->id_pengajuan)
             );
 
         // Tab Semua -> seluruh non-draft
@@ -508,92 +518,112 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_pimpinan_can_approve_proposal(): void
+    public function test_dekan_approval_routes_directly_to_wadek2_and_wadek2_accepts(): void
     {
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
-        $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'disetujui_kadep');
-
-        $this->actingAs($pimpinan)
-            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'setujui',
-                'catatan' => 'Disetujui untuk dilaksanakan melalui pengadaan universitas.',
-            ])
-            ->assertRedirect(route('pimpinan.persetujuan'))
-            ->assertSessionHas('status', 'Pengajuan berhasil disetujui.');
-
-        $this->assertDatabaseHas('pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'status' => 'disetujui_pimpinan',
-        ]);
-
-        $this->assertDatabaseHas('riwayat_status_pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'id_pengguna' => $pimpinan->id_pengguna,
-            'status_baru' => 'disetujui_pimpinan',
-        ]);
-
-        $this->assertDatabaseHas('log_aktivitas', [
-            'aksi' => 'persetujuan',
-            'nama_tabel' => 'pengajuan',
-            'id_data' => $pengajuan->id_pengajuan,
-        ]);
-    }
-
-    public function test_pimpinan_can_reject_proposal(): void
-    {
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
-        $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'disetujui_kadep');
-
-        $this->actingAs($pimpinan)
-            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'tolak',
-                'catatan' => 'Anggaran fakultas telah mencapai batas pagu maksimal.',
-            ])
-            ->assertRedirect(route('pimpinan.persetujuan'))
-            ->assertSessionHas('status', 'Pengajuan telah ditolak.');
-
-        $this->assertDatabaseHas('pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'status' => 'ditolak',
-        ]);
-
-        $this->assertDatabaseHas('riwayat_status_pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'id_pengguna' => $pimpinan->id_pengguna,
-            'status_baru' => 'ditolak',
-        ]);
-    }
-
-    public function test_pimpinan_can_return_proposal_for_revision(): void
-    {
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
-        $pemohon = $this->akun(PeranNama::PEMOHON);
-        $pengajuan = $this->buatPengajuan($pemohon, 'disetujui_kadep');
-
-        $this->actingAs($pimpinan)
-            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'kembalikan',
-                'catatan' => 'Perbaiki spesifikasi processor dan kartu grafis.',
-            ])
-            ->assertRedirect(route('pimpinan.persetujuan'))
-            ->assertSessionHas('status', 'Pengajuan berhasil dikembalikan untuk perbaikan.');
-
-        $this->assertDatabaseHas('pengajuan', [
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'status' => 'draft',
-        ]);
-    }
-
-    public function test_pimpinan_cannot_process_proposal_before_recommended_by_kepala_kantor(): void
-    {
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
 
-        // Pimpinan dapat melihat detail tetapi form keputusan non-aktif (dapatDiputuskan = false)
-        $this->actingAs($pimpinan)
+        // 1. Dekan menyetujui -> status menjadi 'disetujui_dekan'
+        $this->actingAs($dekan)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Disetujui Dekan, arahkan ke Wakil Dekan II.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'))
+            ->assertSessionHas('status', 'Pengajuan disetujui Dekan dan langsung diarahkan ke Wakil Dekan II untuk verifikasi.');
+
+        $this->assertDatabaseHas('pengajuan', [
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'status' => 'disetujui_dekan',
+        ]);
+
+        // 2. Wakil Dekan II memverifikasi diterima -> status menjadi 'disetujui_wadek2' (ke Kepala Kantor)
+        $this->actingAs($wadek2)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Anggaran RKAT tersedia, diteruskan ke Kepala Kantor.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'))
+            ->assertSessionHas('status', 'Pengajuan diverifikasi diterima oleh Wakil Dekan II dan diteruskan ke Kepala Kantor.');
+
+        $this->assertDatabaseHas('pengajuan', [
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'status' => 'disetujui_wadek2',
+        ]);
+    }
+
+    public function test_rejection_by_dekan_or_wadek2_still_flows_through_wadek2_and_kepala_kantor(): void
+    {
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
+        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+
+        // Skenario A: Ditolak Dekan -> tetap lewat Wadek II -> tetap lanjut ke Kepala Kantor -> Kakan konfirmasi tolak ke Kadep
+        $pengajuanA = $this->buatPengajuan($pemohon, 'diajukan');
+
+        $this->actingAs($dekan)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuanA->id_pengajuan), [
+                'keputusan' => 'tolak',
+                'catatan' => 'Belum masuk prioritas semester ini.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'))
+            ->assertSessionHas('status', 'Penolakan Dekan telah dicatat dan diarahkan ke Wakil Dekan II serta Kepala Kantor.');
+
+        $this->assertEquals('ditolak_dekan', $pengajuanA->fresh()->status);
+
+        // Tetap muncul di antrean Wadek II
+        $this->actingAs($wadek2)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuanA->id_pengajuan), [
+                'keputusan' => 'tolak',
+                'catatan' => 'Diteruskan ke Kepala Kantor untuk pengembalian ke Kadep.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'));
+
+        $this->assertEquals('ditolak_wadek2', $pengajuanA->fresh()->status);
+
+        // Kepala Kantor mengonfirmasi penolakan ke Ketua Departemen
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $pengajuanA->id_pengajuan), [
+                'keputusan' => 'konfirmasi_tolak',
+                'catatan' => 'Penolakan telah dikonfirmasi oleh Kepala Kantor kepada Ketua Departemen.',
+            ])
+            ->assertRedirect(route('kepala-kantor.pengajuan'));
+
+        $this->assertEquals('ditolak', $pengajuanA->fresh()->status);
+
+        // Skenario B: Disetujui Dekan -> Ditolak Wadek II -> tetap lanjut ke Kepala Kantor -> Kakan kembalikan revisi ke Kadep
+        $pengajuanB = $this->buatPengajuan($pemohon, 'disetujui_dekan');
+
+        $this->actingAs($wadek2)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuanB->id_pengajuan), [
+                'keputusan' => 'tolak',
+                'catatan' => 'Rincian harga satuan melebihi standar biaya masukan.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'));
+
+        $this->assertEquals('ditolak_wadek2', $pengajuanB->fresh()->status);
+
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $pengajuanB->id_pengajuan), [
+                'keputusan' => 'kembalikan',
+                'catatan' => 'Silakan revisi RAB sesuai catatan Wakil Dekan II.',
+            ])
+            ->assertRedirect(route('kepala-kantor.pengajuan'));
+
+        $this->assertEquals('draft', $pengajuanB->fresh()->status);
+        $this->assertTrue($pengajuanB->fresh()->is_revisi);
+    }
+
+    public function test_wadek2_cannot_process_proposal_before_dekan_decides(): void
+    {
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
+
+        $this->actingAs($wadek2)
             ->get(route('pimpinan.persetujuan.show', $pengajuan->id_pengajuan))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -602,23 +632,21 @@ class PengajuanApprovalTest extends TestCase
                 ->where('dapatDiputuskan', false)
             );
 
-        // Jika nekat mengirim proses -> tolak 403
-        $this->actingAs($pimpinan)
+        $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
-                'catatan' => 'Mencoba mendahului verifikasi Kepala Kantor.',
+                'catatan' => 'Mencoba mendahului Dekan.',
             ])
             ->assertForbidden();
     }
 
-    public function test_pimpinan_cannot_process_already_decided_proposal(): void
+    public function test_dekan_cannot_process_already_decided_proposal(): void
     {
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $pengajuan = $this->buatPengajuan($pemohon, 'disetujui_pimpinan');
 
-        // Halaman detail dapat dibuka dengan dapatDiputuskan = false
-        $this->actingAs($pimpinan)
+        $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan.show', $pengajuan->id_pengajuan))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -626,8 +654,7 @@ class PengajuanApprovalTest extends TestCase
                 ->where('dapatDiputuskan', false)
             );
 
-        // Pengajuan yang sudah diputuskan tidak dapat diproses ulang -> tolak 403
-        $this->actingAs($pimpinan)
+        $this->actingAs($dekan)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
                 'catatan' => 'Mencoba persetujuan ulang.',
@@ -780,7 +807,7 @@ class PengajuanApprovalTest extends TestCase
     public function test_draft_vs_perlu_revisi_differentiation(): void
     {
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $operator = $this->akun(PeranNama::OPERATOR);
+        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
 
         // 1. Draf murni (baru dibuat pemohon)
         $drafMurni = $this->buatPengajuan($pemohon, 'draft');
@@ -795,10 +822,10 @@ class PengajuanApprovalTest extends TestCase
                 ->where('pengajuan.is_revisi', false)
             );
 
-        // 2. Usulan dikembalikan oleh Operator untuk revisi
-        $usulanRevisi = $this->buatPengajuan($pemohon, 'diajukan');
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $usulanRevisi->id_pengajuan), [
+        // 2. Usulan dikembalikan oleh Kepala Kantor ke Ketua Departemen untuk revisi
+        $usulanRevisi = $this->buatPengajuan($pemohon, 'ditolak_wadek2');
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $usulanRevisi->id_pengajuan), [
                 'keputusan' => 'kembalikan',
                 'catatan' => 'Mohon sesuaikan rincian harga satuan.',
             ]);
@@ -814,7 +841,7 @@ class PengajuanApprovalTest extends TestCase
                 ->component('Pengajuan/Show')
                 ->where('pengajuan.status_label', 'Perlu Revisi')
                 ->where('pengajuan.is_revisi', true)
-                ->where('pengajuan.catatan_revisi_terakhir', 'Dikembalikan oleh Operator: Mohon sesuaikan rincian harga satuan.')
+                ->where('pengajuan.catatan_revisi_terakhir', 'Dikembalikan untuk revisi oleh Kepala Kantor kepada Ketua Departemen: Mohon sesuaikan rincian harga satuan.')
             );
     }
 
@@ -992,85 +1019,94 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_strict_hierarchical_queues_operator_kepala_kantor_pimpinan(): void
+    public function test_strict_hierarchical_queues_dekan_wadek2_kepala_kantor_kasi_aset_operator(): void
     {
         $pemohon = $this->akun(PeranNama::PEMOHON);
-        $operator = $this->akun(PeranNama::OPERATOR);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $operator = $this->akun(PeranNama::OPERATOR);
 
-        // 1. Pemohon mengajukan usulan baru
+        // 1. Ketua Departemen mengajukan usulan baru langsung ke Dekan ('diajukan')
         $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
 
-        // Pengajuan muncul di antrean Operator (tab: antrean)
-        $this->actingAs($operator)
-            ->get(route('pemeriksaan.index', ['tab' => 'antrean']))
+        // Muncul di antrean Dekan, BELUM muncul di Wadek II / Kepala Kantor / Kasi Aset / Operator
+        $this->actingAs($dekan)
+            ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Pengajuan/PemeriksaanIndex')
-                ->where('daftarPemeriksaan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
+                ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
             );
 
-        // Pengajuan BELUM muncul di antrean verifikasi Kepala Kantor (tab: menunggu)
+        $this->actingAs($wadek2)
+            ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('daftarPersetujuan.data', 0));
+
         $this->actingAs($kepalaKantor)
             ->get(route('kepala-kantor.pengajuan', ['tab' => 'menunggu']))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Pengajuan/KepalaKantorIndex')
-                ->has('daftarPengajuan.data', 0)
-            );
+            ->assertInertia(fn (Assert $page) => $page->has('daftarPengajuan.data', 0));
 
-        // 2. Operator memeriksa dan meneruskan ke Kepala Kantor
         $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'teruskan',
-                'catatan' => 'Pemeriksaan berkas dan spesifikasi valid.',
+            ->get(route('pemeriksaan.index', ['tab' => 'antrean']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('daftarPemeriksaan.data', 0));
+
+        // 2. Dekan menyetujui -> langsung masuk antrean Wadek II
+        $this->actingAs($dekan)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Disetujui Dekan.',
             ]);
 
-        // Pengajuan hilang dari antrean Operator
-        $this->actingAs($operator)
-            ->get(route('pemeriksaan.index', ['tab' => 'antrean']))
+        $this->actingAs($wadek2)
+            ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Pengajuan/PemeriksaanIndex')
-                ->has('daftarPemeriksaan.data', 0)
+                ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
             );
 
-        // Pengajuan SEKARANG muncul di antrean Kepala Kantor
+        // 3. Wadek II memverifikasi diterima -> masuk antrean Kepala Kantor
+        $this->actingAs($wadek2)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Diverifikasi Wadek II.',
+            ]);
+
         $this->actingAs($kepalaKantor)
             ->get(route('kepala-kantor.pengajuan', ['tab' => 'menunggu']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Pengajuan/KepalaKantorIndex')
                 ->where('daftarPengajuan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
             );
 
-        // Pengajuan belum ada di antrean persetujuan Pimpinan
-        $this->actingAs($pimpinan)
-            ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('Pengajuan/PimpinanIndex')
-                ->has('daftarPersetujuan.data', 0)
-            );
-
-        // 3. Kepala Kantor merekomendasikan ke Pimpinan
+        // 4. Kepala Kantor mengonfirmasi diteruskan ke Kasi Aset -> masuk antrean Disposisi Kasi Aset
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
-                'keputusan' => 'rekomendasikan',
-                'catatan' => 'Sesuai Renstra FTI.',
+                'keputusan' => 'teruskan_kasi',
+                'catatan' => 'Diteruskan ke Kasi Aset.',
             ]);
 
-        $pengajuan->refresh();
-        $this->assertEquals('disetujui_kadep', $pengajuan->status);
-
-        // Pengajuan SEKARANG muncul di antrean Pimpinan
-        $this->actingAs($pimpinan)
-            ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
+        $this->actingAs($kasiAset)
+            ->get(route('kasi-aset.disposisi', ['tab' => 'antrean']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Pengajuan/PimpinanIndex')
-                ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
+                ->where('daftarPemeriksaan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
+            );
+
+        // 5. Kasi Aset mendisposisikan ke Operator -> masuk antrean eksekusi Operator
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+                'catatan' => 'Silakan dieksekusi oleh Operator.',
+            ]);
+
+        $this->actingAs($operator)
+            ->get(route('pemeriksaan.index', ['tab' => 'antrean']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('daftarPemeriksaan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
             );
     }
 
@@ -1238,48 +1274,50 @@ class PengajuanApprovalTest extends TestCase
         $this->assertEquals($kepalaUnit->id_pengguna, $usulan->id_pemohon);
         $this->assertStringContainsString('Pengusul Awal (Pegawai/Dosen): Dr. Maya Sari', $usulan->keterangan);
 
-        // 5. Operator memeriksa berkas dan meneruskan ke Kepala Kantor
-        $operator = $this->akun(PeranNama::OPERATOR);
+        // 5. Alur Fakultas Baru: Dekan -> Wadek II -> Kepala Kantor -> Kasi Aset -> Operator
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
-        $pimpinan = $this->akun(PeranNama::PIMPINAN);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
 
-        $this->actingAs($operator)
-            ->post(route('pemeriksaan.proses', $usulan->id_pengajuan), [
-                'keputusan' => 'teruskan',
-                'catatan' => 'Berkas usulan unit lengkap dan spesifikasi sesuai.',
+        $this->actingAs($dekan)
+            ->post(route('pimpinan.persetujuan.proses', $usulan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Disetujui Dekan.',
             ])
-            ->assertRedirect(route('pemeriksaan.index'));
+            ->assertRedirect(route('pimpinan.persetujuan'));
 
-        // 6. Kepala Kantor merekomendasikan ke Pimpinan
+        $this->actingAs($wadek2)
+            ->post(route('pimpinan.persetujuan.proses', $usulan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Diverifikasi diterima oleh Wadek II.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'));
+
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $usulan->id_pengajuan), [
-                'keputusan' => 'rekomendasikan',
-                'catatan' => 'Layak direkomendasikan sesuai anggaran RKAT FTI.',
+                'keputusan' => 'teruskan_kasi',
+                'catatan' => 'Diteruskan ke Kasi Aset.',
             ])
             ->assertRedirect(route('kepala-kantor.pengajuan'));
 
-        $usulan->refresh();
-        $this->assertEquals('disetujui_kadep', $usulan->status);
-
-        // 7. Pimpinan menyetujui pengajuan
-        $this->actingAs($pimpinan)
-            ->post(route('pimpinan.persetujuan.proses', $usulan->id_pengajuan), [
-                'keputusan' => 'setujui',
-                'catatan' => 'Disetujui untuk pengadaan.',
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $usulan->id_pengajuan), [
+                'catatan' => 'Didisposisikan ke Operator.',
             ])
-            ->assertRedirect(route('pimpinan.persetujuan'));
+            ->assertRedirect(route('kasi-aset.disposisi'));
 
         $usulan->refresh();
         $this->assertEquals('disetujui_pimpinan', $usulan->status);
 
-        // 8. Pegawai pengusul awal tetap dapat melihat status terbaru ("Disetujui Pimpinan") di halaman /pegawai/usulan
+        // 6. Pegawai pengusul awal tetap dapat melihat status terbaru ("Didisposisikan ke Operator") di halaman /pegawai/usulan
         $this->actingAs($pegawai)
             ->get(route('pegawai.usulan'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('riwayatUsulan.0.id_pengajuan', $usulan->id_pengajuan)
                 ->where('riwayatUsulan.0.status', 'disetujui_pimpinan')
-                ->where('riwayatUsulan.0.status_label', 'Disetujui Pimpinan')
+                ->where('riwayatUsulan.0.status_label', 'Didisposisikan ke Operator')
             );
     }
 }
