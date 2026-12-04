@@ -21,8 +21,8 @@ class ActivityLogger
         LogAktivitas::query()->create([
             'id_pengguna' => $idPengguna ?? Auth::id(),
             'waktu' => now(),
-            'aksi' => $aksi,
-            'nama_tabel' => $namaTabel,
+            'aksi' => mb_substr($aksi, 0, 100),
+            'nama_tabel' => mb_substr($namaTabel, 0, 50),
             'id_data' => is_numeric($idData) ? (int) $idData : null,
             'detail' => $detail,
         ]);
