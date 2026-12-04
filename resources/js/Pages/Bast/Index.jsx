@@ -117,10 +117,15 @@ export default function BastIndex({
         daftarBast?.data && daftarBast.data.length > 0 ? daftarBast.data[0] : null
     );
 
-    // Modal Buat BAST
+    // Modal Buat / Edit BAST
     const [modalBuatBuka, setModalBuatBuka] = useState(false);
+    const [bastDiedit, setBastDiedit] = useState(null);
     const [jenisPilihan, setJenisPilihan] = useState('penerimaan');
     const [transaksiPilihanId, setTransaksiPilihanId] = useState('');
+
+    // Modal Konfirmasi Hapus Draf BAST
+    const [bastUntukHapus, setBastUntukHapus] = useState(null);
+    const [sedangMenghapus, setSedangMenghapus] = useState(false);
 
     const buatItemManualKosong = () => ({
         id_aset: null,
@@ -356,6 +361,7 @@ export default function BastIndex({
     // Buka Modal Buat BAST
     const handleBukaModalBuat = (jenisAwal = 'penerimaan') => {
         const preset = presetBerdasarkanJenis(jenisAwal);
+        setBastDiedit(null);
         setJenisPilihan(jenisAwal);
         setTransaksiPilihanId('');
         formBuat.setData({
@@ -373,6 +379,72 @@ export default function BastIndex({
         });
         formBuat.clearErrors();
         setModalBuatBuka(true);
+    };
+
+    // Buka Modal Edit Draf BAST
+    const handleBukaModalEdit = (bast) => {
+        const jenis = bast.jenis_bast || 'manual';
+        const tanggalIso = bast.tanggal_bast ? String(bast.tanggal_bast).slice(0, 10) : new Date().toISOString().slice(0, 10);
+        const daftarItem = (bast.items || []).map((it) => ({
+            id_aset: it.id_aset ?? null,
+            kode_aset: it.kode_aset || '',
+            nama_barang: it.nama_barang || '',
+            spesifikasi: it.spesifikasi || '',
+            nomor_seri: it.nomor_seri || '',
+            tahun_pembuatan: it.tahun_pembuatan || '',
+            tahun_perolehan: it.tahun_perolehan || '',
+            nilai_perolehan: it.nilai_perolehan ?? '',
+            jumlah: it.jumlah ?? 1,
+            satuan: it.satuan || 'unit',
+            kondisi: it.kondisi || 'baik',
+            keterangan: it.keterangan || '',
+        }));
+
+        setBastDiedit(bast);
+        setJenisPilihan(jenis);
+        setTransaksiPilihanId('');
+        formBuat.setData({
+            nomor_bast: bast.nomor_bast || '',
+            jenis_bast: jenis,
+            judul_bast: bast.judul_bast || 'BERITA ACARA SERAH TERIMA (BAST)',
+            format_template: bast.format_template || (jenis === 'transfer_keluar' ? 'transfer_keluar' : 'serah_terima'),
+            id_penerimaan: bast.id_penerimaan || '',
+            id_pengajuan: bast.id_pengajuan || '',
+            tanggal_bast: tanggalIso,
+            pihak_pertama: bast.pihak_pertama || '',
+            pihak_pertama_nip: bast.pihak_pertama_nip || '',
+            pihak_pertama_jabatan: bast.pihak_pertama_jabatan || '',
+            pihak_pertama_unit: bast.pihak_pertama_unit || '',
+            pihak_pertama_selaku: bast.pihak_pertama_selaku || '',
+            pihak_kedua: bast.pihak_kedua || '',
+            pihak_kedua_nip: bast.pihak_kedua_nip || '',
+            pihak_kedua_jabatan: bast.pihak_kedua_jabatan || '',
+            pihak_kedua_unit: bast.pihak_kedua_unit || '',
+            pihak_kedua_selaku: bast.pihak_kedua_selaku || '',
+            keterangan: bast.keterangan || '',
+            dasar_hukum: bast.dasar_hukum || DASAR_HUKUM_DEFAULT,
+            ketentuan: bast.ketentuan || '',
+            tampilkan_mengetahui: Boolean(bast.tampilkan_mengetahui),
+            mengetahui_nama: bast.mengetahui_nama || wadek2.nama,
+            mengetahui_nip: bast.mengetahui_nip || wadek2.nip,
+            mengetahui_jabatan: bast.mengetahui_jabatan || 'Wakil Dekan II Fakultas Teknologi Informasi Universitas Andalas',
+            items: daftarItem.length > 0 ? daftarItem : [buatItemManualKosong()],
+        });
+        formBuat.clearErrors();
+        setModalBuatBuka(true);
+    };
+
+    // Konfirmasi Hapus Draf BAST
+    const handleKonfirmasiHapus = () => {
+        if (!bastUntukHapus) return;
+        router.delete(route('bast.destroy', bastUntukHapus.id_bast), {
+            preserveScroll: true,
+            onStart: () => setSedangMenghapus(true),
+            onFinish: () => {
+                setSedangMenghapus(false);
+                setBastUntukHapus(null);
+            },
+        });
     };
 
     // Saat Jenis BAST berubah di modal buat
@@ -481,9 +553,19 @@ export default function BastIndex({
         );
     };
 
-    // Submit pembuatan Draf BAST
+    // Submit pembuatan atau pembaruan Draf BAST
     const handleSubmitBuat = (e) => {
         e.preventDefault();
+        if (bastDiedit) {
+            formBuat.put(route('bast.update', bastDiedit.id_bast), {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setModalBuatBuka(false);
+                    setBastDiedit(null);
+                },
+            });
+            return;
+        }
         formBuat.post(route('bast.store'), {
             preserveScroll: true,
             onSuccess: () => {
@@ -582,7 +664,7 @@ export default function BastIndex({
             judul: 'Aksi',
             header: 'Aksi',
             render: (row) => (
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                     <button
                         type="button"
                         onClick={() => setBastTerpilih(row)}
@@ -596,6 +678,13 @@ export default function BastIndex({
                     </button>
                     {row.status === 'draft' && (
                         <>
+                            <button
+                                type="button"
+                                onClick={() => handleBukaModalEdit(row)}
+                                className="rounded bg-surface px-2 py-1 text-xs font-semibold text-ink-700 hover:bg-surface-elevated border border-line"
+                            >
+                                Edit
+                            </button>
                             <a
                                 href={route('bast.pdf', row.id_bast) + '?mode=unduh'}
                                 target="_blank"
@@ -610,6 +699,13 @@ export default function BastIndex({
                                 className="rounded bg-amber-500 px-2 py-1 text-xs font-semibold text-white hover:bg-amber-600"
                             >
                                 Unggah Arsip
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setBastUntukHapus(row)}
+                                className="rounded bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 border border-rose-200"
+                            >
+                                Hapus
                             </button>
                         </>
                     )}
@@ -773,6 +869,12 @@ export default function BastIndex({
             {flash?.status && (
                 <div className="mb-6">
                     <Alert nada="sukses">{flash.status}</Alert>
+                </div>
+            )}
+
+            {flash?.error && (
+                <div className="mb-6">
+                    <Alert nada="bahaya">{flash.error}</Alert>
                 </div>
             )}
 
@@ -1237,22 +1339,28 @@ export default function BastIndex({
                 )}
             </div>
 
-            {/* MODAL 1: + BUAT BAST FLEKSIBEL */}
-            <Modal show={modalBuatBuka} onClose={() => setModalBuatBuka(false)} maxWidth="5xl">
+            {/* MODAL 1: + BUAT / EDIT BAST FLEKSIBEL */}
+            <Modal
+                show={modalBuatBuka}
+                onClose={() => {
+                    setModalBuatBuka(false);
+                    setBastDiedit(null);
+                }}
+                maxWidth="5xl"
+            >
                 <form onSubmit={handleSubmitBuat} className="p-6">
                     <div className="border-b border-line pb-4 flex items-center justify-between">
-                        <div>
-                            <Badge nada="info" className="mb-1">Penyusunan BAST Fleksibel FTI UNAND</Badge>
-                            <h3 className="text-lg font-bold text-ink-900">
-                                Susun Berita Acara Serah Terima (BAST) Baru
-                            </h3>
-                            <p className="text-xs text-ink-500">
-                                Mendukung BAST Wadek II ↔ Pemohon/Kadep, Hibah Masuk (Penerima: Wadek II), Pengembalian ke Fakultas, Transfer Keluar FTI ke Luar FTI, Mutasi, Lelang, maupun BAST Kustom.
-                            </p>
-                        </div>
+                        <h3 className="text-lg font-bold text-ink-900">
+                            {bastDiedit
+                                ? `Edit Draf BAST — ${bastDiedit.nomor_bast}`
+                                : 'Susun Berita Acara Serah Terima (BAST) Baru'}
+                        </h3>
                         <button
                             type="button"
-                            onClick={() => setModalBuatBuka(false)}
+                            onClick={() => {
+                                setModalBuatBuka(false);
+                                setBastDiedit(null);
+                            }}
                             className="text-ink-400 hover:text-ink-700 text-lg"
                         >
                             ✕
@@ -1319,8 +1427,8 @@ export default function BastIndex({
                             </div>
                         </div>
 
-                        {/* 2. Pilih Transaksi Referensi (Opsional) */}
-                        {jenisPilihan !== 'manual' && (
+                        {/* 2. Pilih Transaksi Referensi (Opsional — hanya saat buat baru) */}
+                        {!bastDiedit && jenisPilihan !== 'manual' && (
                             <div>
                                 <Field
                                     label="2. Ambil Data dari Transaksi Referensi (Opsional — kosongkan jika isi manual)"
@@ -1665,7 +1773,10 @@ export default function BastIndex({
                     <div className="mt-6 flex justify-end gap-3 border-t border-line pt-4">
                         <SecondaryButton
                             type="button"
-                            onClick={() => setModalBuatBuka(false)}
+                            onClick={() => {
+                                setModalBuatBuka(false);
+                                setBastDiedit(null);
+                            }}
                             disabled={formBuat.processing}
                         >
                             Batal
@@ -1674,7 +1785,11 @@ export default function BastIndex({
                             type="submit"
                             disabled={formBuat.processing || formBuat.data.items.length === 0}
                         >
-                            {formBuat.processing ? 'Menyimpan...' : 'Simpan Draf BAST'}
+                            {formBuat.processing
+                                ? 'Menyimpan...'
+                                : bastDiedit
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Draf BAST'}
                         </PrimaryButton>
                     </div>
                 </form>
@@ -1742,6 +1857,61 @@ export default function BastIndex({
                             </PrimaryButton>
                         </div>
                     </form>
+                )}
+            </Modal>
+            {/* MODAL 3: KONFIRMASI HAPUS DRAF BAST */}
+            <Modal
+                show={Boolean(bastUntukHapus)}
+                onClose={() => !sedangMenghapus && setBastUntukHapus(null)}
+                maxWidth="md"
+            >
+                {bastUntukHapus && (
+                    <div className="p-6">
+                        <div className="border-b border-line pb-3 flex items-center justify-between">
+                            <h3 className="text-base font-bold text-ink-900">
+                                Hapus Draf BAST
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setBastUntukHapus(null)}
+                                disabled={sedangMenghapus}
+                                className="text-ink-400 hover:text-ink-700 text-lg"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div className="mt-4 space-y-2 text-xs text-ink-700">
+                            <p>
+                                Apakah Anda yakin ingin menghapus draf BAST{' '}
+                                <span className="font-mono font-bold text-ink-900">
+                                    {bastUntukHapus.nomor_bast}
+                                </span>
+                                ?
+                            </p>
+                            <p className="text-ink-500">
+                                Seluruh rincian barang pada draf ini akan dihapus permanen. Transaksi penerimaan/pengajuan terkait dapat dibuatkan draf BAST kembali kapan saja.
+                            </p>
+                        </div>
+
+                        <div className="mt-6 flex justify-end gap-3 border-t border-line pt-4">
+                            <SecondaryButton
+                                type="button"
+                                onClick={() => setBastUntukHapus(null)}
+                                disabled={sedangMenghapus}
+                            >
+                                Batal
+                            </SecondaryButton>
+                            <button
+                                type="button"
+                                onClick={handleKonfirmasiHapus}
+                                disabled={sedangMenghapus}
+                                className="inline-flex items-center rounded-md bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 disabled:opacity-50"
+                            >
+                                {sedangMenghapus ? 'Menghapus...' : 'Ya, Hapus Draf'}
+                            </button>
+                        </div>
+                    </div>
                 )}
             </Modal>
         </AuthenticatedLayout>

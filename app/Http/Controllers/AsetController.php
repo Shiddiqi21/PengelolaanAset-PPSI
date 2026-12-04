@@ -1068,7 +1068,8 @@ class AsetController extends Controller
         $punyaRiwayatTransaksi = $aset->perbaikan()->exists()
             || $aset->pemeliharaan()->exists()
             || $aset->mutasi()->exists()
-            || $aset->penghapusan()->exists();
+            || $aset->penghapusan()->exists()
+            || \App\Models\BeritaAcaraItem::where('id_aset', $aset->id_aset)->exists();
 
         if ($punyaRiwayatTransaksi) {
             $aset->update(['status_aset' => 'dihapus']);

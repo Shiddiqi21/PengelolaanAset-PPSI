@@ -227,6 +227,63 @@ class PengajuanController extends Controller
             ->with('status', 'Pengajuan berhasil dikirim.');
     }
 
+    /**
+     * Hapus draf pengajuan milik unit/pemohon (hanya jika status masih draft dan belum masuk alur transaksi).
+     */
+    public function destroyDraft(Request $request, Pengajuan $pengajuan): RedirectResponse
+    {
+        $user = $request->user();
+
+        if (! $this->berhakAksesKepalaUnit($user, $pengajuan)) {
+            abort(403, 'Anda tidak memiliki akses untuk menghapus pengajuan ini.');
+        }
+
+        if ($pengajuan->status !== 'draft') {
+            return redirect()
+                ->route('pemohon.pengajuan')
+                ->with('error', "Pengajuan {$pengajuan->nomor_pengajuan} sudah diajukan/diproses dan tidak dapat dihapus.");
+        }
+
+        $punyaTransaksiTerkait = $pengajuan->penerimaanAset()->exists()
+            || $pengajuan->beritaAcara()->exists();
+
+        if ($punyaTransaksiTerkait) {
+            return redirect()
+                ->route('pemohon.pengajuan')
+                ->with('error', "Pengajuan {$pengajuan->nomor_pengajuan} sudah memiliki transaksi penerimaan atau BAST terkait sehingga tidak dapat dihapus.");
+        }
+
+        $nomor = $pengajuan->nomor_pengajuan;
+        $id = $pengajuan->id_pengajuan;
+
+        DB::transaction(function () use ($pengajuan, $user, $nomor, $id) {
+            foreach ($pengajuan->dokumen as $dok) {
+                if ($dok->path_file) {
+                    Storage::disk('public')->delete($dok->path_file);
+                }
+            }
+            $pengajuan->dokumen()->delete();
+            $pengajuan->itemPengadaan()->delete();
+            $pengajuan->itemPerbaikan()->delete();
+            $pengajuan->itemMutasi()->delete();
+            $pengajuan->itemPenghapusan()->delete();
+            $pengajuan->riwayatStatus()->delete();
+            $pengajuan->delete();
+
+            ActivityLogger::record(
+                'hapus_draft_pengajuan',
+                'pengajuan',
+                $id,
+                "Menghapus draf pengajuan {$nomor}",
+                $user->id_pengguna
+            );
+        });
+
+        return redirect()
+            ->route('pemohon.pengajuan')
+            ->with('status', "Draf pengajuan {$nomor} berhasil dihapus.");
+    }
+
     // ─────────────────────────────────────────────────────────────
     // 1B. USULAN PEGAWAI / DOSEN KE KEPALA UNIT (role:pegawai)
     // ─────────────────────────────────────────────────────────────

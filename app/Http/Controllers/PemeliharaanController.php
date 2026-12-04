@@ -251,4 +251,32 @@ class PemeliharaanController extends Controller
 
         return redirect()->route('pemeliharaan.index')->with('status', 'Status pemeliharaan berhasil diperbarui.');
     }
+
+    /**
+     * Hapus jadwal pemeliharaan (hanya diizinkan jika belum dikerjakan / belum selesai).
+     */
+    public function destroy(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
+    {
+        if (in_array($pemeliharaan->status, ['dalam_proses', 'selesai'], true)) {
+            return redirect()
+                ->route('pemeliharaan.index')
+                ->with('error', 'Jadwal pemeliharaan yang sedang berjalan atau sudah selesai tidak dapat dihapus demi menjaga riwayat aset.');
+        }
+
+        $id = $pemeliharaan->id_pemeliharaan;
+        $jenis = $pemeliharaan->jenis_pemeliharaan;
+        $pemeliharaan->delete();
+
+        ActivityLogger::record(
+            'hapus_jadwal_pemeliharaan',
+            'pemeliharaan_aset',
+            $id,
+            "Menghapus jadwal pemeliharaan: {$jenis}",
+            $request->user()->id_pengguna
+        );
+
+        return redirect()
+            ->route('pemeliharaan.index')
+            ->with('status', "Jadwal pemeliharaan \"{$jenis}\" berhasil dihapus.");
+    }
 }

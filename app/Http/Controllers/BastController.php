@@ -590,6 +590,131 @@ class BastController extends Controller
     }
 
     /**
+     * Perbarui Draf BAST (hanya diizinkan selama status masih draft).
+     */
+    public function update(StoreBastRequest $request, BeritaAcara $beritaAcara): RedirectResponse
+    {
+        if ($beritaAcara->status !== 'draft') {
+            return redirect()
+                ->route('bast.index')
+                ->with('error', "BAST {$beritaAcara->nomor_bast} sudah diarsipkan final dan tidak dapat diubah.");
+        }
+
+        $user = $request->user();
+
+        DB::transaction(function () use ($request, $user, $beritaAcara) {
+            $nomorBast = $request->filled('nomor_bast')
+                ? trim((string) $request->nomor_bast)
+                : $beritaAcara->nomor_bast;
+
+            $idPengajuan = $request->filled('id_pengajuan') ? $request->id_pengajuan : $beritaAcara->id_pengajuan;
+            $idPenerimaan = $request->filled('id_penerimaan') ? $request->id_penerimaan : $beritaAcara->id_penerimaan;
+
+            $formatTemplate = $request->input('format_template')
+                ?: ($request->jenis_bast === 'transfer_keluar' ? 'transfer_keluar' : 'serah_terima');
+
+            $beritaAcara->nomor_bast = $nomorBast;
+            $beritaAcara->jenis_bast = $request->jenis_bast;
+            $beritaAcara->judul_bast = $request->filled('judul_bast') ? trim((string) $request->judul_bast) : null;
+            $beritaAcara->format_template = $formatTemplate;
+            $beritaAcara->tanggal_bast = Carbon::parse($request->tanggal_bast);
+
+            $beritaAcara->pihak_pertama = trim((string) $request->pihak_pertama);
+            $beritaAcara->pihak_pertama_nip = $request->filled('pihak_pertama_nip') ? trim((string) $request->pihak_pertama_nip) : null;
+            $beritaAcara->pihak_pertama_jabatan = $request->filled('pihak_pertama_jabatan') ? trim((string) $request->pihak_pertama_jabatan) : null;
+            $beritaAcara->pihak_pertama_unit = $request->filled('pihak_pertama_unit') ? trim((string) $request->pihak_pertama_unit) : null;
+            $beritaAcara->pihak_pertama_selaku = $request->filled('pihak_pertama_selaku') ? trim((string) $request->pihak_pertama_selaku) : null;
+
+            $beritaAcara->pihak_kedua = trim((string) $request->pihak_kedua);
+            $beritaAcara->pihak_kedua_nip = $request->filled('pihak_kedua_nip') ? trim((string) $request->pihak_kedua_nip) : null;
+            $beritaAcara->pihak_kedua_jabatan = $request->filled('pihak_kedua_jabatan') ? trim((string) $request->pihak_kedua_jabatan) : null;
+            $beritaAcara->pihak_kedua_unit = $request->filled('pihak_kedua_unit') ? trim((string) $request->pihak_kedua_unit) : null;
+            $beritaAcara->pihak_kedua_selaku = $request->filled('pihak_kedua_selaku') ? trim((string) $request->pihak_kedua_selaku) : null;
+
+            $beritaAcara->id_pengajuan = $idPengajuan;
+            $beritaAcara->id_penerimaan = $idPenerimaan;
+
+            $beritaAcara->forceFill([
+                'keterangan' => $request->keterangan,
+                'dasar_hukum' => $request->filled('dasar_hukum') ? trim((string) $request->dasar_hukum) : null,
+                'ketentuan' => $request->filled('ketentuan') ? trim((string) $request->ketentuan) : null,
+                'tampilkan_mengetahui' => (bool) $request->boolean('tampilkan_mengetahui', false),
+                'mengetahui_nama' => $request->filled('mengetahui_nama') ? trim((string) $request->mengetahui_nama) : null,
+                'mengetahui_nip' => $request->filled('mengetahui_nip') ? trim((string) $request->mengetahui_nip) : null,
+                'mengetahui_jabatan' => $request->filled('mengetahui_jabatan') ? trim((string) $request->mengetahui_jabatan) : null,
+            ]);
+
+            $beritaAcara->save();
+
+            $beritaAcara->items()->delete();
+            foreach ($request->items as $item) {
+                BeritaAcaraItem::create([
+                    'id_bast' => $beritaAcara->id_bast,
+                    'id_aset' => $item['id_aset'] ?? null,
+                    'kode_aset' => $item['kode_aset'] ?? null,
+                    'nama_barang' => $item['nama_barang'],
+                    'spesifikasi' => $item['spesifikasi'] ?? null,
+                    'nomor_seri' => $item['nomor_seri'] ?? null,
+                    'tahun_pembuatan' => $item['tahun_pembuatan'] ?? null,
+                    'tahun_perolehan' => $item['tahun_perolehan'] ?? null,
+                    'nilai_perolehan' => isset($item['nilai_perolehan']) && $item['nilai_perolehan'] !== ''
+                        ? (float) $item['nilai_perolehan']
+                        : null,
+                    'jumlah' => $item['jumlah'] ?? 1,
+                    'satuan' => $item['satuan'] ?? 'unit',
+                    'kondisi' => $item['kondisi'] ?? 'baik',
+                    'keterangan' => $item['keterangan'] ?? null,
+                ]);
+            }
+
+            ActivityLogger::record(
+                'ubah_draft_bast',
+                'berita_acara',
+                $beritaAcara->id_bast,
+                "Memperbarui draf BAST {$beritaAcara->nomor_bast} ({$beritaAcara->jenis_bast})",
+                $user->id_pengguna
+            );
+        });
+
+        return redirect()
+            ->route('bast.index')
+            ->with('status', "Draf BAST {$beritaAcara->nomor_bast} berhasil diperbarui.");
+    }
+
+    /**
+     * Hapus Draf BAST (hanya diizinkan selama status masih draft).
+     */
+    public function destroy(Request $request, BeritaAcara $beritaAcara): RedirectResponse
+    {
+        if ($beritaAcara->status !== 'draft') {
+            return redirect()
+                ->route('bast.index')
+                ->with('error', "BAST {$beritaAcara->nomor_bast} sudah diarsipkan final dan tidak dapat dihapus.");
+        }
+
+        $user = $request->user();
+        $nomorBast = $beritaAcara->nomor_bast;
+        $idBast = $beritaAcara->id_bast;
+
+        DB::transaction(function () use ($user, $beritaAcara, $nomorBast, $idBast) {
+            $beritaAcara->items()->delete();
+            $beritaAcara->delete();
+
+            ActivityLogger::record(
+                'hapus_draft_bast',
+                'berita_acara',
+                $idBast,
+                "Menghapus draf BAST {$nomorBast}",
+                $user->id_pengguna
+            );
+        });
+
+        return redirect()
+            ->route('bast.index')
+            ->with('status', "Draf BAST {$nomorBast} berhasil dihapus.");
+    }
+
+    /**
      * Unduh atau cetak dokumen PDF BAST resmi (Langkah 2) mengikuti standar tata naskah dinas FTI UNAND.
      */
     public function cetakPdf(Request $request, BeritaAcara $beritaAcara): HttpResponse

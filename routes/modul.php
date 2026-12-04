@@ -87,6 +87,7 @@ Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara)
     Route::get('/pemeliharaan', [PemeliharaanController::class, 'index'])->name('pemeliharaan.index');
     Route::post('/pemeliharaan', [PemeliharaanController::class, 'store'])->name('pemeliharaan.store');
     Route::put('/pemeliharaan/{pemeliharaan}', [PemeliharaanController::class, 'update'])->name('pemeliharaan.update');
+    Route::delete('/pemeliharaan/{pemeliharaan}', [PemeliharaanController::class, 'destroy'])->name('pemeliharaan.destroy');
 
     Route::get('/cetak-label', [CetakLabelController::class, 'index'])->name('label.index');
     Route::get('/kartu-kendali', [KartuKendaliController::class, 'index'])->name('kartu-kendali.index');
@@ -96,6 +97,8 @@ Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara)
     // Arsip BAST
     Route::get('/arsip-bast', [BastController::class, 'index'])->name('bast.index');
     Route::post('/arsip-bast', [BastController::class, 'store'])->name('bast.store');
+    Route::put('/arsip-bast/{beritaAcara}', [BastController::class, 'update'])->name('bast.update');
+    Route::delete('/arsip-bast/{beritaAcara}', [BastController::class, 'destroy'])->name('bast.destroy');
     Route::get('/arsip-bast/{beritaAcara}/pdf', [BastController::class, 'cetakPdf'])->name('bast.pdf');
     Route::post('/arsip-bast/{beritaAcara}/arsipkan', [BastController::class, 'arsipkan'])->name('bast.arsipkan');
 
@@ -153,6 +156,7 @@ Route::middleware('role:pemohon')->prefix('pemohon')->group(function () use ($se
     Route::get('/pengajuan/{pengajuan}/edit', [PengadaanController::class, 'edit'])->name('pemohon.pengajuan.edit');
     Route::match(['put', 'patch', 'post'], '/pengajuan/{pengajuan}', [PengadaanController::class, 'update'])->name('pemohon.pengajuan.update');
     Route::post('/pengajuan/{pengajuan}/kirim', [PengajuanController::class, 'kirimDraft'])->name('pemohon.pengajuan.kirim');
+    Route::delete('/pengajuan/{pengajuan}', [PengajuanController::class, 'destroyDraft'])->name('pemohon.pengajuan.destroy');
 
     Route::get('/riwayat-perpindahan', [AsetController::class, 'riwayatPerpindahan'])->name('pemohon.riwayat-perpindahan');
 });

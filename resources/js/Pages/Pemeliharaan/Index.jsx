@@ -4,6 +4,7 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import Badge from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
+import ConfirmDialog from '@/Components/ui/ConfirmDialog';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
 import Field from '@/Components/ui/Field';
@@ -32,6 +33,8 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
     const [modalTambahBuka, setModalTambahBuka] = useState(false);
     const [modalUpdateBuka, setModalUpdateBuka] = useState(false);
     const [targetItem, setTargetItem] = useState(null);
+    const [targetHapus, setTargetHapus] = useState(null);
+    const [sedangMenghapus, setSedangMenghapus] = useState(false);
     const isFirstRender = useRef(true);
 
     // Form tambah jadwal
@@ -121,6 +124,18 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
         });
     };
 
+    const eksekusiHapus = () => {
+        if (!targetHapus) return;
+        router.delete(route('pemeliharaan.destroy', targetHapus.id_pemeliharaan), {
+            preserveScroll: true,
+            onStart: () => setSedangMenghapus(true),
+            onFinish: () => {
+                setSedangMenghapus(false);
+                setTargetHapus(null);
+            },
+        });
+    };
+
     const kolom = [
         {
             kunci: 'tanggal_jadwal',
@@ -157,13 +172,24 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
             judul: 'Aksi',
             className: 'text-right whitespace-nowrap',
             render: (b) => (
-                <button
-                    type="button"
-                    onClick={() => bukaModalUpdate(b)}
-                    className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-surface"
-                >
-                    {b.status === 'selesai' ? 'Detail' : 'Edit'}
-                </button>
+                <div className="inline-flex items-center justify-end gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => bukaModalUpdate(b)}
+                        className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-surface"
+                    >
+                        {b.status === 'selesai' ? 'Detail' : 'Edit'}
+                    </button>
+                    {(b.status === 'terjadwal' || b.status === 'dibatalkan') && (
+                        <button
+                            type="button"
+                            onClick={() => setTargetHapus(b)}
+                            className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                        >
+                            Hapus
+                        </button>
+                    )}
+                </div>
             ),
         },
     ];
@@ -501,6 +527,32 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                     </div>
                 )}
             </Modal>
+
+            <ConfirmDialog
+                show={targetHapus !== null}
+                judul="Hapus jadwal pemeliharaan ini?"
+                pesan="Jadwal pemeliharaan yang belum dikerjakan teknisi akan dihapus secara permanen dari daftar agenda."
+                rincian={
+                    targetHapus ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Aset:</strong> {targetHapus.nama_barang} ({targetHapus.kode_aset})
+                            </p>
+                            <p>
+                                <strong>Kegiatan:</strong> {targetHapus.jenis_pemeliharaan}
+                            </p>
+                            <p>
+                                <strong>Tanggal Jadwal:</strong> {targetHapus.tanggal_jadwal}
+                            </p>
+                        </div>
+                    ) : null
+                }
+                varian="bahaya"
+                labelKonfirmasi="Ya, Hapus Jadwal"
+                memproses={sedangMenghapus}
+                onKonfirmasi={eksekusiHapus}
+                onTutup={() => setTargetHapus(null)}
+            />
         </AuthenticatedLayout>
     );
 }

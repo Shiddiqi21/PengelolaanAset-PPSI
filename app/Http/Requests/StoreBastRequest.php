@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\BeritaAcara;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -16,8 +17,16 @@ class StoreBastRequest extends FormRequest
 
     public function rules(): array
     {
+        $beritaAcara = $this->route('beritaAcara');
+        $idBast = $beritaAcara instanceof BeritaAcara ? $beritaAcara->id_bast : $beritaAcara;
+
         return [
-            'nomor_bast' => ['nullable', 'string', 'max:100', 'unique:berita_acara,nomor_bast'],
+            'nomor_bast' => [
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('berita_acara', 'nomor_bast')->ignore($idBast, 'id_bast'),
+            ],
             'jenis_bast' => [
                 'required',
                 'string',

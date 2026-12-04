@@ -431,4 +431,126 @@ class BastTest extends TestCase
         $this->assertEquals('transfer_keluar', $bastTransfer->format_template);
         $this->actingAs($operator)->get(route('bast.pdf', $bastTransfer->id_bast))->assertOk();
     }
+
+    public function test_operator_dapat_edit_dan_hapus_draft_bast(): void
+    {
+        $operator = $this->akun(PeranNama::OPERATOR);
+
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => 'BAST-2026-EDIT-01',
+            'jenis_bast' => 'manual',
+            'judul_bast' => 'BERITA ACARA AWAL',
+            'tanggal_bast' => '2026-12-01',
+            'pihak_pertama' => 'Husnil Kamil, M.T.',
+            'pihak_kedua' => 'Dr. Ahmad',
+            'items' => [
+                [
+                    'nama_barang' => 'Proyektor Epson',
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-EDIT-01')->firstOrFail();
+
+        // Edit draf dengan nomor_bast yang sama + ubah rincian & daftar barang
+        $this->actingAs($operator)->put(route('bast.update', $bast->id_bast), [
+            'nomor_bast' => 'BAST-2026-EDIT-01',
+            'jenis_bast' => 'pengembalian',
+            'judul_bast' => 'BERITA ACARA REVISI',
+            'tanggal_bast' => '2026-12-04',
+            'pihak_pertama' => 'Dr. Ahmad',
+            'pihak_kedua' => 'Husnil Kamil, M.T.',
+            'keterangan' => 'Revisi arah serah terima',
+            'items' => [
+                [
+                    'nama_barang' => 'Proyektor Epson EB-X51',
+                    'jumlah' => 2,
+                    'kondisi' => 'kurang_baik',
+                ],
+                [
+                    'nama_barang' => 'Kabel HDMI 5m',
+                    'jumlah' => 2,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'))
+            ->assertSessionHas('status');
+
+        $bast->refresh();
+        $this->assertEquals('pengembalian', $bast->jenis_bast);
+        $this->assertEquals('BERITA ACARA REVISI', $bast->judul_bast);
+        $this->assertEquals('Dr. Ahmad', $bast->pihak_pertama);
+        $this->assertEquals('Husnil Kamil, M.T.', $bast->pihak_kedua);
+        $this->assertCount(2, $bast->items);
+        $this->assertEquals('Proyektor Epson EB-X51', $bast->items->first()->nama_barang);
+
+        // Hapus draf BAST
+        $this->actingAs($operator)->delete(route('bast.destroy', $bast->id_bast))
+            ->assertRedirect(route('bast.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('berita_acara', ['id_bast' => $bast->id_bast]);
+        $this->assertDatabaseMissing('berita_acara_item', ['id_bast' => $bast->id_bast]);
+    }
+
+    public function test_bast_yang_sudah_diarsipkan_tidak_dapat_diedit_atau_dihapus(): void
+    {
+        Storage::fake('public');
+        $operator = $this->akun(PeranNama::OPERATOR);
+
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => 'BAST-2026-LOCK-01',
+            'jenis_bast' => 'manual',
+            'tanggal_bast' => '2026-12-04',
+            'pihak_pertama' => 'Husnil Kamil, M.T.',
+            'pihak_kedua' => 'Riki Basra, A.Md',
+            'items' => [
+                [
+                    'nama_barang' => 'Laptop Dell',
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-LOCK-01')->firstOrFail();
+
+        // Finalisasi arsip -> status menjadi 'selesai'
+        $scanFile = UploadedFile::fake()->create('bast_final.pdf', 200, 'application/pdf');
+        $this->actingAs($operator)->post(route('bast.arsipkan', $bast->id_bast), [
+            'file_bast' => $scanFile,
+        ])->assertRedirect(route('bast.index'));
+
+        $bast->refresh();
+        $this->assertEquals('selesai', $bast->status);
+
+        // Coba edit -> ditolak
+        $this->actingAs($operator)->put(route('bast.update', $bast->id_bast), [
+            'nomor_bast' => 'BAST-2026-LOCK-01',
+            'jenis_bast' => 'manual',
+            'tanggal_bast' => '2026-12-04',
+            'pihak_pertama' => 'Nama Diubah',
+            'pihak_kedua' => 'Riki Basra, A.Md',
+            'items' => [
+                [
+                    'nama_barang' => 'Laptop Diubah',
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'))
+            ->assertSessionHas('error');
+
+        $bast->refresh();
+        $this->assertEquals('Husnil Kamil, M.T.', $bast->pihak_pertama);
+
+        // Coba hapus -> ditolak
+        $this->actingAs($operator)->delete(route('bast.destroy', $bast->id_bast))
+            ->assertRedirect(route('bast.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('berita_acara', ['id_bast' => $bast->id_bast]);
+    }
 }

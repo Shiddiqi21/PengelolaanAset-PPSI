@@ -38,6 +38,8 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
     const [status, setStatus] = useState(filters.status || '');
     const [memprosesId, setMemprosesId] = useState(null);
     const [targetAjukan, setTargetAjukan] = useState(null);
+    const [targetHapus, setTargetHapus] = useState(null);
+    const [sedangMenghapus, setSedangMenghapus] = useState(false);
     const isFirstRender = useRef(true);
 
     const handleAjukanKeFakultas = (baris) => {
@@ -103,6 +105,18 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
     const handleGantiStatus = (e) => {
         const val = e.target.value;
         setStatus(val);
+    };
+
+    const eksekusiHapusDraft = () => {
+        if (!targetHapus) return;
+        router.delete(route('pemohon.pengajuan.destroy', targetHapus.id_pengajuan), {
+            preserveScroll: true,
+            onStart: () => setSedangMenghapus(true),
+            onFinish: () => {
+                setSedangMenghapus(false);
+                setTargetHapus(null);
+            },
+        });
     };
 
     const kolom = [
@@ -189,6 +203,15 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                                 className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50"
                             >
                                 {memprosesId === b.id_pengajuan ? 'Mengirim...' : 'Ajukan ke Fakultas'}
+                            </button>
+                        )}
+                        {isDraft && !b.is_revisi && (
+                            <button
+                                type="button"
+                                onClick={() => setTargetHapus(b)}
+                                className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                            >
+                                Hapus
                             </button>
                         )}
                         <TautanAksi href={route('pemohon.pengajuan.show', b.id_pengajuan)}>
@@ -369,6 +392,29 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                 memproses={memprosesId !== null}
                 onKonfirmasi={eksekusiAjukanKeFakultas}
                 onTutup={() => setTargetAjukan(null)}
+            />
+
+            <ConfirmDialog
+                show={targetHapus !== null}
+                judul="Hapus draf pengajuan ini?"
+                pesan="Draf pengajuan beserta seluruh daftar item dan berkas lampirannya akan dihapus permanen. Aksi ini tidak dapat dibatalkan."
+                rincian={
+                    targetHapus ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Nomor & Jenis:</strong> {targetHapus.nomor_pengajuan} ({targetHapus.jenis_label})
+                            </p>
+                            <p>
+                                <strong>Perihal:</strong> {targetHapus.keterangan_singkat}
+                            </p>
+                        </div>
+                    ) : null
+                }
+                varian="bahaya"
+                labelKonfirmasi="Ya, Hapus Draf"
+                memproses={sedangMenghapus}
+                onKonfirmasi={eksekusiHapusDraft}
+                onTutup={() => setTargetHapus(null)}
             />
         </AuthenticatedLayout>
     );
