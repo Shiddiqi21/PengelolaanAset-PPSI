@@ -142,9 +142,20 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         padding: 0 !important;
                         background: #ffffff !important;
                     }
+                    .grid-label-cetak {
+                        display: grid !important;
+                        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                        gap: 10px !important;
+                    }
                     .kotak-label-cetak {
                         break-inside: avoid !important;
                         page-break-inside: avoid !important;
+                        padding: 10px 12px !important;
+                        border: 1px solid #cbd5e1 !important;
+                    }
+                    .kotak-qr-cetak {
+                        width: 84px !important;
+                        height: 84px !important;
                     }
                     .tidak-cetak {
                         display: none !important;
@@ -354,21 +365,21 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                 </button>
                             </div>
                         ) : (
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div className="grid-label-cetak grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 {asetDipilih.map((aset) => (
                                     <div
                                         key={aset.id_aset}
                                         className="kotak-label-cetak flex flex-col justify-between rounded-xl border border-line bg-white p-4 shadow-xs transition hover:border-brand-400 hover:shadow-sm"
                                     >
-                                        <div className="flex items-center gap-4">
+                                        <div className="flex items-start gap-3.5">
                                             {/* Kotak QR Code di Sisi Kiri (Dapat Diklik Langsung untuk Membuka Hasil Scan) */}
                                             <Link
                                                 href={aset.url_scan || `/aset-qr/${encodeURIComponent(aset.kode_aset)}`}
                                                 title="Klik QR Code untuk melihat hasil scan & riwayat lengkap aset"
-                                                className="group/qr relative flex-shrink-0 rounded-lg border border-line/80 bg-white p-1.5 flex items-center justify-center shadow-2xs transition hover:border-brand-600 hover:ring-2 hover:ring-brand-500/20"
-                                                style={{ width: '104px', height: '104px' }}
+                                                className="kotak-qr-cetak group/qr relative flex-shrink-0 rounded-lg border border-line/80 bg-white p-1.5 flex items-center justify-center shadow-2xs transition hover:border-brand-600 hover:ring-2 hover:ring-brand-500/20"
+                                                style={{ width: '96px', height: '96px' }}
                                             >
-                                                <QrCode value={nilaiQrAset(aset)} size={92} />
+                                                <QrCode value={nilaiQrAset(aset)} size={84} />
                                             </Link>
 
                                             {/* Teks Identitas di Sisi Kanan Sesuai Desain */}
@@ -376,18 +387,20 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                                 <p className="text-[10px] font-bold tracking-wider text-brand-700 uppercase">
                                                     UNIVERSITAS ANDALAS • FTI
                                                 </p>
-                                                <p className="font-mono text-base font-extrabold tracking-tight text-ink-900 leading-tight">
+                                                <p className="font-mono text-sm sm:text-base font-extrabold tracking-tight text-ink-900 leading-tight">
                                                     {aset.kode_aset}
                                                 </p>
-                                                <p className="text-sm font-semibold text-ink-800 truncate" title={aset.nama_barang}>
+                                                <p className="text-xs sm:text-sm font-semibold text-ink-800 leading-snug break-words" title={aset.nama_barang}>
                                                     {aset.nama_barang}
                                                 </p>
-                                                <div className="flex items-center gap-1 text-xs text-ink-500">
-                                                    <svg className="h-3 w-3 text-ink-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <div className="flex items-start gap-1 text-[11px] leading-snug text-ink-600">
+                                                    <svg className="mt-0.5 h-3 w-3 text-ink-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                                                     </svg>
-                                                    <span className="truncate">{aset.lokasi || 'FTI-201 • Lab. Sistem Informasi'}</span>
+                                                    <span className="whitespace-normal break-words">
+                                                        {aset.lokasi || 'FTI-201 • Lab. Sistem Informasi'}
+                                                    </span>
                                                 </div>
                                             </div>
                                         </div>

@@ -120,10 +120,28 @@ class KartuKendaliController extends Controller
                 ?? $daftarRuangan->first();
         }
 
+        // Tanggal posisi DIR (default hari ini). Dipakai juga sebagai titik waktu "snapshot" riwayat.
+        $tanggalCarbon = $request->filled('tanggal')
+            ? Carbon::parse($request->query('tanggal'))
+            : Carbon::now();
+
+        // Mode arsip aktif bila tanggal yang dipilih sudah lewat (sebelum hari ini).
+        $modeArsip = $tanggalCarbon->copy()->startOfDay()->lt(Carbon::today());
+        $batasWaktu = $modeArsip ? $tanggalCarbon->copy()->endOfDay() : Carbon::now();
+
+        // Snapshot riwayat penempatan: aset yang SUDAH masuk ruangan pada tanggal tsb
+        // dan BELUM keluar (tanggal_selesai kosong atau setelah tanggal tsb).
         $penempatan = $ruanganAktif
             ? PenempatanAset::query()
                 ->where('id_ruangan', $ruanganAktif['id_ruangan'])
-                ->whereNull('tanggal_selesai')
+                ->where(function ($q) use ($batasWaktu) {
+                    $q->whereNull('tanggal_mulai')
+                        ->orWhere('tanggal_mulai', '<=', $batasWaktu);
+                })
+                ->where(function ($q) use ($batasWaktu) {
+                    $q->whereNull('tanggal_selesai')
+                        ->orWhere('tanggal_selesai', '>', $batasWaktu);
+                })
                 ->with(['aset.kategori', 'aset.perbaikan', 'penanggungJawab'])
                 ->get()
             : collect();
@@ -157,10 +175,6 @@ class KartuKendaliController extends Controller
             ],
         ];
 
-        $tanggalCarbon = $request->filled('tanggal')
-            ? Carbon::parse($request->query('tanggal'))
-            : Carbon::now();
-
         $namaBulanIndo = [
             1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
             5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
@@ -177,12 +191,18 @@ class KartuKendaliController extends Controller
         $nomorDokumen = "DIR/{$nomorKodeRuang}/{$bulanRomawi}/{$tanggalCarbon->year}";
 
         // 1. Format rincian per kode aset
-        $daftarAset = $penempatan->map(function ($p) {
+        $daftarAset = $penempatan->map(function ($p) use ($modeArsip, $batasWaktu) {
             $aset = $p->aset;
             $nama = $aset?->nama_barang ?? '-';
 
-            $sedangDiperbaiki = $aset?->status_aset === 'dalam_perbaikan'
-                || ($aset && $aset->perbaikan->whereIn('status_perbaikan', ['menunggu', 'dalam_perbaikan'])->isNotEmpty());
+            // Status perbaikan/mutasi saat ini tidak relevan untuk arsip masa lalu.
+            $sedangDiperbaiki = ! $modeArsip && (
+                $aset?->status_aset === 'dalam_perbaikan'
+                || ($aset && $aset->perbaikan->whereIn('status_perbaikan', ['menunggu', 'dalam_perbaikan'])->isNotEmpty())
+            );
+
+            // Pada mode arsip, tandai aset yang kemudian dipindahkan keluar setelah tanggal tsb.
+            $keluarSetelahnya = $modeArsip && $p->tanggal_selesai && $p->tanggal_selesai->gt($batasWaktu);
 
             $kondisiLabel = match ($aset?->kondisi) {
                 'baik' => 'Baik',
@@ -193,7 +213,8 @@ class KartuKendaliController extends Controller
 
             $keterangan = match (true) {
                 $sedangDiperbaiki => 'Dalam perbaikan',
-                $aset?->status_aset === 'dimutasi' => 'Mutasi belum dilaksanakan',
+                ! $modeArsip && $aset?->status_aset === 'dimutasi' => 'Mutasi belum dilaksanakan',
+                $keluarSetelahnya => $kondisiLabel,
                 $p->keterangan && $p->keterangan !== 'Penempatan awal inventaris FTI' => $p->keterangan,
                 default => $kondisiLabel,
             };
@@ -209,6 +230,8 @@ class KartuKendaliController extends Controller
                 'kondisi' => $aset?->kondisi ?? 'baik',
                 'kondisi_label' => $kondisiLabel,
                 'keterangan' => $keterangan,
+                'tanggal_mulai' => $p->tanggal_mulai?->toDateString(),
+                'tanggal_selesai' => $p->tanggal_selesai?->toDateString(),
             ];
         })->values();
 
@@ -244,6 +267,7 @@ class KartuKendaliController extends Controller
             'daftarAsetDir' => $daftarAsetDir,
             'tanggalPosisi' => $tanggalPosisi,
             'tahunDir' => $tanggalCarbon->year,
+            'modeArsip' => $modeArsip,
             'nomorDokumen' => $nomorDokumen,
             'operatorNama' => $operatorNama,
             'filter' => [
