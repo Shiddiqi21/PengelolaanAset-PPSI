@@ -553,4 +553,116 @@ class BastTest extends TestCase
 
         $this->assertDatabaseHas('berita_acara', ['id_bast' => $bast->id_bast]);
     }
+
+    public function test_halaman_bast_menyediakan_daftar_master_aset_untuk_autofill_dan_mendukung_campuran_manual(): void
+    {
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $kategori = KategoriAset::query()->firstOrCreate(
+            ['kode_kategori' => 'KAT-KOMP'],
+            ['nama_kategori' => 'Peralatan Komputer', 'masa_manfaat_tahun' => 4]
+        );
+
+        $asetJsonMeta = Aset::query()->create([
+            'id_kategori' => $kategori->id_kategori,
+            'kode_aset' => 'FTI-2024-0101',
+            'nama_barang' => 'Laptop ThinkPad X1 Carbon',
+            'merek_tipe' => 'Lenovo ThinkPad X1 Gen 11',
+            'nomor_seri' => 'SN-X1C-2024-88',
+            'spesifikasi' => json_encode([
+                'tanggal_perolehan' => '15 Agustus 2024',
+                'sumber_dana' => 'RKAT FTI 2024',
+                'catatan' => 'Intel Core i7, 16GB RAM, 1TB SSD',
+            ], JSON_UNESCAPED_UNICODE),
+            'tahun_perolehan' => 2024,
+            'harga_perolehan' => 23500000,
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+
+        $asetPlainSpek = Aset::query()->create([
+            'id_kategori' => $kategori->id_kategori,
+            'kode_aset' => 'FTI-2021-0042',
+            'nama_barang' => 'Proyektor Ruang Kuliah',
+            'merek_tipe' => 'Epson EB-X500',
+            'nomor_seri' => null,
+            'spesifikasi' => '3600 Lumens XGA',
+            'tahun_perolehan' => 2021,
+            'harga_perolehan' => 7500000,
+            'kondisi' => 'kurang_baik',
+            'status_aset' => 'aktif',
+        ]);
+
+        // 1. Pastikan GET /bast mengirim prop daftarAset lengkap dengan field auto-fill tanpa JSON mentah
+        $this->actingAs($operator)
+            ->get(route('bast.index'))
+            ->assertOk()
+            ->assertInertia(function ($page) use ($asetJsonMeta, $asetPlainSpek) {
+                $daftarAset = collect($page->toArray()['props']['daftarAset']);
+
+                $first = $daftarAset->firstWhere('id_aset', $asetJsonMeta->id_aset);
+                $this->assertNotNull($first);
+                $this->assertEquals('FTI-2024-0101', $first['kode_aset']);
+                $this->assertEquals('Laptop ThinkPad X1 Carbon', $first['nama_barang']);
+                $this->assertEquals('Lenovo ThinkPad X1 Gen 11', $first['merek_tipe']);
+                $this->assertStringContainsString('Lenovo ThinkPad X1 Gen 11', $first['spesifikasi']);
+                $this->assertStringContainsString('Intel Core i7', $first['spesifikasi']);
+                $this->assertStringNotContainsString('{', $first['spesifikasi']);
+                $this->assertEquals('SN-X1C-2024-88', $first['nomor_seri']);
+                $this->assertEquals('2024', $first['tahun_pembuatan']);
+                $this->assertEquals('15 Agustus 2024', $first['tahun_perolehan']);
+                $this->assertEquals(23500000, $first['nilai_perolehan']);
+                $this->assertEquals('baik', $first['kondisi']);
+
+                $second = $daftarAset->firstWhere('id_aset', $asetPlainSpek->id_aset);
+                $this->assertNotNull($second);
+                $this->assertEquals('', $second['nomor_seri']);
+                $this->assertEquals('2021', $second['tahun_pembuatan']);
+                $this->assertEquals('2021', $second['tahun_perolehan']);
+                $this->assertEquals('kurang_baik', $second['kondisi']);
+            });
+
+        // 2. Simpan draf BAST dengan 1 baris dari Master Aset (diedit manual) + 1 baris manual penuh (tanpa id_aset)
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => 'BAST-2026-MIX-01',
+            'jenis_bast' => 'transfer_keluar',
+            'format_template' => 'transfer_keluar',
+            'tanggal_bast' => '2026-12-05',
+            'pihak_pertama' => 'Prof. Dr. Lusi Susanti, S.T., M.Eng.',
+            'pihak_kedua' => 'Kepala UPT Perpustakaan UNAND',
+            'items' => [
+                [
+                    'id_aset' => $asetJsonMeta->id_aset,
+                    'kode_aset' => $asetJsonMeta->kode_aset,
+                    'nama_barang' => $asetJsonMeta->nama_barang,
+                    'spesifikasi' => 'Lenovo ThinkPad X1 Gen 11 (sudah disesuaikan manual)',
+                    'nomor_seri' => 'SN-X1C-2024-88',
+                    'tahun_pembuatan' => '2024',
+                    'tahun_perolehan' => '15 Agustus 2024',
+                    'nilai_perolehan' => 23500000,
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+                [
+                    'id_aset' => null,
+                    'kode_aset' => 'EXT-2026-0009',
+                    'nama_barang' => 'Meja Baca Kayu (Transfer Masuk Manual)',
+                    'spesifikasi' => 'Kayu jati 120x60cm',
+                    'nomor_seri' => 'NUP-09',
+                    'tahun_pembuatan' => '2025',
+                    'tahun_perolehan' => '2025',
+                    'nilai_perolehan' => 1850000,
+                    'jumlah' => 2,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-MIX-01')->with('items')->firstOrFail();
+        $this->assertCount(2, $bast->items);
+        $this->assertEquals($asetJsonMeta->id_aset, $bast->items[0]->id_aset);
+        $this->assertEquals('Lenovo ThinkPad X1 Gen 11 (sudah disesuaikan manual)', $bast->items[0]->spesifikasi);
+        $this->assertNull($bast->items[1]->id_aset);
+        $this->assertEquals('Meja Baca Kayu (Transfer Masuk Manual)', $bast->items[1]->nama_barang);
+        $this->assertEquals(2, $bast->items[1]->jumlah);
+    }
 }

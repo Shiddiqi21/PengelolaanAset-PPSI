@@ -15,7 +15,7 @@ import SelectInput from '@/Components/ui/SelectInput';
 import StatCard, { StatGrid } from '@/Components/ui/StatCard';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const DASAR_HUKUM_DEFAULT =
     'Berdasarkan Peraturan Rektor Nomor 10 Tahun 2023 tentang Pengelolaan Kekayaan Berupa Barang Milik Universitas Andalas.';
@@ -79,11 +79,333 @@ function getBadgeJenis(jenis) {
     }
 }
 
+const MAX_HASIL_MASTER_ASET = 40;
+
+function formatLabelKondisiAset(kondisi) {
+    switch (kondisi) {
+        case 'baik':
+            return 'Baik';
+        case 'kurang_baik':
+            return 'Kurang Baik';
+        case 'rusak_berat':
+            return 'Rusak Berat';
+        default:
+            return kondisi || 'Baik';
+    }
+}
+
+function formatLabelStatusAset(status) {
+    switch (status) {
+        case 'aktif':
+            return 'Aktif';
+        case 'dalam_perbaikan':
+            return 'Perbaikan';
+        case 'disimpan_gudang':
+            return 'Gudang';
+        case 'dilelang':
+            return 'Dilelang';
+        case 'dihapus':
+            return 'Dihapus';
+        default:
+            return status || '';
+    }
+}
+
+function MasterAsetCombobox({
+    daftarAset = [],
+    selectedId = null,
+    rowIndex = 0,
+    onSelect,
+    onClear,
+}) {
+    const [kataKunci, setKataKunci] = useState('');
+    const [terbuka, setTerbuka] = useState(false);
+    const [sorotIdx, setSorotIdx] = useState(0);
+    const containerRef = useRef(null);
+    const inputRef = useRef(null);
+
+    const asetTerpilih = useMemo(() => {
+        if (!selectedId) return null;
+        return daftarAset.find((a) => String(a.id_aset) === String(selectedId)) || null;
+    }, [daftarAset, selectedId]);
+
+    const { hasilTampil, totalCocok } = useMemo(() => {
+        const query = kataKunci.trim().toLowerCase();
+        if (!query) {
+            return {
+                hasilTampil: daftarAset.slice(0, MAX_HASIL_MASTER_ASET),
+                totalCocok: daftarAset.length,
+            };
+        }
+
+        const tokens = query.split(/\s+/).filter(Boolean);
+        const cocok = daftarAset.filter((a) => {
+            const haystack = `${a.nama_barang || ''} ${a.kode_aset || ''} ${a.merek_tipe || ''}`.toLowerCase();
+            return tokens.every((t) => haystack.includes(t));
+        });
+
+        return {
+            hasilTampil: cocok.slice(0, MAX_HASIL_MASTER_ASET),
+            totalCocok: cocok.length,
+        };
+    }, [daftarAset, kataKunci]);
+
+    useEffect(() => {
+        setSorotIdx(0);
+    }, [kataKunci, terbuka]);
+
+    useEffect(() => {
+        if (!terbuka) return undefined;
+        const handleKlikLuar = (event) => {
+            if (containerRef.current && !containerRef.current.contains(event.target)) {
+                setTerbuka(false);
+            }
+        };
+        document.addEventListener('mousedown', handleKlikLuar);
+        return () => document.removeEventListener('mousedown', handleKlikLuar);
+    }, [terbuka]);
+
+    const pilihAset = (aset) => {
+        onSelect(aset);
+        setKataKunci('');
+        setTerbuka(false);
+    };
+
+    const handleHapusPilihan = () => {
+        onClear();
+        setKataKunci('');
+        setTerbuka(false);
+        inputRef.current?.focus();
+    };
+
+    const handleKeyDown = (e) => {
+        if (e.key === 'Escape') {
+            if (terbuka) {
+                e.preventDefault();
+                e.stopPropagation();
+                setTerbuka(false);
+            }
+            return;
+        }
+
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!terbuka) {
+                setTerbuka(true);
+            } else if (hasilTampil.length > 0) {
+                setSorotIdx((prev) => (prev + 1) % hasilTampil.length);
+            }
+            return;
+        }
+
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (terbuka && hasilTampil.length > 0) {
+                setSorotIdx((prev) => (prev - 1 + hasilTampil.length) % hasilTampil.length);
+            }
+            return;
+        }
+
+        if (e.key === 'Enter' && terbuka) {
+            e.preventDefault();
+            if (hasilTampil[sorotIdx]) {
+                pilihAset(hasilTampil[sorotIdx]);
+            }
+        }
+    };
+
+    const inputId = `bast-item-master-aset-${rowIndex}`;
+    const listboxId = `bast-item-master-aset-list-${rowIndex}`;
+
+    return (
+        <div
+            ref={containerRef}
+            className="rounded-md border border-brand-200/80 bg-brand-50/30 p-2.5 space-y-1.5"
+        >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <label
+                    htmlFor={inputId}
+                    className="text-[11px] font-semibold text-ink-700"
+                >
+                    Ambil dari Master Aset (Opsional — kosongkan untuk ketik manual)
+                </label>
+
+                {selectedId && (
+                    <button
+                        type="button"
+                        onClick={handleHapusPilihan}
+                        className="cursor-pointer rounded border border-line bg-white px-2 py-0.5 text-[10px] font-semibold text-bahaya-600 hover:bg-bahaya-50 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    >
+                        Hapus pilihan (Ketik manual)
+                    </button>
+                )}
+            </div>
+
+            {asetTerpilih && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-brand-200 bg-white px-2.5 py-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge nada="sukses">Master Aset</Badge>
+                        <span className="font-mono font-semibold text-ink-800">
+                            {asetTerpilih.kode_aset}
+                        </span>
+                        <span className="text-ink-700 font-medium">
+                            {asetTerpilih.nama_barang}
+                        </span>
+                        {asetTerpilih.merek_tipe && (
+                            <span className="text-ink-500">({asetTerpilih.merek_tipe})</span>
+                        )}
+                    </div>
+                    <span className="text-[10px] text-ink-500">
+                        Kolom di bawah tetap dapat diedit manual
+                    </span>
+                </div>
+            )}
+
+            <div className="relative">
+                <input
+                    ref={inputRef}
+                    id={inputId}
+                    type="text"
+                    role="combobox"
+                    aria-expanded={terbuka}
+                    aria-controls={listboxId}
+                    aria-autocomplete="list"
+                    autoComplete="off"
+                    value={kataKunci}
+                    onFocus={() => setTerbuka(true)}
+                    onChange={(e) => {
+                        setKataKunci(e.target.value);
+                        setTerbuka(true);
+                    }}
+                    onKeyDown={handleKeyDown}
+                    placeholder={
+                        asetTerpilih
+                            ? 'Ketik untuk ganti aset lain (Nama Barang, Kode FTI-..., atau Merk/Tipe)...'
+                            : 'Cari Nama Barang, Kode Aset (FTI-...), atau Merk/Tipe...'
+                    }
+                    className="w-full rounded-md border border-line bg-white py-1.5 pl-3 pr-16 text-xs text-ink-900 shadow-xs placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+
+                <div className="absolute inset-y-0 right-1.5 flex items-center gap-1">
+                    {kataKunci && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setKataKunci('');
+                                inputRef.current?.focus();
+                            }}
+                            aria-label="Bersihkan kata kunci pencarian"
+                            className="cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-semibold text-ink-500 hover:bg-surface hover:text-ink-800"
+                        >
+                            ✕
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setTerbuka((prev) => !prev);
+                            inputRef.current?.focus();
+                        }}
+                        aria-label={terbuka ? 'Tutup daftar Master Aset' : 'Buka daftar Master Aset'}
+                        className="cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-semibold text-ink-500 hover:bg-surface hover:text-ink-800"
+                    >
+                        {terbuka ? '▲' : '▼'}
+                    </button>
+                </div>
+
+                {terbuka && (
+                    <div
+                        id={listboxId}
+                        role="listbox"
+                        className="absolute left-0 right-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-md border border-line bg-white shadow-lg"
+                    >
+                        {daftarAset.length === 0 ? (
+                            <div className="px-3 py-2.5 text-[11px] text-ink-500">
+                                Belum ada data pada Master Aset. Silakan ketik rincian barang secara manual di bawah.
+                            </div>
+                        ) : hasilTampil.length === 0 ? (
+                            <div className="px-3 py-2.5 text-[11px] text-ink-500">
+                                Tidak ditemukan aset yang cocok dengan <span className="font-semibold text-ink-700">&quot;{kataKunci}&quot;</span>. Biarkan kosong untuk ketik manual.
+                            </div>
+                        ) : (
+                            <>
+                                {hasilTampil.map((aset, optIdx) => {
+                                    const sedangTerpilih = String(selectedId) === String(aset.id_aset);
+                                    const sedangDisorot = optIdx === sorotIdx;
+                                    return (
+                                        <button
+                                            key={aset.id_aset}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={sedangTerpilih}
+                                            onMouseEnter={() => setSorotIdx(optIdx)}
+                                            onMouseDown={(e) => e.preventDefault()}
+                                            onClick={() => pilihAset(aset)}
+                                            className={`w-full cursor-pointer border-b border-line/60 px-3 py-2 text-left transition-colors last:border-b-0 ${
+                                                sedangDisorot
+                                                    ? 'bg-brand-50'
+                                                    : sedangTerpilih
+                                                        ? 'bg-surface/80'
+                                                        : 'bg-white hover:bg-surface/60'
+                                            }`}
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="font-semibold text-ink-900 text-xs">
+                                                        {aset.nama_barang}
+                                                    </span>
+                                                    <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-700 border border-line/80">
+                                                        {aset.kode_aset}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-1 text-[10px]">
+                                                    <span className="rounded bg-surface px-1.5 py-0.5 text-ink-600">
+                                                        {formatLabelKondisiAset(aset.kondisi)}
+                                                    </span>
+                                                    {aset.status_aset && aset.status_aset !== 'aktif' && (
+                                                        <span className="rounded bg-warn-50 px-1.5 py-0.5 text-warn-700 font-medium">
+                                                            {formatLabelStatusAset(aset.status_aset)}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-500">
+                                                {aset.merek_tipe && (
+                                                    <span>Merk/Tipe: {aset.merek_tipe}</span>
+                                                )}
+                                                {aset.tahun_pembuatan && (
+                                                    <span>Tahun: {aset.tahun_pembuatan}</span>
+                                                )}
+                                                {aset.nilai_perolehan !== '' && aset.nilai_perolehan !== null && (
+                                                    <span className="font-mono text-ink-700">
+                                                        Rp {formatRupiah(aset.nilai_perolehan)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+
+                                {totalCocok > MAX_HASIL_MASTER_ASET && (
+                                    <div className="bg-surface/70 px-3 py-1.5 text-[10px] text-ink-500 border-t border-line">
+                                        Menampilkan {MAX_HASIL_MASTER_ASET} dari {totalCocok} aset. Ketik lebih spesifik untuk mempersempit pencarian.
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
 export default function BastIndex({
     daftarBast,
     transaksiSiapBast = {},
     pejabatDefault = {},
     daftarPejabat = [],
+    daftarAset = [],
     statistik = {},
     filters = {},
 }) {
@@ -551,6 +873,30 @@ export default function BastIndex({
             'items',
             formBuat.data.items.filter((_, i) => i !== idx)
         );
+    };
+
+    const handlePilihMasterAset = (idx, aset) => {
+        const baru = [...formBuat.data.items];
+        baru[idx] = {
+            ...baru[idx],
+            id_aset: aset.id_aset,
+            kode_aset: aset.kode_aset || '',
+            nama_barang: aset.nama_barang || '',
+            spesifikasi: aset.spesifikasi || aset.merek_tipe || '',
+            nomor_seri: aset.nomor_seri || '',
+            tahun_pembuatan: aset.tahun_pembuatan || '',
+            tahun_perolehan: aset.tahun_perolehan || '',
+            nilai_perolehan: aset.nilai_perolehan !== null && aset.nilai_perolehan !== undefined ? aset.nilai_perolehan : '',
+            jumlah: 1,
+            kondisi: aset.kondisi || 'baik',
+        };
+        formBuat.setData('items', baru);
+    };
+
+    const handleLepasMasterAset = (idx) => {
+        const baru = [...formBuat.data.items];
+        baru[idx] = buatItemManualKosong();
+        formBuat.setData('items', baru);
     };
 
     // Submit pembuatan atau pembaruan Draf BAST
@@ -1616,9 +1962,9 @@ export default function BastIndex({
                                 <p className="text-xs text-rose-600 mb-2">{formBuat.errors.items}</p>
                             )}
 
-                            <div className="space-y-2">
+                            <div className="space-y-3 pb-4">
                                 {formBuat.data.items.map((it, idx) => (
-                                    <div key={idx} className="rounded border border-line bg-white p-3 space-y-2 shadow-xs">
+                                    <div key={idx} className="rounded border border-line bg-white p-3 space-y-2.5 shadow-xs">
                                         <div className="flex items-center justify-between">
                                             <span className="font-bold text-ink-900">Baris #{idx + 1}</span>
                                             <div className="flex items-center gap-2">
@@ -1634,6 +1980,14 @@ export default function BastIndex({
                                                 )}
                                             </div>
                                         </div>
+
+                                        <MasterAsetCombobox
+                                            daftarAset={daftarAset}
+                                            selectedId={it.id_aset}
+                                            rowIndex={idx}
+                                            onSelect={(aset) => handlePilihMasterAset(idx, aset)}
+                                            onClear={() => handleLepasMasterAset(idx)}
+                                        />
 
                                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                                             <div className="sm:col-span-4">

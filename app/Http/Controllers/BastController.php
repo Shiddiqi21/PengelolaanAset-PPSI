@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ArsipkanBastRequest;
 use App\Http\Requests\StoreBastRequest;
+use App\Models\Aset;
 use App\Models\BeritaAcara;
 use App\Models\BeritaAcaraItem;
 use App\Models\Dokumen;
@@ -477,11 +478,77 @@ class BastController extends Controller
             'penjualan' => BeritaAcara::whereIn('jenis_bast', ['penjualan', 'lelang'])->count(),
         ];
 
+        $daftarAset = Aset::query()
+            ->select([
+                'id_aset',
+                'kode_aset',
+                'nama_barang',
+                'merek_tipe',
+                'nomor_seri',
+                'spesifikasi',
+                'tahun_perolehan',
+                'harga_perolehan',
+                'kondisi',
+                'status_aset',
+            ])
+            ->orderBy('nama_barang')
+            ->orderBy('kode_aset')
+            ->get()
+            ->map(function (Aset $aset) {
+                $spesifikasiCatatan = '';
+                $tanggalPerolehanMeta = '';
+
+                if ($aset->spesifikasi) {
+                    $decoded = json_decode($aset->spesifikasi, true);
+                    if (is_array($decoded)) {
+                        $spesifikasiCatatan = trim((string) ($decoded['catatan'] ?? ''));
+                        $tanggalPerolehanMeta = trim((string) ($decoded['tanggal_perolehan'] ?? ''));
+                    } else {
+                        $spesifikasiCatatan = trim((string) $aset->spesifikasi);
+                    }
+                }
+
+                $merekTipe = trim((string) ($aset->merek_tipe ?? ''));
+                if ($merekTipe !== '' && $spesifikasiCatatan !== '' && stripos($spesifikasiCatatan, $merekTipe) !== false) {
+                    $spesifikasiGabungan = $spesifikasiCatatan;
+                } else {
+                    $spesifikasiGabungan = trim(implode(' - ', array_filter([$merekTipe, $spesifikasiCatatan])));
+                }
+
+                $tahunStr = $aset->tahun_perolehan ? (string) $aset->tahun_perolehan : '';
+                $tahunPerolehanField = ($tanggalPerolehanMeta !== '' && mb_strlen($tanggalPerolehanMeta) <= 30)
+                    ? $tanggalPerolehanMeta
+                    : $tahunStr;
+
+                $harga = $aset->harga_perolehan !== null ? (float) $aset->harga_perolehan : '';
+                if (is_float($harga) && floor($harga) === $harga) {
+                    $harga = (int) $harga;
+                }
+
+                return [
+                    'id_aset' => $aset->id_aset,
+                    'kode_aset' => (string) ($aset->kode_aset ?? ''),
+                    'nama_barang' => (string) ($aset->nama_barang ?? ''),
+                    'merek_tipe' => $merekTipe,
+                    'spesifikasi' => $spesifikasiGabungan,
+                    'nomor_seri' => trim((string) ($aset->nomor_seri ?? '')),
+                    'tahun_pembuatan' => $tahunStr,
+                    'tahun_perolehan' => $tahunPerolehanField,
+                    'nilai_perolehan' => $harga,
+                    'kondisi' => in_array($aset->kondisi, ['baik', 'kurang_baik', 'rusak_berat'], true)
+                        ? $aset->kondisi
+                        : 'baik',
+                    'status_aset' => (string) ($aset->status_aset ?? 'aktif'),
+                ];
+            })
+            ->values();
+
         return Inertia::render('Bast/Index', [
             'daftarBast' => $daftarBast,
             'transaksiSiapBast' => $transaksiSiapBast,
             'pejabatDefault' => $pejabatDefault,
             'daftarPejabat' => $daftarPejabat,
+            'daftarAset' => $daftarAset,
             'statistik' => $statistik,
             'filters' => [
                 'q' => $request->input('q', ''),
