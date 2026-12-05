@@ -624,9 +624,39 @@ export default function Show({ pengajuan, modePegawai = false }) {
                                                 </td>
                                                 <td className="py-3 pl-3 text-ink-700 leading-relaxed max-w-xs">
                                                     {it.jalur_penghapusan ? (
-                                                        <span className="inline-block rounded bg-surface px-2 py-0.5 font-semibold text-ink-800 border border-line">
-                                                            {it.jalur_penghapusan.replace('_', ' ')}
-                                                        </span>
+                                                        <div className="space-y-1">
+                                                            <Badge
+                                                                nada={
+                                                                    it.jalur_penghapusan === 'dihapus' || it.jalur_penghapusan === 'pemusnahan'
+                                                                        ? 'bahaya'
+                                                                        : it.jalur_penghapusan === 'diperbaiki' || it.jalur_penghapusan === 'sharing_internal'
+                                                                            ? 'info'
+                                                                            : it.jalur_penghapusan === 'disimpan_gudang' || it.jalur_penghapusan === 'hibah_luar' || it.jalur_penghapusan === 'hibah'
+                                                                                ? 'sukses'
+                                                                                : it.jalur_penghapusan === 'dilelang' || it.jalur_penghapusan === 'penjualan_lelang' || it.jalur_penghapusan === 'penjualan'
+                                                                                    ? 'peringatan'
+                                                                                    : 'netral'
+                                                                }
+                                                            >
+                                                                {{
+                                                                    dihapus: 'Dihapuskan',
+                                                                    pemusnahan: 'Dihapuskan',
+                                                                    diperbaiki: 'Diperbaiki Fakultas',
+                                                                    disimpan_gudang: 'Disimpan di Gudang',
+                                                                    dilelang: 'Dilelang',
+                                                                    penjualan_lelang: 'Dilelang',
+                                                                    penjualan: 'Dilelang',
+                                                                    sharing_internal: 'Sharing Internal UNAND',
+                                                                    hibah_luar: 'Hibah Pihak Luar',
+                                                                    hibah: 'Hibah Pihak Luar',
+                                                                }[it.jalur_penghapusan] || it.jalur_penghapusan.replace('_', ' ')}
+                                                            </Badge>
+                                                            {(it.jalur_penghapusan === 'dilelang' || Number(it.nilai_penjualan) > 0) && (
+                                                                <p className="text-[11px] font-semibold text-emerald-700">
+                                                                    Harga Lelang: {formatRupiah(it.nilai_penjualan)}
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     ) : (
                                                         <span>{it.spesifikasi || dasarUsulan || '-'}</span>
                                                     )}

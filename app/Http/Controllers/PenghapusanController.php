@@ -545,7 +545,7 @@ class PenghapusanController extends Controller
             ->with([
                 'pemohon.unit',
                 'itemPenghapusan.aset.kategori',
-                'itemPenghapusan.aset.penempatanAktif.ruangan',
+                'itemPenghapusan.aset.penempatanAktif.ruangan.gedung',
                 'dokumen',
                 'beritaAcara',
                 'riwayatStatus.pengguna',
@@ -594,11 +594,11 @@ class PenghapusanController extends Controller
     }
 
     /**
-     * Eksekusi tindak lanjut barang dikembalikan ke Fakultas:
-     * 1. Dihapus ('dihapus')
+     * Eksekusi tindak lanjut barang dikembalikan ke Fakultas (mendukung pilihan tindak lanjut per aset):
+     * 1. Dihapus ('dihapus' -> status_aset = dihapus)
      * 2. Diperbaiki ('diperbaiki' -> status_aset = dalam_perbaikan + buat tiket ItemPerbaikan Fakultas)
      * 3. Disimpan di Gudang ('disimpan_gudang' -> status_aset = disimpan_gudang)
-     * 4. Dilelang ('dilelang' -> status_aset = dilelang + catat harga lelang)
+     * 4. Dilelang ('dilelang' -> status_aset = dilelang + catat harga lelang khusus aset tersebut)
      */
     public function proses(ProsesPenghapusanRequest $request, Pengajuan $pengajuan): RedirectResponse
     {
@@ -612,13 +612,8 @@ class PenghapusanController extends Controller
             abort(422, 'Pengajuan pengembalian aset belum didisposisikan atau sudah selesai diproses.');
         }
 
-        $jalur = $request->jalur_penghapusan;
-
-        DB::transaction(function () use ($request, $user, $pengajuan, $jalur) {
+        DB::transaction(function () use ($request, $user, $pengajuan) {
             $tanggalPenghapusan = Carbon::parse($request->tanggal_penghapusan);
-            $pihakPenerima = in_array($jalur, ['sharing_internal', 'hibah_luar', 'hibah'], true)
-                ? $request->pihak_penerima
-                : ($jalur === 'disimpan_gudang' ? 'Gudang Aset Fakultas Teknologi Informasi' : null);
 
             $catatanPenilaiParts = [];
             if ($request->filled('catatan_tindak_lanjut')) {
@@ -635,15 +630,53 @@ class PenghapusanController extends Controller
             }
             $catatanPenilai = ! empty($catatanPenilaiParts) ? implode("\n", $catatanPenilaiParts) : null;
 
-            $nilaiPenjualan = in_array($jalur, ['dilelang', 'penjualan_lelang', 'penjualan'], true)
-                ? (float) ($request->harga_lelang ?? $request->nilai_taksiran ?? 0)
-                : null;
+            $itemsById = [];
+            if ($request->has('items')) {
+                foreach ($request->input('items', []) as $row) {
+                    $itemsById[(int) $row['id_item_penghapusan']] = $row;
+                }
+            }
 
             $pengajuan->load(['itemPenghapusan.aset']);
 
+            $rekapJalur = [];
+            $totalHargaLelang = 0.0;
+
             foreach ($pengajuan->itemPenghapusan as $item) {
+                $konfig = $itemsById[(int) $item->id_item_penghapusan] ?? null;
+
+                $jalurItem = $konfig
+                    ? (string) $konfig['jalur_penghapusan']
+                    : (string) $request->input('jalur_penghapusan');
+
+                $pihakPenerimaInput = $konfig
+                    ? ($konfig['pihak_penerima'] ?? $request->input('pihak_penerima'))
+                    : $request->input('pihak_penerima');
+
+                $ruanganGudangItem = $konfig
+                    ? ($konfig['id_ruangan_gudang'] ?? $request->input('id_ruangan_gudang'))
+                    : $request->input('id_ruangan_gudang');
+
+                $hargaLelangInput = $konfig
+                    ? ($konfig['harga_lelang'] ?? $request->input('nilai_taksiran'))
+                    : ($request->input('harga_lelang') ?? $request->input('nilai_taksiran'));
+
+                $pihakPenerima = in_array($jalurItem, ['sharing_internal', 'hibah_luar', 'hibah'], true)
+                    ? $pihakPenerimaInput
+                    : ($jalurItem === 'disimpan_gudang' ? 'Gudang Aset Fakultas Teknologi Informasi' : null);
+
+                $nilaiPenjualan = in_array($jalurItem, ['dilelang', 'penjualan_lelang', 'penjualan'], true)
+                    ? (float) ($hargaLelangInput ?? 0)
+                    : null;
+
+                if ($nilaiPenjualan !== null) {
+                    $totalHargaLelang += $nilaiPenjualan;
+                }
+
+                $rekapJalur[$jalurItem] = ($rekapJalur[$jalurItem] ?? 0) + 1;
+
                 $item->update([
-                    'jalur_penghapusan' => $jalur,
+                    'jalur_penghapusan' => $jalurItem,
                     'tanggal_penghapusan' => $tanggalPenghapusan,
                     'pihak_penerima' => $pihakPenerima,
                     'catatan_tim_penilai' => $catatanPenilai,
@@ -651,15 +684,15 @@ class PenghapusanController extends Controller
                 ]);
 
                 if ($item->aset) {
-                    // Tutup penempatan aktif di departemen karena aset ditarik kembali ke Fakultas
+                    // Tutup penempatan aktif di departemen asal untuk seluruh aset yang dieksekusi
                     PenempatanAset::where('id_aset', $item->id_aset)
                         ->whereNull('tanggal_selesai')
                         ->update([
                             'tanggal_selesai' => $tanggalPenghapusan,
-                            'keterangan' => "Dikembalikan ke Fakultas (Tindak lanjut: {$jalur}) — {$pengajuan->nomor_pengajuan}",
+                            'keterangan' => "Dikembalikan ke Fakultas (Tindak lanjut: {$jalurItem}) - {$pengajuan->nomor_pengajuan}",
                         ]);
 
-                    if ($jalur === 'diperbaiki') {
+                    if ($jalurItem === 'diperbaiki') {
                         $item->aset->update(['status_aset' => 'dalam_perbaikan']);
 
                         ItemPerbaikan::query()->create([
@@ -669,13 +702,13 @@ class PenghapusanController extends Controller
                                 . ($request->catatan_tindak_lanjut ?: 'Perlu perbaikan tingkat Fakultas.'),
                             'status_perbaikan' => 'disetujui',
                         ]);
-                    } elseif ($jalur === 'disimpan_gudang') {
+                    } elseif ($jalurItem === 'disimpan_gudang') {
                         $item->aset->update(['status_aset' => 'disimpan_gudang']);
 
-                        if ($request->filled('id_ruangan_gudang')) {
+                        if (! empty($ruanganGudangItem)) {
                             PenempatanAset::create([
                                 'id_aset' => $item->id_aset,
-                                'id_ruangan' => (int) $request->id_ruangan_gudang,
+                                'id_ruangan' => (int) $ruanganGudangItem,
                                 'id_pengguna_pj' => $user->id_pengguna,
                                 'id_item_mutasi' => null,
                                 'tanggal_mulai' => $tanggalPenghapusan,
@@ -683,12 +716,12 @@ class PenghapusanController extends Controller
                                 'keterangan' => "Disimpan di Gudang Fakultas dari pengembalian {$pengajuan->nomor_pengajuan}",
                             ]);
                         }
-                    } elseif ($jalur === 'dilelang') {
+                    } elseif ($jalurItem === 'dilelang') {
                         $item->aset->update(['status_aset' => 'dilelang']);
                     } else {
                         // 'dihapus' maupun jalur penghapusan legacy
                         $dataUpdateAset = ['status_aset' => 'dihapus'];
-                        if (! in_array($jalur, ['sharing_internal', 'hibah_luar', 'hibah'], true)) {
+                        if (! in_array($jalurItem, ['sharing_internal', 'hibah_luar', 'hibah'], true)) {
                             $dataUpdateAset['kondisi'] = 'rusak_berat';
                         }
                         $item->aset->update($dataUpdateAset);
@@ -714,16 +747,30 @@ class PenghapusanController extends Controller
                 }
             }
 
-            $jalurLabel = match ($jalur) {
-                'dihapus' => 'Dihapuskan',
-                'diperbaiki' => 'Diperbaiki oleh Fakultas',
-                'disimpan_gudang' => 'Disimpan di Gudang Fakultas',
-                'dilelang' => 'Dilelang (Harga Lelang: Rp ' . number_format((float) $nilaiPenjualan, 0, ',', '.') . ')',
-                'sharing_internal' => 'Sharing Internal UNAND',
-                'hibah_luar', 'hibah' => 'Hibah Pihak Luar',
-                'penjualan_lelang', 'penjualan' => 'Penjualan / Lelang',
-                default => ucfirst(str_replace('_', ' ', $jalur)),
-            };
+            $ringkasanParts = [];
+            foreach ($rekapJalur as $kodeJalur => $jumlahUnit) {
+                $label = match ($kodeJalur) {
+                    'dihapus' => 'Dihapuskan',
+                    'diperbaiki' => 'Diperbaiki oleh Fakultas',
+                    'disimpan_gudang' => 'Disimpan di Gudang Fakultas',
+                    'dilelang' => 'Dilelang',
+                    'sharing_internal' => 'Sharing Internal UNAND',
+                    'hibah_luar', 'hibah' => 'Hibah Pihak Luar',
+                    'penjualan_lelang', 'penjualan' => 'Penjualan / Lelang',
+                    default => ucfirst(str_replace('_', ' ', $kodeJalur)),
+                };
+
+                if (count($rekapJalur) === 1 && $jumlahUnit === 1) {
+                    $ringkasanParts[] = $kodeJalur === 'dilelang'
+                        ? "{$label} (Harga Lelang: Rp " . number_format($totalHargaLelang, 0, ',', '.') . ')'
+                        : $label;
+                } else {
+                    $ringkasanParts[] = $kodeJalur === 'dilelang'
+                        ? "{$jumlahUnit} unit {$label} (Total Harga Lelang: Rp " . number_format($totalHargaLelang, 0, ',', '.') . ')'
+                        : "{$jumlahUnit} unit {$label}";
+                }
+            }
+            $jalurLabel = implode(', ', $ringkasanParts);
 
             $catatanSelesai = "Tindak lanjut pengembalian aset ditetapkan Fakultas: {$jalurLabel}.";
             if ($request->filled('catatan_tindak_lanjut')) {
