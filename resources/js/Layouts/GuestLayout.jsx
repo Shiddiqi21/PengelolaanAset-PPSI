@@ -14,9 +14,7 @@ export default function GuestLayout({ children }) {
                 style={{
                     backgroundColor: '#0b3625',
                     backgroundImage:
-                        "linear-gradient(180deg, rgba(11,54,37,0.88) 0%, rgba(11,54,37,0.82) 55%, rgba(11,54,37,0.94) 100%), url('/images/login-kampus.jpg')",
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
+                        'linear-gradient(160deg, #0b3625 0%, #0f4c35 55%, #07261a 100%)',
                 }}
             >
                 <div className="flex items-center gap-3">

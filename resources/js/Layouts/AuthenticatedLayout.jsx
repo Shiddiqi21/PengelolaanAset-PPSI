@@ -36,7 +36,7 @@ export default function AuthenticatedLayout({ children }) {
     };
 
     return (
-        <div className="min-h-screen bg-surface">
+        <div className="min-h-screen overflow-x-clip bg-surface">
             {/* Sidebar untuk layar lebar (dapat dibuka/ditutup) */}
             <div
                 className={`hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-[246px] lg:transition-transform lg:duration-200 lg:ease-in-out ${
