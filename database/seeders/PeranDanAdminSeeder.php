@@ -111,18 +111,18 @@ class PeranDanAdminSeeder extends Seeder
             // 2. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
             ['pimpinan', 'lusisusanti@fti.unand.ac.id', '197608152006042040', 'Prof. Dr. Lusi Susanti, S.T., M.Eng.', PeranNama::PIMPINAN_1, $fakultas, $tataUsaha, []],
             ['rianferdian', 'rianferdian@fti.unand.ac.id', '198609162014041001', 'Rian Ferdian', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['husnilkamil', 'husnilkamil@fti.unand.ac.id', '198201182008121002', 'Husnil Kamil, M.T.', PeranNama::PIMPINAN_2, $deptSI, $subSiEnterprise, [PeranNama::PEGAWAI]],
+            ['husnilkamil', 'husnilkamil@fti.unand.ac.id', '198201182008121002', 'Husnil Kamil, M.T.', PeranNama::PIMPINAN_2, $deptSI, $subSiEnterprise, []],
 
             // 3. KEPALA KANTOR SEKRETARIAT
             ['kepala', 'khairismanfedra@fti.unand.ac.id', null, 'Khairisman Fedra, S.Pt', PeranNama::KEPALA_KANTOR, $fakultas, $tataUsaha, []],
 
             // 4. KEPALA UNIT / KETUA DEPARTEMEN (3 Jurusan FTI Unand)
             // - Kepala Unit Departemen Sistem Informasi: Ricky Akbar
-            ['pemohon', 'rickyakbar@fti.unand.ac.id', '198410062012121001', 'Ricky Akbar', PeranNama::PEMOHON, $deptSI, $subSiEnterprise, [PeranNama::PEGAWAI]],
+            ['pemohon', 'rickyakbar@fti.unand.ac.id', '198410062012121001', 'Ricky Akbar', PeranNama::PEMOHON, $deptSI, $subSiEnterprise, []],
             // - Kepala Unit Departemen Teknik Komputer: Dr. Eng. Tati Erlina
-            ['tatierlina', 'tatierlina@fti.unand.ac.id', '197804142002122003', 'Dr. Eng. Tati Erlina', PeranNama::PEMOHON, $deptTK, $subTk, [PeranNama::PEGAWAI]],
+            ['tatierlina', 'tatierlina@fti.unand.ac.id', '197804142002122003', 'Dr. Eng. Tati Erlina', PeranNama::PEMOHON, $deptTK, $subTk, []],
             // - Kepala Unit Departemen Informatika: Dr. Wahyudi, S.T., M.T.
-            ['wahyudi', 'wahyudi@fti.unand.ac.id', '198105052014041001', 'Dr. Wahyudi, S.T., M.T.', PeranNama::PEMOHON, $deptIF, $subIf, [PeranNama::PEGAWAI]],
+            ['wahyudi', 'wahyudi@fti.unand.ac.id', '198105052014041001', 'Dr. Wahyudi, S.T., M.T.', PeranNama::PEMOHON, $deptIF, $subIf, []],
 
             // 5. TEKNISI FAKULTAS
             ['teknisi', 'khalifatulamin@fti.unand.ac.id', null, 'Khalifatul Amin, A.Md', PeranNama::TEKNISI, $fakultas, $tataUsaha, []],

@@ -130,7 +130,7 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
 
             <PageHeader
                 breadcrumb={['FTI', isWadek2 ? 'Verifikasi Wakil Dekan II' : 'Persetujuan Dekan']}
-                judul={isWadek2 ? 'Verifikasi Wakil Dekan II (Pimpinan 2)' : 'Persetujuan Dekan (Pimpinan 1)'}
+                judul={isWadek2 ? 'Verifikasi Wakil Dekan II' : 'Persetujuan Dekan'}
                 deskripsi={
                     isWadek2
                         ? 'Verifikasi diterima atau ditolaknya pengajuan dari Dekan sebelum diteruskan ke Kepala Kantor.'

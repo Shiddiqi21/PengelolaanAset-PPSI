@@ -16,7 +16,7 @@ export default function Index({
     infoArsipPeriode = null,
     riwayatPeriode = [],
     bisaTutupPeriode = false,
-    sumberPembanding = 'Inventaris fisik & dokumen perolehan',
+    sumberPembanding = 'Semua Data (Fisik & Dokumen BAST)',
     daftarSelisih = [],
     daftarSesuai = [],
     rekapPerKategori = [],
@@ -24,8 +24,8 @@ export default function Index({
     penandatangan = {},
 }) {
     const { flash = {}, errors = {} } = usePage().props;
-    // Tab Aktif: 'selisih' | 'sesuai' | 'rekap'
-    const [tabAktif, setTabAktif] = useState('selisih');
+    // Tab Aktif: 'selisih' | 'sesuai' | 'rekap' (Pimpinan & Kepala Kantor langsung melihat Rekap laporan)
+    const [tabAktif, setTabAktif] = useState(peranKonteks === 'operator' ? 'selisih' : 'rekap');
 
     // Sinkronkan state daftar selisih setiap kali props dari server berubah
     const [dataSelisih, setDataSelisih] = useState(() =>
@@ -144,9 +144,9 @@ export default function Index({
     };
 
     const opsiDaftarSumber = [
-        'Inventaris fisik & dokumen perolehan',
-        'Hasil sensus barang milik negara',
-        'Catatan BAST mutasi & penerimaan',
+        'Semua Data (Fisik & Dokumen BAST)',
+        'Data Fisik, Kondisi & Lokasi Aset',
+        'Kelengkapan Dokumen BAST & Mutasi',
     ];
 
     const indeksMulai = dataSelisih.length === 0 ? 0 : (halamanSelisih - 1) * perHalaman + 1;
@@ -196,14 +196,20 @@ export default function Index({
                             {judulHalaman}
                         </h1>
                         <p className="mt-1 text-sm text-ink-600">
-                            Cocokkan inventaris fakultas dengan dokumen sumber dan hasil pemeriksaan fisik.
+                            {peranKonteks === 'operator'
+                                ? 'Cocokkan inventaris fakultas dengan dokumen sumber dan hasil pemeriksaan fisik.'
+                                : 'Ringkasan nilai aset, akumulasi penyusutan, dan status hasil rekonsiliasi inventaris Fakultas Teknologi Informasi.'}
                         </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                        {peranKonteks === 'pimpinan' && (
+                        {(peranKonteks === 'pimpinan' || peranKonteks === 'kepala-kantor') && (
                             <Link
-                                href={route('pimpinan.laporan.pratinjau')}
+                                href={
+                                    peranKonteks === 'kepala-kantor'
+                                        ? route('kepala-kantor.laporan.pratinjau')
+                                        : route('pimpinan.laporan.pratinjau')
+                                }
                                 className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-2.5 text-xs font-semibold text-ink-800 shadow-xs hover:bg-surface transition"
                             >
                                 Pratinjau dokumen
@@ -216,7 +222,7 @@ export default function Index({
                             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                             </svg>
-                            Unduh hasil rekonsiliasi
+                            {peranKonteks === 'operator' ? 'Unduh hasil rekonsiliasi' : 'Unduh laporan PDF'}
                         </PrimaryButton>
                     </div>
                 </div>
@@ -400,7 +406,7 @@ export default function Index({
                                 <svg className="h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                 </svg>
-                                <span>Jalankan pencocokan</span>
+                                <span>{peranKonteks === 'operator' ? 'Jalankan pencocokan' : 'Terapkan filter'}</span>
                             </button>
                         )}
                         {peranKonteks === 'operator' && !modeArsipPeriode && (
@@ -525,7 +531,7 @@ export default function Index({
                                                                 onClick={() => setItemSelisihTerpilih(item)}
                                                                 className="font-semibold text-brand-700 hover:text-brand-900 hover:underline"
                                                             >
-                                                                {item.aksi} →
+                                                                {peranKonteks === 'operator' ? `${item.aksi} →` : 'Lihat rincian →'}
                                                             </button>
                                                         </td>
                                                     </tr>
@@ -784,18 +790,18 @@ export default function Index({
 
                         <div className="mt-10 flex flex-row items-start justify-between gap-8">
                             <div className="w-1/2 max-w-[240px]">
-                                <p className="font-semibold">Mengetahui, Pimpinan FTI</p>
-                                <div className="my-3 h-20 rounded border border-dashed border-ink-300" />
+                                <p className="font-semibold">Mengetahui, Dekan FTI,</p>
+                                <div className="my-3 h-20" aria-hidden="true" />
                                 <p className="font-bold border-b border-ink-800 pb-0.5">
-                                    {penandatangan?.pimpinan || 'Dr. Eng. Budi Raharjo, M.T.'}
+                                    {penandatangan?.pimpinan || 'Prof. Dr. Lusi Susanti, S.T., M.Eng.'}
                                 </p>
                             </div>
                             <div className="w-1/2 max-w-[240px]">
                                 <p className="font-semibold">Padang, {kpi.tanggalPosisi || '-'}</p>
-                                <p className="font-semibold">Operator Aset Fakultas,</p>
-                                <div className="my-3 h-20 rounded border border-dashed border-ink-300" />
+                                <p className="font-semibold">Kasi Keuangan dan Aset,</p>
+                                <div className="my-3 h-20" aria-hidden="true" />
                                 <p className="font-bold border-b border-ink-800 pb-0.5">
-                                    {penandatangan?.operator || 'Nadia Putri'}
+                                    {penandatangan?.kasi_aset || penandatangan?.operator || 'Widya Astuti, SE., M.Si'}
                                 </p>
                             </div>
                         </div>
@@ -859,12 +865,14 @@ export default function Index({
                                 <SecondaryButton onClick={() => setItemSelisihTerpilih(null)}>
                                     Tutup
                                 </SecondaryButton>
-                                <SecondaryButton
-                                    onClick={() => handleSetujuiPenyesuaian(itemSelisihTerpilih)}
-                                    className="text-xs px-3 py-2"
-                                >
-                                    Tandai Selesai Sementara
-                                </SecondaryButton>
+                                {peranKonteks === 'operator' && (
+                                    <SecondaryButton
+                                        onClick={() => handleSetujuiPenyesuaian(itemSelisihTerpilih)}
+                                        className="text-xs px-3 py-2"
+                                    >
+                                        Tandai Selesai Sementara
+                                    </SecondaryButton>
+                                )}
                             </div>
                         </div>
                     </div>

@@ -11,7 +11,6 @@ import SelectInput from '@/Components/ui/SelectInput';
 import StatCard, { StatGrid } from '@/Components/ui/StatCard';
 import StatusText from '@/Components/ui/StatusText';
 import TautanAksi from '@/Components/ui/TautanAksi';
-import PrimaryButton from '@/Components/PrimaryButton';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
@@ -49,11 +48,7 @@ export default function Pimpinan({ judul, deskripsi, banner, kpi, grafik, kondis
         <AuthenticatedLayout>
             <Head title="Dashboard pimpinan" />
 
-            <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi}>
-                <PrimaryButton type="button" onClick={() => window.print()}>
-                    ↓ Unduh ringkasan
-                </PrimaryButton>
-            </PageHeader>
+            <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi} />
 
             {banner && <Alert nada={banner.nada} className="mb-6">{banner.teks}</Alert>}
 

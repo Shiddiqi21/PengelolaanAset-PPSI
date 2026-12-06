@@ -134,7 +134,7 @@ export default function Index({ daftarPanduan = [], peranAktifDefault = 'operato
             <div className="mb-6">
                 <Alert nada="info">
                     <strong>Alur Persetujuan &amp; Disposisi Resmi FTI UNAND:</strong>{' '}
-                    Pegawai/Dosen (opsional tampungan) → Ketua Departemen (Pemohon) → Dekan (Pimpinan 1) → Wakil Dekan II (Pimpinan 2) → Kepala Kantor → Kasi Keuangan &amp; Aset (Disposisi) → Operator Aset Fakultas (Eksekusi &amp; BAST).
+                    Pegawai/Dosen (opsional tampungan) → Ketua Departemen (Pemohon) → Dekan → Wakil Dekan II → Kepala Kantor → Kasi Keuangan &amp; Aset (Disposisi) → Operator Aset Fakultas (Eksekusi &amp; BAST).
                 </Alert>
             </div>
 

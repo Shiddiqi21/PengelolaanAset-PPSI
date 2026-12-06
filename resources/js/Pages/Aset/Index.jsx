@@ -30,12 +30,13 @@ const TAB_STATUS = [
     { nilai: 'dihapus', label: 'Dihapus' },
 ];
 
-export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
+export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, opsiPj = [] }) {
     const [q, setQ] = useState(filter.q ?? '');
     const [status, setStatus] = useState(filter.status ?? '');
     const [kategori, setKategori] = useState(filter.kategori ?? '');
     const [kondisi, setKondisi] = useState(filter.kondisi ?? '');
     const [lokasi, setLokasi] = useState(filter.lokasi ?? '');
+    const [pj, setPj] = useState(filter.pj ?? '');
     const [modalImpor, setModalImpor] = useState(false);
     const [kategoriEdit, setKategoriEdit] = useState(null);
     const [targetHapusKategori, setTargetHapusKategori] = useState(null);
@@ -98,7 +99,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         });
     };
 
-    const adaFilter = q !== '' || status !== '' || kategori !== '' || kondisi !== '' || lokasi !== '';
+    const adaFilter = q !== '' || status !== '' || kategori !== '' || kondisi !== '' || lokasi !== '' || pj !== '';
 
     const terapkan = (nilaiBaru) => {
         const params = Object.fromEntries(
@@ -128,7 +129,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         }
 
         timerCari.current = setTimeout(() => {
-            terapkan({ q: nilai, status, kategori, kondisi, lokasi });
+            terapkan({ q: nilai, status, kategori, kondisi, lokasi, pj });
         }, 300);
     };
 
@@ -137,12 +138,12 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         if (timerCari.current) {
             clearTimeout(timerCari.current);
         }
-        terapkan({ q, status, kategori, kondisi, lokasi });
+        terapkan({ q, status, kategori, kondisi, lokasi, pj });
     };
 
     const pilihTabStatus = (nilaiStatus) => {
         setStatus(nilaiStatus);
-        terapkan({ q, status: nilaiStatus, kategori, kondisi, lokasi });
+        terapkan({ q, status: nilaiStatus, kategori, kondisi, lokasi, pj });
     };
 
     const aturUlang = () => {
@@ -151,6 +152,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         setKategori('');
         setKondisi('');
         setLokasi('');
+        setPj('');
         terapkan({});
     };
 
@@ -166,7 +168,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
     };
 
     const paramEkspor = Object.fromEntries(
-        Object.entries({ q, status, kategori, kondisi, lokasi }).filter(([, v]) => v !== '')
+        Object.entries({ q, status, kategori, kondisi, lokasi, pj }).filter(([, v]) => v !== '')
     );
 
     const kolom = [
@@ -268,25 +270,32 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                     </nav>
                 </header>
 
-                <form onSubmit={cari} className="flex flex-col gap-3 px-6 py-4 lg:flex-row lg:items-center">
-                    <div className="flex-1">
-                        <SearchInput
-                            id="cari-aset"
-                            value={q}
-                            onChange={(e) => ubahKataKunci(e.target.value)}
-                            placeholder="Cari kode atau nama aset..."
-                            aria-label="Cari kode atau nama aset"
-                        />
+                <form onSubmit={cari} className="space-y-3 px-6 py-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-[16rem] flex-1">
+                            <SearchInput
+                                id="cari-aset"
+                                value={q}
+                                onChange={(e) => ubahKataKunci(e.target.value)}
+                                placeholder="Cari kode, nama aset, atau nama dosen/pegawai..."
+                                aria-label="Cari kode, nama aset, atau nama dosen/pegawai"
+                            />
+                        </div>
+                        {adaFilter && (
+                            <SecondaryButton type="button" onClick={aturUlang}>
+                                Atur ulang
+                            </SecondaryButton>
+                        )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <SelectInput
                             id="filter-kategori"
                             value={kategori}
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setKategori(val);
-                                terapkan({ q, status, kategori: val, kondisi, lokasi });
+                                terapkan({ q, status, kategori: val, kondisi, lokasi, pj });
                             }}
                             aria-label="Filter kategori"
                             className="py-2.5 text-sm"
@@ -305,7 +314,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setKondisi(val);
-                                terapkan({ q, status, kategori, kondisi: val, lokasi });
+                                terapkan({ q, status, kategori, kondisi: val, lokasi, pj });
                             }}
                             aria-label="Filter kondisi"
                             className="py-2.5 text-sm"
@@ -322,7 +331,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setLokasi(val);
-                                terapkan({ q, status, kategori, kondisi, lokasi: val });
+                                terapkan({ q, status, kategori, kondisi, lokasi: val, pj });
                             }}
                             aria-label="Filter lokasi"
                             className="py-2.5 text-sm"
@@ -335,11 +344,24 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                             ))}
                         </SelectInput>
 
-                        {adaFilter && (
-                            <SecondaryButton type="button" onClick={aturUlang}>
-                                Atur ulang
-                            </SecondaryButton>
-                        )}
+                        <SelectInput
+                            id="filter-pj"
+                            value={pj}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setPj(val);
+                                terapkan({ q, status, kategori, kondisi, lokasi, pj: val });
+                            }}
+                            aria-label="Filter penanggung jawab"
+                            className="py-2.5 text-sm"
+                        >
+                            <option value="">Semua penanggung jawab</option>
+                            {opsiPj.map((u) => (
+                                <option key={u.id_pengguna} value={u.id_pengguna}>
+                                    {u.nama_lengkap}
+                                </option>
+                            ))}
+                        </SelectInput>
                     </div>
                 </form>
 

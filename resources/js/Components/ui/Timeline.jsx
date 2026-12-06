@@ -23,9 +23,9 @@ export default function Timeline({ item = [], kosong = 'Belum ada data tercatat.
                             </svg>
                         )}
                     </span>
-                    <div className="min-w-0 text-sm">
-                        <p className="font-medium text-ink-900">{i.judul}</p>
-                        {i.detail && <p className="mt-0.5 text-ink-600">{i.detail}</p>}
+                    <div className="min-w-0 flex-1 text-sm">
+                        <p className="break-words font-medium text-ink-900">{i.judul}</p>
+                        {i.detail && <p className="mt-0.5 break-words text-ink-600">{i.detail}</p>}
                         {i.waktu && <p className="mt-0.5 text-ink-600">{i.waktu}</p>}
                     </div>
                 </li>

@@ -750,12 +750,27 @@ export default function Index({
                                     id_sub_unit: '',
                                 }));
                             }}
-                            error={ruanganForm.errors.id_unit || ruanganForm.errors.id_sub_unit}
+                            error={ruanganForm.errors.id_unit}
                             required
                         >
                             {opsiUnit.map((u) => (
                                 <option key={u.id_unit} value={u.id_unit}>
                                     {u.nama_unit}
+                                </option>
+                            ))}
+                        </KotakSelect>
+
+                        <KotakSelect
+                            id="modal_id_sub_unit"
+                            label="Sub unit / Laboratorium (opsional)"
+                            value={ruanganForm.data.id_sub_unit}
+                            onChange={(e) => ruanganForm.setData('id_sub_unit', e.target.value)}
+                            error={ruanganForm.errors.id_sub_unit}
+                            disabled={!ruanganForm.data.id_unit}
+                        >
+                            {subUnitTersedia.map((s) => (
+                                <option key={s.id_sub_unit} value={s.id_sub_unit}>
+                                    {s.nama_sub_unit}
                                 </option>
                             ))}
                         </KotakSelect>

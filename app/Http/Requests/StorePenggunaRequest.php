@@ -19,24 +19,8 @@ class StorePenggunaRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if ($this->filled('id_unit') && ! $this->filled('id_sub_unit')) {
-            $unit = Unit::query()->find((int) $this->input('id_unit'));
-            if ($unit) {
-                $subUnit = SubUnit::query()
-                    ->where('id_unit', $unit->id_unit)
-                    ->orderBy('id_sub_unit')
-                    ->first();
-
-                if (! $subUnit) {
-                    $subUnit = SubUnit::query()->create([
-                        'id_unit' => $unit->id_unit,
-                        'nama_sub_unit' => 'Umum - '.$unit->nama_unit,
-                        'jenis_sub_unit' => 'administrasi',
-                    ]);
-                }
-
-                $this->merge(['id_sub_unit' => $subUnit->id_sub_unit]);
-            }
+        if ($this->input('id_sub_unit') === '') {
+            $this->merge(['id_sub_unit' => null]);
         }
     }
 
@@ -52,7 +36,7 @@ class StorePenggunaRequest extends FormRequest
             'id_peran' => ['required', 'integer', Rule::in(array_map('strval', (array) $this->input('peran', [])))],
             'id_unit' => ['required', 'integer', Rule::exists('unit', 'id_unit')],
             'id_sub_unit' => [
-                'required',
+                'nullable',
                 'integer',
                 Rule::exists('sub_unit', 'id_sub_unit')->where(
                     fn ($query) => $query->where('id_unit', $this->input('id_unit'))

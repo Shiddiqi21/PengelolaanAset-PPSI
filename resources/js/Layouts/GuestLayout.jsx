@@ -10,11 +10,11 @@ export default function GuestLayout({ children }) {
     return (
         <div className="min-h-screen lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <aside
-                className="relative hidden flex-col justify-between overflow-hidden p-12 text-white lg:flex"
+                className="relative hidden flex-col justify-between overflow-hidden bg-cover bg-center p-12 text-white lg:flex"
                 style={{
                     backgroundColor: '#0b3625',
                     backgroundImage:
-                        'linear-gradient(160deg, #0b3625 0%, #0f4c35 55%, #07261a 100%)',
+                        "linear-gradient(165deg, rgba(11, 54, 37, 0.84) 0%, rgba(15, 76, 53, 0.64) 52%, rgba(7, 38, 26, 0.88) 100%), url('/images/login-kampus.jpg')",
                 }}
             >
                 <div className="flex items-center gap-3">

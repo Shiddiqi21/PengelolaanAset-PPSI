@@ -300,7 +300,13 @@ class PengajuanController extends Controller
             ->get(['id_kategori', 'kode_kategori', 'nama_kategori']);
 
         $ruanganUnit = Ruangan::query()
-            ->when($user->id_unit, fn ($q) => $q->where('id_unit', $user->id_unit))
+            ->when($user->id_unit, function ($q) use ($user) {
+                $q->where(function ($sub) use ($user) {
+                    $sub->where('id_unit', $user->id_unit)
+                        ->orWhere('nomor_ruangan', 'MOV-01')
+                        ->orWhere('nama_ruangan', 'like', '%Aset Bergerak%');
+                });
+            })
             ->orderBy('nomor_ruangan')
             ->get(['id_ruangan', 'nomor_ruangan', 'nama_ruangan']);
 
@@ -1669,6 +1675,20 @@ class PengajuanController extends Controller
             idTeknisi: $itemPerbaikan->id_teknisi ? (int) $itemPerbaikan->id_teknisi : null,
         );
 
+        // Izinkan juga PJ aset (aktif/riwayat) & Kepala Unit pemilik ruangan aset
+        if (! $berhak && $itemPerbaikan->id_aset) {
+            $berhak = \App\Models\PenempatanAset::query()
+                ->where('id_aset', $itemPerbaikan->id_aset)
+                ->where(function ($q) use ($user) {
+                    $q->where('id_pengguna_pj', $user->id_pengguna);
+
+                    if ($user->hasRole('pemohon') && $user->id_unit) {
+                        $q->orWhereHas('ruangan', fn ($r) => $r->where('id_unit', $user->id_unit));
+                    }
+                })
+                ->exists();
+        }
+
         if (! $berhak) {
             abort(403, 'Anda tidak memiliki hak akses untuk membuka foto ini.');
         }
@@ -1704,6 +1724,21 @@ class PengajuanController extends Controller
             idPengunggah: $dokumen->id_pengunggah ? (int) $dokumen->id_pengunggah : null,
             izinkanSemuaTeknisi: true,
         );
+
+        // Jika dokumen terlampir langsung pada aset (mis. BAST penetapan / faktur aset),
+        // izinkan penanggung jawab aset (aktif/riwayat) dan Kepala Unit pemilik ruangan aset.
+        if (! $berhak && $dokumen->id_aset) {
+            $berhak = \App\Models\PenempatanAset::query()
+                ->where('id_aset', $dokumen->id_aset)
+                ->where(function ($q) use ($user) {
+                    $q->where('id_pengguna_pj', $user->id_pengguna);
+
+                    if ($user->hasRole('pemohon') && $user->id_unit) {
+                        $q->orWhereHas('ruangan', fn ($r) => $r->where('id_unit', $user->id_unit));
+                    }
+                })
+                ->exists();
+        }
 
         if (! $berhak) {
             abort(403, 'Anda tidak memiliki hak akses untuk membuka dokumen ini.');

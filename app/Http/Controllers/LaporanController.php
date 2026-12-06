@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Aset;
 use App\Models\KategoriAset;
 use App\Models\LogAktivitas;
+use App\Models\User;
+use App\Support\PeranNama;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,11 +53,21 @@ class LaporanController extends Controller
     }
 
     /**
+     * Tampilkan halaman Pratinjau Laporan Aset untuk Kepala Kantor (/kepala-kantor/laporan/pratinjau).
+     */
+    public function pratinjauKepalaKantor(Request $request): Response
+    {
+        $payload = $this->susunDataLaporan($request, 'kepala-kantor');
+
+        return Inertia::render('Laporan/Pratinjau', $payload);
+    }
+
+    /**
      * Tutup periode rekonsiliasi aktif apabila seluruh selisih data telah diselesaikan.
      */
     public function tutupPeriode(Request $request): RedirectResponse
     {
-        $sumberPembanding = (string) $request->input('sumber', 'Inventaris fisik & dokumen perolehan');
+        $sumberPembanding = (string) $request->input('sumber', 'Semua Data (Fisik & Dokumen BAST)');
         $request->query->set('sumber', $sumberPembanding);
         $request->query->remove('periode');
 
@@ -128,7 +140,7 @@ class LaporanController extends Controller
         $periode = $modeArsipPeriode ? $arsipDipilih['nama_periode'] : $periodeAktifInfo['nama'];
         $sumberPembanding = (string) $request->query(
             'sumber',
-            $modeArsipPeriode ? $arsipDipilih['sumber_pembanding'] : 'Inventaris fisik & dokumen perolehan'
+            $modeArsipPeriode ? $arsipDipilih['sumber_pembanding'] : 'Semua Data (Fisik & Dokumen BAST)'
         );
 
         $asetList = Aset::with([
@@ -271,7 +283,7 @@ class LaporanController extends Controller
 
             // 4. Cek sinkronisasi laporan perbaikan aktif vs status Master Aset
             $perbaikanAktif = $aset->perbaikan
-                ->whereIn('status_perbaikan', ['menunggu', 'dalam_perbaikan'])
+                ->whereIn('status_perbaikan', ['menunggu', 'disetujui', 'dalam_perbaikan'])
                 ->first();
 
             if ($perbaikanAktif && $aset->status_aset === 'aktif') {
@@ -292,7 +304,26 @@ class LaporanController extends Controller
                     'label_tautan' => 'Sesuaikan Status di Edit Aset →',
                     'href_alternatif' => route('perbaikan.index', ['q' => $aset->kode_aset], false),
                     'label_alternatif' => 'Buka Modul Perbaikan Aset →',
-                    'keterangan_detail' => "Terdapat pekerjaan perbaikan aktif ({$noPrb}: {$perbaikanAktif->deskripsi_kerusakan}), namun status pada Master Aset masih tercatat Aktif. Anda dapat mengubah status aset menjadi Dalam Pemeliharaan atau menyelesaikan tiket perbaikannya.",
+                    'keterangan_detail' => "Terdapat pekerjaan perbaikan aktif ({$noPrb}: {$perbaikanAktif->deskripsi_kerusakan}), namun status pada Master Aset masih tercatat Aktif. Anda dapat mengubah status aset menjadi Dalam Perbaikan atau menyelesaikan tiket perbaikannya.",
+                ];
+            } elseif (! $perbaikanAktif && $aset->status_aset === 'dalam_perbaikan') {
+                $temuanAsetIni[] = [
+                    'id' => $nomorUrutSelisih++,
+                    'id_aset' => $aset->id_aset,
+                    'kode_aset' => $aset->kode_aset,
+                    'nama_barang' => $aset->nama_barang,
+                    'kategori_sumber' => 'sensus',
+                    'elemen_data' => 'Status operasional aset',
+                    'master_aset' => "{$kondisiLabel} (Status: Dalam perbaikan)",
+                    'data_pembanding' => 'Tidak ada tiket perbaikan aktif',
+                    'status' => 'Perlu sinkronisasi',
+                    'status_tipe' => 'peringatan',
+                    'aksi' => 'Sesuaikan',
+                    'href' => route('aset.edit', ['aset' => $aset->id_aset, 'fokus' => 'status_aset'], false),
+                    'label_tautan' => 'Sesuaikan Status di Edit Aset →',
+                    'href_alternatif' => route('perbaikan.index', ['q' => $aset->kode_aset], false),
+                    'label_alternatif' => 'Buka Modul Perbaikan Aset →',
+                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) berstatus Dalam perbaikan pada Master Aset, namun tidak memiliki tiket perbaikan aktif pada modul Pemrosesan Perbaikan. Kembalikan status aset menjadi Aktif jika perbaikan sudah selesai.",
                 ];
             }
 
@@ -345,15 +376,24 @@ class LaporanController extends Controller
             }
 
             // Filter berdasarkan sumber pembanding bila dipilih spesifik
-            if ($sumberPembanding === 'Hasil sensus barang milik negara') {
+            if ($sumberPembanding === 'Data Fisik, Kondisi & Lokasi Aset') {
                 $temuanAsetIni = array_values(array_filter($temuanAsetIni, fn ($t) => $t['kategori_sumber'] === 'sensus'));
-            } elseif ($sumberPembanding === 'Catatan BAST mutasi & penerimaan') {
+            } elseif ($sumberPembanding === 'Kelengkapan Dokumen BAST & Mutasi') {
                 $temuanAsetIni = array_values(array_filter($temuanAsetIni, fn ($t) => $t['kategori_sumber'] === 'bast'));
             }
 
             if (! empty($temuanAsetIni)) {
                 $idAsetBermasalah[$aset->id_aset] = true;
                 foreach ($temuanAsetIni as $temuan) {
+                    if ($peranKonteks !== 'operator') {
+                        $temuan['href'] = null;
+                        $temuan['href_alternatif'] = null;
+                        $temuan['keterangan_detail'] = preg_replace(
+                            '/Klik tombol di bawah untuk[^.]*\./i',
+                            'Tindak lanjut pembaruan data dilakukan oleh Operator Aset Fakultas.',
+                            (string) ($temuan['keterangan_detail'] ?? '')
+                        );
+                    }
                     $daftarSelisih[] = $temuan;
                 }
             }
@@ -372,7 +412,7 @@ class LaporanController extends Controller
                 'akumulasi_penyusutan' => $akumulasiPenyusutan,
                 'nilai_buku' => $nilaiBuku,
                 'lokasi' => $lokasi,
-                'penanggung_jawab' => $penempatan?->penanggungJawab?->nama_lengkap ?? 'Ricky Akbar',
+                'penanggung_jawab' => $penempatan?->penanggungJawab?->nama_lengkap ?? 'Belum ditetapkan',
                 'kondisi' => $kondisiLabel,
                 'punya_selisih' => isset($idAsetBermasalah[$aset->id_aset]),
                 'status' => isset($idAsetBermasalah[$aset->id_aset]) ? 'Ada catatan' : 'Cocok',
@@ -456,8 +496,21 @@ class LaporanController extends Controller
                 'nilai_buku' => $totalNilaiBuku,
             ],
             'penandatangan' => [
-                'operator' => auth()->user()?->nama_lengkap ?? 'Riki Basra, A.Md',
-                'pimpinan' => 'Lusi Susanti',
+                'kasi_aset' => User::query()
+                    ->where('is_aktif', true)
+                    ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::KASI_ASET))
+                    ->orderBy('id_pengguna')
+                    ->value('nama_lengkap') ?? 'Widya Astuti, SE., M.Si',
+                'operator' => User::query()
+                    ->where('is_aktif', true)
+                    ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::KASI_ASET))
+                    ->orderBy('id_pengguna')
+                    ->value('nama_lengkap') ?? 'Widya Astuti, SE., M.Si',
+                'pimpinan' => User::query()
+                    ->where('is_aktif', true)
+                    ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_1))
+                    ->orderBy('id_pengguna')
+                    ->value('nama_lengkap') ?? 'Prof. Dr. Lusi Susanti, S.T., M.Eng.',
             ],
             'metaTutup' => [
                 'total_aset' => $totalAsetCount,
@@ -498,7 +551,7 @@ class LaporanController extends Controller
                     'tahun' => $tahun,
                     'bulan' => $bulan,
                     'nama_periode' => (string) ($detail['nama_periode'] ?? ($this->namaBulanIndo($bulan).' '.$tahun)),
-                    'sumber_pembanding' => (string) ($detail['sumber_pembanding'] ?? 'Inventaris fisik & dokumen perolehan'),
+                    'sumber_pembanding' => (string) ($detail['sumber_pembanding'] ?? 'Semua Data (Fisik & Dokumen BAST)'),
                     'total_aset' => (int) ($detail['total_aset'] ?? 0),
                     'total_sesuai' => (int) ($detail['total_sesuai'] ?? 0),
                     'total_nilai_perolehan' => (float) ($detail['total_nilai_perolehan'] ?? 0),

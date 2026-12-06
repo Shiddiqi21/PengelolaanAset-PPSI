@@ -822,14 +822,14 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                                 </li>
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">2. Persetujuan Dekan (Pimpinan 1)</p>
+                                    <p className="font-semibold text-ink-600">2. Persetujuan Dekan</p>
                                     <p className="mt-0.5 text-ink-500">
                                         Dekan meninjau kelayakan usulan dan menyetujui atau menolak pengajuan tahap pertama.
                                     </p>
                                 </li>
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">3. Verifikasi Wakil Dekan II (Pimpinan 2)</p>
+                                    <p className="font-semibold text-ink-600">3. Verifikasi Wakil Dekan II</p>
                                     <p className="mt-0.5 text-ink-500">
                                         Wakil Dekan II memverifikasi aspek anggaran dan keputusan Dekan sebelum konfirmasi Kepala Kantor.
                                     </p>

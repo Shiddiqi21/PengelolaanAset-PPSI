@@ -14,7 +14,9 @@ import { Head, usePage } from '@inertiajs/react';
 
 export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas, layanan }) {
     const { auth } = usePage().props;
-    const isKepalaUnit = (auth?.user?.semua_peran ?? []).includes('Kepala Unit');
+    const semuaPeran = auth?.user?.semua_peran ?? [];
+    const isKepalaUnit = semuaPeran.includes('Kepala Unit');
+    const bisaUsulanPegawai = semuaPeran.includes('Pegawai/Dosen') && !isKepalaUnit;
     const kolom = [
         { kunci: 'kode', judul: 'Kode aset', className: 'font-semibold' },
         { kunci: 'nama', judul: 'Nama aset' },
@@ -25,10 +27,10 @@ export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas
 
     return (
         <AuthenticatedLayout>
-            <Head title="Dashboard pegawai / dosen" />
+            <Head title="Dashboard Pribadi" />
 
-            <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi}>
-                {!isKepalaUnit && <TautanAksi href={route('pegawai.usulan')}>+ Usulkan aset ke Kepala Unit</TautanAksi>}
+            <PageHeader breadcrumb={['FTI', 'Dashboard Pribadi']} judul={judul} deskripsi={deskripsi}>
+                {bisaUsulanPegawai && <TautanAksi href={route('pegawai.usulan')}>+ Usulkan aset ke Kepala Unit</TautanAksi>}
             </PageHeader>
 
             {banner && <Alert nada={banner.nada} className="mb-6">{banner.teks}</Alert>}

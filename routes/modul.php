@@ -121,6 +121,7 @@ Route::middleware('role:kepala-kantor')->prefix('kepala-kantor')->group(function
     Route::get('/pengajuan/{pengajuan}', [PengajuanController::class, 'showKepalaKantor'])->name('kepala-kantor.pengajuan.show');
     Route::post('/pengajuan/{pengajuan}', [PengajuanController::class, 'prosesKepalaKantor'])->name('kepala-kantor.pengajuan.proses');
     Route::get('/laporan', [LaporanController::class, 'kepalaKantor'])->name('kepala-kantor.laporan');
+    Route::get('/laporan/pratinjau', [LaporanController::class, 'pratinjauKepalaKantor'])->name('kepala-kantor.laporan.pratinjau');
 });
 
 Route::middleware('role:pemohon')->prefix('pemohon')->group(function () use ($sementara) {
@@ -163,9 +164,6 @@ Route::middleware('role:pemohon')->prefix('pemohon')->group(function () use ($se
 });
 
 Route::middleware('role:pegawai')->prefix('pegawai')->group(function () use ($sementara) {
-    Route::get('/', [DashboardController::class, 'pegawai'])->name('pegawai.dashboard');
-    Route::get('/aset', [AsetController::class, 'asetPribadi'])->name('pegawai.aset');
-    Route::get('/aset/{aset}', [AsetController::class, 'showAsetPribadi'])->whereNumber('aset')->name('pegawai.aset.show');
     Route::get('/usulan', [PengajuanController::class, 'indexPegawai'])->name('pegawai.usulan');
     Route::post('/usulan/pengadaan', [PengajuanController::class, 'storeUsulanPengadaanPegawai'])->name('pegawai.usulan.pengadaan.store');
     Route::post('/usulan/perbaikan', [PengajuanController::class, 'storeUsulanPerbaikanPegawai'])->name('pegawai.usulan.perbaikan.store');
@@ -184,6 +182,9 @@ Route::middleware('role:teknisi')->prefix('teknisi')->group(function () use ($se
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/pegawai', [DashboardController::class, 'pegawai'])->name('pegawai.dashboard');
+    Route::get('/pegawai/aset', [AsetController::class, 'asetPribadi'])->name('pegawai.aset');
+    Route::get('/pegawai/aset/{aset}', [AsetController::class, 'showAsetPribadi'])->whereNumber('aset')->name('pegawai.aset.show');
     Route::get('/dokumen/{dokumen}/unduh', [PengajuanController::class, 'unduhDokumen'])->name('dokumen.unduh');
     Route::get('/perbaikan/item/{itemPerbaikan}/foto', [PengajuanController::class, 'lihatFotoPerbaikan'])
         ->whereNumber('itemPerbaikan')

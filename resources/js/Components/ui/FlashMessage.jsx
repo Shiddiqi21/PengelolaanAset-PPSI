@@ -151,6 +151,7 @@ export default function FlashMessage() {
             judul: tentukanJudul(tipe, isi),
             isi,
         });
+        setSedangHover(false);
         setTampil(true);
     }, [flashId, pesanError, pesanPeringatan, pesanInfo, pesanSukses]);
 
@@ -166,6 +167,7 @@ export default function FlashMessage() {
                 judul: detail.judul || tentukanJudul(tipe, detail.isi),
                 isi: detail.isi,
             });
+            setSedangHover(false);
             setTampil(true);
         };
 
@@ -255,6 +257,10 @@ export default function FlashMessage() {
                     <div className="h-1 w-full bg-surface">
                         <div
                             key={pesanAktif.kunci}
+                            onAnimationEnd={() => {
+                                setSedangHover(false);
+                                setTampil(false);
+                            }}
                             className={`h-full w-full animate-toast-countdown ${gaya.bar}`}
                         />
                     </div>

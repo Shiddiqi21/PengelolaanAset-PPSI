@@ -239,7 +239,11 @@ export default function Form({
                     breadcrumb={['FTI', 'Master aset']}
                     judul="Edit aset"
                     deskripsi={`Perbarui data ${aset.kode_aset} tanpa mengubah riwayat inventaris.`}
-                />
+                >
+                    <TombolLink href={route('aset.show', aset.id_aset)} varian="sekunder">
+                        ← Kembali
+                    </TombolLink>
+                </PageHeader>
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <form onSubmit={kirim} noValidate className="space-y-6 lg:col-span-2">
@@ -568,7 +572,11 @@ export default function Form({
                 breadcrumb={['FTI', 'Master aset']}
                 judul="Tambah aset"
                 deskripsi="Catat inventaris baru berdasarkan dokumen perolehan yang sah."
-            />
+            >
+                <TombolLink href={route('aset.index')} varian="sekunder">
+                    ← Kembali
+                </TombolLink>
+            </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-3">
                 <form onSubmit={kirim} noValidate className="space-y-6 lg:col-span-2">

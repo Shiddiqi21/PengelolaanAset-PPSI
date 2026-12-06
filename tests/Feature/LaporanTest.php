@@ -103,7 +103,7 @@ class LaporanTest extends TestCase
         ]);
 
         $response = $this->actingAs($operator)->post('/laporan/tutup-periode', [
-            'sumber' => 'Inventaris fisik & dokumen perolehan',
+            'sumber' => 'Semua Data (Fisik & Dokumen BAST)',
         ]);
 
         $response->assertSessionHasErrors('periode');
@@ -129,10 +129,10 @@ class LaporanTest extends TestCase
         );
 
         $response = $this->actingAs($operator)->post('/laporan/tutup-periode', [
-            'sumber' => 'Inventaris fisik & dokumen perolehan',
+            'sumber' => 'Semua Data (Fisik & Dokumen BAST)',
         ]);
 
-        $response->assertRedirect(route('laporan.index', ['sumber' => 'Inventaris fisik & dokumen perolehan']));
+        $response->assertRedirect(route('laporan.index', ['sumber' => 'Semua Data (Fisik & Dokumen BAST)']));
         $this->assertDatabaseHas('log_aktivitas', [
             'aksi' => 'tutup_periode',
             'nama_tabel' => 'laporan_rekonsiliasi',

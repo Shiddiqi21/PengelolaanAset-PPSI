@@ -15,6 +15,7 @@ use App\Services\ExcelXlsxExporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -291,24 +292,61 @@ class LokasiController extends Controller
         $ruangan = Ruangan::query()->findOrFail((int) $data['id_ruangan']);
         $pj = User::query()->findOrFail((int) $data['id_pengguna_pj']);
 
-        ActivityLogger::record(
-            'penetapan_pj_ruangan',
-            'ruangan',
-            $ruangan->id_ruangan,
-            json_encode([
-                'id_pengguna_pj' => $pj->id_pengguna,
-                'nama_pj' => $pj->nama_lengkap,
-                'kode_ruangan' => $ruangan->kodeRuangan(),
-                'nama_ruangan' => $ruangan->nama_ruangan,
-            ], JSON_UNESCAPED_UNICODE)
-        );
+        $adalahAsetBergerak = strtoupper(trim((string) $ruangan->nomor_ruangan)) === 'MOV-01'
+            || str_contains(mb_strtolower((string) $ruangan->nama_ruangan), 'aset bergerak');
+
+        $jumlahDisinkronkan = 0;
+
+        DB::transaction(function () use ($ruangan, $pj, $adalahAsetBergerak, &$jumlahDisinkronkan) {
+            if (! $adalahAsetBergerak) {
+                $penempatanAktifRuangan = PenempatanAset::query()
+                    ->where('id_ruangan', $ruangan->id_ruangan)
+                    ->whereNull('tanggal_selesai')
+                    ->where('id_pengguna_pj', '!=', $pj->id_pengguna)
+                    ->get();
+
+                $sekarang = now();
+                foreach ($penempatanAktifRuangan as $lama) {
+                    $lama->update(['tanggal_selesai' => $sekarang]);
+
+                    PenempatanAset::query()->create([
+                        'id_aset' => $lama->id_aset,
+                        'id_ruangan' => $ruangan->id_ruangan,
+                        'id_pengguna_pj' => $pj->id_pengguna,
+                        'id_item_mutasi' => null,
+                        'tanggal_mulai' => $sekarang,
+                        'tanggal_selesai' => null,
+                        'keterangan' => "Pergantian penanggung jawab ruangan {$ruangan->kodeRuangan()} ({$ruangan->nama_ruangan})",
+                    ]);
+
+                    $jumlahDisinkronkan++;
+                }
+            }
+
+            ActivityLogger::record(
+                'penetapan_pj_ruangan',
+                'ruangan',
+                $ruangan->id_ruangan,
+                json_encode([
+                    'id_pengguna_pj' => $pj->id_pengguna,
+                    'nama_pj' => $pj->nama_lengkap,
+                    'kode_ruangan' => $ruangan->kodeRuangan(),
+                    'nama_ruangan' => $ruangan->nama_ruangan,
+                    'aset_disinkronkan' => $jumlahDisinkronkan,
+                ], JSON_UNESCAPED_UNICODE)
+            );
+        });
+
+        $infoSinkron = $jumlahDisinkronkan > 0
+            ? " Sebanyak {$jumlahDisinkronkan} aset tetap di ruangan tersebut otomatis beralih tanggung jawab."
+            : '';
 
         return redirect()
             ->route('lokasi.index', [
                 ...$request->only(['q', 'gedung', 'unit', 'page']),
                 'terpilih' => $ruangan->id_ruangan,
             ])
-            ->with('status', "Penanggung jawab ruangan {$ruangan->kodeRuangan()} ({$ruangan->nama_ruangan}) ditetapkan kepada {$pj->nama_lengkap}.");
+            ->with('status', "Penanggung jawab ruangan {$ruangan->kodeRuangan()} ({$ruangan->nama_ruangan}) ditetapkan kepada {$pj->nama_lengkap}.{$infoSinkron}");
     }
 
     public function export(Request $request): StreamedResponse

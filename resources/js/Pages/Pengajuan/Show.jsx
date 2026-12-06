@@ -374,8 +374,8 @@ export default function Show({ pengajuan, modePegawai = false }) {
     });
 
     const catatanTahap = [
-        { tahap: 'Dekan (Pimpinan 1)', catatan: pengajuan.catatan_dekan, status: pengajuan.status === 'ditolak_dekan' ? 'bahaya' : 'info' },
-        { tahap: 'Wakil Dekan II (Pimpinan 2)', catatan: pengajuan.catatan_wadek2, status: pengajuan.status === 'ditolak_wadek2' ? 'peringatan' : 'info' },
+        { tahap: 'Dekan', catatan: pengajuan.catatan_dekan, status: pengajuan.status === 'ditolak_dekan' ? 'bahaya' : 'info' },
+        { tahap: 'Wakil Dekan II', catatan: pengajuan.catatan_wadek2, status: pengajuan.status === 'ditolak_wadek2' ? 'peringatan' : 'info' },
         { tahap: 'Kepala Kantor', catatan: pengajuan.catatan_kepala_kantor, status: pengajuan.status === 'ditolak' ? 'bahaya' : 'info' },
         { tahap: 'Kasi Aset', catatan: pengajuan.catatan_kasi_aset, status: 'sukses' },
     ].filter((c) => Boolean(c.catatan));
@@ -383,7 +383,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
     const bannerStatusMap = {
         diajukan: {
             nada: 'peringatan',
-            pesan: 'Pengajuan telah masuk ke Dekan (Pimpinan 1) dan sedang menunggu persetujuan tahap pertama.',
+            pesan: 'Pengajuan telah masuk ke Dekan dan sedang menunggu persetujuan tahap pertama.',
         },
         disetujui_dekan: {
             nada: 'info',
@@ -1027,8 +1027,8 @@ export default function Show({ pengajuan, modePegawai = false }) {
                 }
                 pesan={
                     pengajuan.is_revisi
-                        ? 'Pengajuan yang telah Anda perbaiki akan dikirimkan kembali langsung ke Dekan (Pimpinan 1).'
-                        : 'Setelah dikirimkan, usulan dari Ketua Departemen langsung masuk ke Dekan (Pimpinan 1), lalu ke Wakil Dekan II, Kepala Kantor, Kasi Aset, dan Operator.'
+                        ? 'Pengajuan yang telah Anda perbaiki akan dikirimkan kembali langsung ke Dekan.'
+                        : 'Setelah dikirimkan, usulan dari Ketua Departemen langsung masuk ke Dekan, lalu ke Wakil Dekan II, Kepala Kantor, Kasi Aset, dan Operator.'
                 }
                 labelKonfirmasi={pengajuan.is_revisi ? 'Ya, kirim ulang' : 'Ya, kirim pengajuan'}
                 memproses={memproses}

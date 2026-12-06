@@ -392,7 +392,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             <ConfirmDialog
                 show={targetAjukan !== null}
                 judul="Ajukan resmi usulan ini ke Dekan?"
-                pesan="Setelah diajukan, usulan dari Ketua Departemen langsung masuk ke Dekan (Pimpinan 1), lalu diverifikasi Wakil Dekan II, dikonfirmasi Kepala Kantor, didisposisikan Kasi Aset, dan dieksekusi Operator."
+                pesan="Setelah diajukan, usulan dari Ketua Departemen langsung masuk ke Dekan, lalu diverifikasi Wakil Dekan II, dikonfirmasi Kepala Kantor, didisposisikan Kasi Aset, dan dieksekusi Operator."
                 rincian={
                     targetAjukan ? (
                         <div className="space-y-1">

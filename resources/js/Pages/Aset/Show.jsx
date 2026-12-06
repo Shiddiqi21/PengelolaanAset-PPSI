@@ -221,7 +221,12 @@ export default function Show({ aset, modePemohon = false }) {
                         <TombolLink href={route('pemohon.perbaikan')}>Ajukan perbaikan</TombolLink>
                     </>
                 ) : (
-                    <TombolLink href={route('aset.edit', aset.id_aset)}>+ Edit aset</TombolLink>
+                    <>
+                        <TombolLink href={route('aset.index')} varian="sekunder">
+                            ← Kembali
+                        </TombolLink>
+                        <TombolLink href={route('aset.edit', aset.id_aset)}>+ Edit aset</TombolLink>
+                    </>
                 )}
             </PageHeader>
 
@@ -410,7 +415,7 @@ export default function Show({ aset, modePemohon = false }) {
 
                     <Card
                         judul="Jadwal & riwayat pemeliharaan berkala"
-                        tautan={{ label: 'Buka modul pemeliharaan', href: route('pemeliharaan.index') }}
+                        tautan={modePemohon ? undefined : { label: 'Buka modul pemeliharaan', href: route('pemeliharaan.index') }}
                     >
                         <div className="pt-3">
                             <DataTable

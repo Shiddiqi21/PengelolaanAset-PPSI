@@ -3,6 +3,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
 
 export default function Pratinjau({
+    peranKonteks = 'pimpinan',
     kpi = {},
     periode = 'Oktober 2026',
     daftarSesuai = [],
@@ -57,7 +58,7 @@ export default function Pratinjau({
 
                     <div className="flex items-center gap-2.5">
                         <Link
-                            href={route('pimpinan.laporan')}
+                            href={peranKonteks === 'kepala-kantor' ? route('kepala-kantor.laporan') : route('pimpinan.laporan')}
                             className="inline-flex items-center rounded-lg border border-line bg-white px-3.5 py-2.5 text-xs font-semibold text-ink-700 hover:bg-surface transition"
                         >
                             ← Kembali ke laporan
@@ -160,29 +161,25 @@ export default function Pratinjau({
                         {/* Blok Tanda Tangan Sejajar */}
                         <div className="mt-14 flex flex-row items-start justify-between gap-8 text-xs text-ink-900">
                             <div className="w-1/2 max-w-[260px]">
-                                <p className="font-semibold text-ink-700">Mengetahui, Pimpinan FTI,</p>
-                                <div className="my-3 flex h-24 w-full items-center justify-center rounded-lg border border-dashed border-ink-300 bg-surface/30 text-[10px] text-ink-400 italic">
-                                    ( Tanda tangan & stempel )
-                                </div>
+                                <p className="font-semibold text-ink-700">Mengetahui, Dekan FTI,</p>
+                                <div className="my-3 h-24 w-full" aria-hidden="true" />
                                 <p className="font-bold text-ink-900 border-b border-ink-800 pb-0.5 inline-block min-w-[200px]">
-                                    {penandatangan?.pimpinan || 'Dr. Eng. Budi Raharjo, M.T.'}
+                                    {penandatangan?.pimpinan || 'Prof. Dr. Lusi Susanti, S.T., M.Eng.'}
                                 </p>
                             </div>
 
                             <div className="w-1/2 max-w-[260px]">
                                 <p className="font-semibold text-ink-700">Padang, {kpi.tanggalPosisi || '21 Oktober 2026'}</p>
-                                <p className="font-semibold text-ink-700">Operator Aset Fakultas,</p>
-                                <div className="my-3 flex h-24 w-full items-center justify-center rounded-lg border border-dashed border-ink-300 bg-surface/30 text-[10px] text-ink-400 italic">
-                                    ( Tanda tangan & cap )
-                                </div>
+                                <p className="font-semibold text-ink-700">Kasi Keuangan dan Aset,</p>
+                                <div className="my-3 h-24 w-full" aria-hidden="true" />
                                 <p className="font-bold text-ink-900 border-b border-ink-800 pb-0.5 inline-block min-w-[200px]">
-                                    {penandatangan?.operator || 'Nadia Putri'}
+                                    {penandatangan?.kasi_aset || penandatangan?.operator || 'Widya Astuti, SE., M.Si'}
                                 </p>
                             </div>
                         </div>
 
                         <div className="mt-12 border-t border-line/60 pt-3 text-[10px] tracking-wider text-ink-400 uppercase">
-                            CONTOH DOKUMEN • Bukan dokumen resmi • Halaman 1 / 1
+                            SIM Aset FTI Universitas Andalas • Dokumen Rekapitulasi Aset Tetap • Halaman 1 / 1
                         </div>
                     </div>
                 </div>

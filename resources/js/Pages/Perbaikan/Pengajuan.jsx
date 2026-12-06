@@ -251,7 +251,7 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                 {/* Banner Alur Pengajuan */}
                 <Alert nada="info">
                     <span className="font-semibold">Alur Pengajuan Perbaikan:</span> Pengajuan dari Ketua Departemen diteruskan kepada{' '}
-                    <strong>Dekan (Pimpinan 1)</strong>, diverifikasi oleh <strong>Wakil Dekan II (Pimpinan 2)</strong>, dikonfirmasi oleh{' '}
+                    <strong>Dekan</strong>, diverifikasi oleh <strong>Wakil Dekan II</strong>, dikonfirmasi oleh{' '}
                     <strong>Kepala Kantor</strong>, didisposisikan oleh <strong>Kasi Aset</strong>, dan ditindaklanjuti oleh{' '}
                     <strong>Operator Aset & Teknisi Fakultas</strong>. Anda dapat mengajukan satu atau beberapa barang sekaligus dalam satu tiket.
                 </Alert>

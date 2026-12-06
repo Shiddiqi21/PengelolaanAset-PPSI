@@ -66,7 +66,7 @@ export default function Operator({ judul, deskripsi, kpi, banner, antrean, kondi
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                <Card judul="Aktivitas pengelolaan" tautan={{ label: 'Lihat log aktivitas', href: route('referensi.log.index') }}>
+                <Card judul="Aktivitas pengelolaan" tautan={{ label: 'Lihat log aktivitas', href: route('log-aktivitas.index') }}>
                     <IsiKartu>
                         <Timeline item={aktivitas} kosong="Belum ada aktivitas pengelolaan tercatat." />
                     </IsiKartu>

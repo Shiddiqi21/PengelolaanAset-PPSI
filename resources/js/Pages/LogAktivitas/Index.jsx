@@ -1,4 +1,3 @@
-import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import Badge from '@/Components/ui/Badge';
@@ -7,11 +6,12 @@ import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
+import SearchInput from '@/Components/ui/SearchInput';
 import SelectInput from '@/Components/ui/SelectInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router } from '@inertiajs/react';
 import Tabs from '../Pengguna/Tabs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const AKSI = {
     login: ['Masuk', 'netral'],
@@ -114,14 +114,37 @@ function Rincian({ detail }) {
 
 export default function Index({ log, filter, opsiAksi, opsiTabel }) {
     const [nilai, setNilai] = useState(filter);
-    const ubah = (kunci, isi) => setNilai((sebelumnya) => ({ ...sebelumnya, [kunci]: isi }));
-    const adaFilter = Object.values(filter).some((v) => v !== '');
+    const pertamaKali = useRef(true);
+    const adaFilter = Object.values(nilai).some((v) => v !== '');
 
     const terapkan = (params) => {
         const bersih = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== ''));
 
-        router.get(route('log-aktivitas.index'), bersih, { preserveState: true, replace: true });
+        router.get(route('log-aktivitas.index'), bersih, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
     };
+
+    const ubahLangsung = (kunci, isi) => {
+        const baru = { ...nilai, [kunci]: isi };
+        setNilai(baru);
+        terapkan(baru);
+    };
+
+    useEffect(() => {
+        if (pertamaKali.current) {
+            pertamaKali.current = false;
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            terapkan(nilai);
+        }, 250);
+
+        return () => clearTimeout(timer);
+    }, [nilai.pengguna]);
 
     const cari = (e) => {
         e.preventDefault();
@@ -168,20 +191,18 @@ export default function Index({ log, filter, opsiAksi, opsiTabel }) {
                         <label htmlFor="pengguna" className="mb-1 block text-sm font-medium text-ink-900">
                             Pengguna
                         </label>
-                        <TextInput
+                        <SearchInput
                             id="pengguna"
-                            type="search"
                             value={nilai.pengguna}
-                            onChange={(e) => ubah('pengguna', e.target.value)}
+                            onChange={(e) => setNilai((sebelumnya) => ({ ...sebelumnya, pengguna: e.target.value }))}
                             placeholder="Nama atau username"
-                            className="block w-full"
                         />
                     </div>
                     <div>
                         <label htmlFor="aksi" className="mb-1 block text-sm font-medium text-ink-900">
                             Aksi
                         </label>
-                        <SelectInput id="aksi" value={nilai.aksi} onChange={(e) => ubah('aksi', e.target.value)} className="block">
+                        <SelectInput id="aksi" value={nilai.aksi} onChange={(e) => ubahLangsung('aksi', e.target.value)} className="block">
                             <option value="">Semua aksi</option>
                             {opsiAksi.map((a) => (
                                 <option key={a} value={a}>
@@ -194,7 +215,7 @@ export default function Index({ log, filter, opsiAksi, opsiTabel }) {
                         <label htmlFor="tabel" className="mb-1 block text-sm font-medium text-ink-900">
                             Data
                         </label>
-                        <SelectInput id="tabel" value={nilai.tabel} onChange={(e) => ubah('tabel', e.target.value)} className="block">
+                        <SelectInput id="tabel" value={nilai.tabel} onChange={(e) => ubahLangsung('tabel', e.target.value)} className="block">
                             <option value="">Semua data</option>
                             {opsiTabel.map((t) => (
                                 <option key={t} value={t}>
@@ -207,16 +228,15 @@ export default function Index({ log, filter, opsiAksi, opsiTabel }) {
                         <label htmlFor="dari" className="mb-1 block text-sm font-medium text-ink-900">
                             Dari tanggal
                         </label>
-                        <TextInput id="dari" type="date" value={nilai.dari} onChange={(e) => ubah('dari', e.target.value)} className="block" />
+                        <TextInput id="dari" type="date" value={nilai.dari} onChange={(e) => ubahLangsung('dari', e.target.value)} className="block" />
                     </div>
                     <div>
                         <label htmlFor="sampai" className="mb-1 block text-sm font-medium text-ink-900">
                             Sampai tanggal
                         </label>
-                        <TextInput id="sampai" type="date" value={nilai.sampai} onChange={(e) => ubah('sampai', e.target.value)} className="block" />
+                        <TextInput id="sampai" type="date" value={nilai.sampai} onChange={(e) => ubahLangsung('sampai', e.target.value)} className="block" />
                     </div>
-                    <PrimaryButton>Terapkan</PrimaryButton>
-                    {adaFilter && <SecondaryButton onClick={aturUlang}>Atur ulang</SecondaryButton>}
+                    {adaFilter && <SecondaryButton type="button" onClick={aturUlang}>Atur ulang</SecondaryButton>}
                 </form>
 
                 <DataTable

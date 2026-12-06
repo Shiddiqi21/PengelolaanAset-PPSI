@@ -34,9 +34,9 @@ class SeederTest extends TestCase
         $this->assertSame('Dr. Eng. Tati Erlina', User::where('username', 'tatierlina')->first()->nama_lengkap);
         $this->assertSame('Dr. Wahyudi, S.T., M.T.', User::where('username', 'wahyudi')->first()->nama_lengkap);
 
-        // Akun Kepala Unit ('pemohon' / Ricky Akbar) memiliki dua peran: Kepala Unit dan Pegawai/Dosen.
+        // Akun Kepala Unit ('pemohon' / Ricky Akbar) cukup berperan tunggal Kepala Unit (menu aset pribadi sudah tersedia untuk semua peran).
         $this->assertSame(
-            ['Kepala Unit', 'Pegawai/Dosen'],
+            ['Kepala Unit'],
             User::where('username', 'pemohon')->first()->namaSemuaPeran()
         );
     }

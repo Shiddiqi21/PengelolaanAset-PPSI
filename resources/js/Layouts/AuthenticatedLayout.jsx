@@ -17,6 +17,13 @@ import { useState } from 'react';
  *
  * Menu ditentukan di app/Support/MenuPeran.php, bukan di file ini.
  */
+const formatLabelPeran = (nama) => {
+    if (!nama) return '';
+    if (nama === 'Pimpinan 1 (Dekan)') return 'Dekan';
+    if (nama === 'Pimpinan 2 (Wakil Dekan II)') return 'Wakil Dekan II';
+    return nama;
+};
+
 export default function AuthenticatedLayout({ children }) {
     const [menuTerbuka, setMenuTerbuka] = useState(false);
     const [sidebarTerbuka, setSidebarTerbuka] = useState(() => {
@@ -114,7 +121,7 @@ export default function AuthenticatedLayout({ children }) {
                             {peranAktif && (
                                 <>
                                     <span className="mx-2 text-ink-400">/</span>
-                                    <span>{peranAktif}</span>
+                                    <span>{formatLabelPeran(peranAktif)}</span>
                                 </>
                             )}
                         </p>
@@ -126,7 +133,7 @@ export default function AuthenticatedLayout({ children }) {
                                 <span className="block">
                                     <span className="block text-sm font-semibold text-ink-900">{auth.user.nama_lengkap}</span>
                                     <span className="block text-xs text-ink-500">
-                                        {auth.user.peran_label} • {tanggal}
+                                        {formatLabelPeran(auth.user.peran || auth.user.peran_label)} • {tanggal}
                                     </span>
                                 </span>
                                 <svg className="h-4 w-4 text-ink-500" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -194,7 +201,7 @@ function Sidebar({ onPilih, onTutup }) {
                     <div key={kelompok.peran} className={index > 0 ? 'border-t border-line pt-5' : ''}>
                         <div className="flex items-center justify-between gap-2 px-[10px] pb-2">
                             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-900">
-                                {kelompok.peran.replace('/', ' / ')}
+                                {formatLabelPeran(kelompok.peran).replace('/', ' / ')}
                             </p>
                             {menu.length > 1 && kelompok.aktif && (
                                 <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-600">
@@ -233,6 +240,44 @@ function Sidebar({ onPilih, onTutup }) {
                         </div>
                     </div>
                 ))}
+
+                {!menu.some((k) => k.peran === 'Pegawai/Dosen') && (
+                    <div className="border-t border-line pt-5">
+                        <div className="flex items-center justify-between gap-2 px-[10px] pb-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-900">
+                                Aset Pribadi
+                            </p>
+                        </div>
+                        <ul className="space-y-0.5">
+                            <li>
+                                <Link
+                                    href={route('pegawai.dashboard')}
+                                    onClick={onPilih}
+                                    className={`block rounded-lg px-[10px] py-1.5 text-sm transition ${
+                                        route().current('pegawai.dashboard')
+                                            ? 'bg-brand-50 font-semibold text-brand-600'
+                                            : 'text-ink-600 hover:bg-surface hover:text-ink-900'
+                                    }`}
+                                >
+                                    Dashboard pribadi
+                                </Link>
+                            </li>
+                            <li>
+                                <Link
+                                    href={route('pegawai.aset')}
+                                    onClick={onPilih}
+                                    className={`block rounded-lg px-[10px] py-1.5 text-sm transition ${
+                                        route().current('pegawai.aset*')
+                                            ? 'bg-brand-50 font-semibold text-brand-600'
+                                            : 'text-ink-600 hover:bg-surface hover:text-ink-900'
+                                    }`}
+                                >
+                                    Aset tanggung jawab pribadi
+                                </Link>
+                            </li>
+                        </ul>
+                    </div>
+                )}
             </nav>
 
             <div className="space-y-2 border-t border-line px-[22px] py-5 text-sm">

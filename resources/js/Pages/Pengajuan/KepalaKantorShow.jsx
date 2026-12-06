@@ -689,7 +689,7 @@ export default function KepalaKantorShow({ pengajuan }) {
 
                     {/* Catatan Dekan & Wakil Dekan II */}
                     {pengajuan.catatan_dekan && (
-                        <Card judul="Keputusan Dekan (Pimpinan 1)">
+                        <Card judul="Keputusan Dekan">
                             <IsiKartu>
                                 <div className="rounded-lg border border-brand-200 bg-brand-50 p-4 text-xs leading-relaxed text-ink-900">
                                     <p className="font-semibold text-brand-800">Catatan Dekan:</p>
@@ -700,7 +700,7 @@ export default function KepalaKantorShow({ pengajuan }) {
                     )}
 
                     {pengajuan.catatan_wadek2 && (
-                        <Card judul="Verifikasi Wakil Dekan II (Pimpinan 2)">
+                        <Card judul="Verifikasi Wakil Dekan II">
                             <IsiKartu>
                                 <div className="rounded-lg border border-info-200 bg-info-50 p-4 text-xs leading-relaxed text-ink-900">
                                     <p className="font-semibold text-info-800">Catatan Wakil Dekan II:</p>

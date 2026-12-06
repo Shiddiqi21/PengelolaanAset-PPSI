@@ -34,6 +34,7 @@ class AsetController extends Controller
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'integer'],
+            'pj' => ['nullable', 'integer'],
         ]);
 
         $aset = $this->bangunQueryFilter($filter)
@@ -75,6 +76,7 @@ class AsetController extends Controller
                 'kategori' => isset($filter['kategori']) ? (string) $filter['kategori'] : '',
                 'kondisi' => $filter['kondisi'] ?? '',
                 'lokasi' => isset($filter['lokasi']) ? (string) $filter['lokasi'] : '',
+                'pj' => isset($filter['pj']) ? (string) $filter['pj'] : '',
             ],
             'opsiKategori' => KategoriAset::query()
                 ->withCount(['aset', 'itemPengadaan'])
@@ -83,6 +85,10 @@ class AsetController extends Controller
             'opsiLokasi' => Ruangan::query()
                 ->orderBy('nama_ruangan')
                 ->get(['id_ruangan', 'nomor_ruangan', 'nama_ruangan']),
+            'opsiPj' => User::query()
+                ->where('is_aktif', true)
+                ->orderBy('nama_lengkap')
+                ->get(['id_pengguna', 'nama_lengkap']),
         ]);
     }
 
@@ -93,6 +99,7 @@ class AsetController extends Controller
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'integer'],
+            'pj' => ['nullable', 'integer'],
         ]);
 
         $user = $request->user();
@@ -176,6 +183,8 @@ class AsetController extends Controller
             ->when($user?->id_unit, function (Builder $q, int $idUnit) use ($user) {
                 $q->where(function (Builder $sub) use ($idUnit, $user) {
                     $sub->where('id_unit', $idUnit)
+                        ->orWhere('nomor_ruangan', 'MOV-01')
+                        ->orWhere('nama_ruangan', 'like', '%Aset Bergerak%')
                         ->orWhereHas('penempatanAktif', fn (Builder $p) => $p->where('id_pengguna_pj', $user->id_pengguna));
                 });
             })
@@ -409,10 +418,16 @@ class AsetController extends Controller
             ->with('ruangan:id_ruangan,nomor_ruangan,nama_ruangan')
             ->get();
 
-        $ruanganUtama = $penempatanSaya
-            ->groupBy('id_ruangan')
-            ->sortByDesc(fn ($grup) => $grup->count())
-            ->first()?->first()?->ruangan;
+        $daftarRuanganUnik = $penempatanSaya
+            ->filter(fn (PenempatanAset $p) => $p->ruangan !== null)
+            ->unique('id_ruangan')
+            ->map(function (PenempatanAset $p) {
+                $r = $p->ruangan;
+                $kode = $r->nomor_ruangan ? 'FTI-'.$r->nomor_ruangan : '';
+
+                return trim($kode.' • '.($r->nama_ruangan ?? ''), ' •');
+            })
+            ->values();
 
         $namaUnit = $user->unit?->nama_unit ?? '-';
         $unitRingkas = preg_replace('/^(Departemen|Program Studi|Fakultas)\s+/i', '', $namaUnit) ?: $namaUnit;
@@ -430,10 +445,13 @@ class AsetController extends Controller
                 'nama' => $user->nama_lengkap,
                 'unit' => $unitRingkas,
                 'unit_lengkap' => $namaUnit,
-                'lokasi' => $ruanganUtama
-                    ? 'FTI-'.$ruanganUtama->nomor_ruangan.' • '.($ruanganUtama->nama_ruangan ?? '')
+                'lokasi' => $daftarRuanganUnik->isNotEmpty()
+                    ? $daftarRuanganUnik->implode(', ')
                     : 'Belum ditentukan',
-                'dasar' => 'Berita acara serah terima dan penetapan inventaris',
+                'lokasi_list' => $daftarRuanganUnik->all(),
+                'dasar' => $jumlahAktif > 0
+                    ? 'Berita acara serah terima dan penetapan inventaris'
+                    : 'Belum ada penetapan inventaris',
             ],
             'jumlahAktif' => $jumlahAktif,
             'aset' => $aset,
@@ -580,7 +598,7 @@ class AsetController extends Controller
             'ukuran_label' => max(1, (int) round($ukuranBytes / 1024)).' KB',
             'jenis_dokumen' => $d->jenis_dokumen,
             'tanggal_unggah' => $d->tanggal_unggah?->locale('id')->translatedFormat('j M Y'),
-            'url' => $adaDiDisk ? '/storage/'.ltrim($d->path_file, '/') : null,
+            'url' => $adaDiDisk ? route('dokumen.unduh', $d->id_dokumen, false) : null,
         ];
     }
 
@@ -1111,6 +1129,7 @@ class AsetController extends Controller
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'integer'],
+            'pj' => ['nullable', 'integer'],
         ]);
 
         $baris = $this->bangunQueryFilter($filter)
@@ -1621,7 +1640,7 @@ class AsetController extends Controller
                 'ukuran_label' => "{$ukuranKb} KB",
                 'jenis_dokumen' => $d->jenis_dokumen,
                 'tanggal_unggah' => $d->tanggal_unggah?->locale('id')->translatedFormat('j M Y'),
-                'url' => $adaDiDisk ? '/storage/'.ltrim($d->path_file, '/') : null,
+                'url' => $adaDiDisk ? route('dokumen.unduh', $d->id_dokumen, false) : null,
             ];
         })->values()->all();
 
@@ -1783,7 +1802,11 @@ class AsetController extends Controller
                     $where->where('kode_aset', 'like', "%{$kata}%")
                         ->orWhere('nama_barang', 'like', "%{$kata}%")
                         ->orWhere('merek_tipe', 'like', "%{$kata}%")
-                        ->orWhere('nomor_seri', 'like', "%{$kata}%");
+                        ->orWhere('nomor_seri', 'like', "%{$kata}%")
+                        ->orWhereHas('penempatanAktif.penanggungJawab', function (Builder $qp) use ($kata) {
+                            $qp->where('nama_lengkap', 'like', "%{$kata}%")
+                                ->orWhere('nip', 'like', "%{$kata}%");
+                        });
                 });
             })
             ->when($filter['status'] ?? null, fn (Builder $query, string $status) => $query->where('status_aset', $status))
@@ -1791,6 +1814,9 @@ class AsetController extends Controller
             ->when($filter['kondisi'] ?? null, fn (Builder $query, string $kondisi) => $query->where('kondisi', $kondisi))
             ->when($filter['lokasi'] ?? null, function (Builder $query, $lokasi) {
                 $query->whereHas('penempatanAktif', fn (Builder $q) => $q->where('id_ruangan', (int) $lokasi));
+            })
+            ->when($filter['pj'] ?? null, function (Builder $query, $pj) {
+                $query->whereHas('penempatanAktif', fn (Builder $q) => $q->where('id_pengguna_pj', (int) $pj));
             });
     }
 

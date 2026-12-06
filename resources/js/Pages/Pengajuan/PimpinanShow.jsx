@@ -83,7 +83,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
     if (pengajuan.status === 'diajukan' && isWadek2) {
         alertStatus = {
             nada: 'peringatan',
-            pesan: 'Pengajuan ini masih menunggu keputusan Dekan (Pimpinan 1). Form verifikasi Wakil Dekan II akan aktif setelah Dekan memberikan keputusan.',
+            pesan: 'Pengajuan ini masih menunggu keputusan Dekan. Form verifikasi Wakil Dekan II akan aktif setelah Dekan memberikan keputusan.',
         };
     } else if (['disetujui_dekan', 'ditolak_dekan'].includes(pengajuan.status) && !isWadek2) {
         alertStatus = {
@@ -678,7 +678,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
 
                     {/* Catatan Dekan */}
                     {pengajuan.catatan_dekan && (
-                        <Card judul="Keputusan Dekan (Pimpinan 1)">
+                        <Card judul="Keputusan Dekan">
                             <IsiKartu>
                                 <div className="rounded-lg border border-info-200 bg-info-50 p-4 text-xs leading-relaxed text-ink-900">
                                     <p className="font-semibold text-info-800">

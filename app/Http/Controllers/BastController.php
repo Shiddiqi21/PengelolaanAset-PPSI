@@ -283,6 +283,7 @@ class BastController extends Controller
                 'itemMutasi.aset.kategori',
                 'itemMutasi.ruanganAsal.gedung',
                 'itemMutasi.ruanganTujuan.gedung',
+                'itemMutasi.penanggungJawabAsal.unit',
                 'itemMutasi.penanggungJawabTujuan.unit',
             ])
             ->orderByDesc('id_pengajuan')
@@ -291,6 +292,7 @@ class BastController extends Controller
                 $itemPertama = $p->itemMutasi->first();
                 $ruanganAsal = $itemPertama?->ruanganAsal?->nama_ruangan ?? $p->pemohon?->unit?->nama_unit ?? 'Unit Asal';
                 $ruanganTujuan = $itemPertama?->ruanganTujuan?->nama_ruangan ?? 'Unit Tujuan';
+                $pjAsal = $itemPertama?->penanggungJawabAsal ?? $p->pemohon;
                 $pjBaru = $itemPertama?->penanggungJawabTujuan;
 
                 return [
@@ -305,11 +307,11 @@ class BastController extends Controller
                     'nomor_referensi' => $p->nomor_pengajuan,
                     'label' => "Mutasi: {$p->nomor_pengajuan} ({$ruanganAsal} → {$ruanganTujuan})",
                     'tanggal' => now()->toDateString(),
-                    'pihak_pertama_default' => $p->pemohon?->nama_lengkap ?? '',
-                    'pihak_pertama_nip_default' => $p->pemohon?->nip ?? '',
-                    'pihak_pertama_jabatan_default' => $p->pemohon?->unit ? "Ketua {$p->pemohon->unit->nama_unit}" : 'Penanggung Jawab Asal',
+                    'pihak_pertama_default' => $pjAsal?->nama_lengkap ?? '',
+                    'pihak_pertama_nip_default' => $pjAsal?->nip ?? '',
+                    'pihak_pertama_jabatan_default' => $pjAsal?->unit ? "Penanggung Jawab Asal ({$pjAsal->unit->nama_unit})" : 'Penanggung Jawab Asal',
                     'pihak_pertama_unit_default' => 'Fakultas Teknologi Informasi Universitas Andalas',
-                    'pihak_pertama_selaku_default' => "Pemegang Barang Asal ({$ruanganAsal})",
+                    'pihak_pertama_selaku_default' => "Penanggung Jawab Barang Asal ({$ruanganAsal})",
                     'pihak_kedua_default' => $pjBaru?->nama_lengkap ?? '',
                     'pihak_kedua_nip_default' => $pjBaru?->nip ?? '',
                     'pihak_kedua_jabatan_default' => 'Penanggung Jawab Penerima',

@@ -100,15 +100,11 @@ class DashboardController extends Controller
 
         $aktivitas = LogAktivitas::query()
             ->with('pengguna:id_pengguna,nama_lengkap')
+            ->whereNotIn('aksi', ['login', 'logout', 'login_gagal', 'tambah', 'ubah', 'hapus'])
             ->latest('waktu')
             ->take(5)
             ->get()
-            ->map(fn (LogAktivitas $log) => [
-                'ikon' => 'selesai',
-                'judul' => $log->detail ?: ucfirst(str_replace('_', ' ', (string) $log->aksi)),
-                'detail' => ($log->pengguna?->nama_lengkap ?? 'Sistem').' • '.strtoupper((string) $log->nama_tabel),
-                'waktu' => $log->waktu?->locale('id')->translatedFormat('j M Y, H.i').' WIB',
-            ])
+            ->map(fn (LogAktivitas $log) => $this->formatAktivitasDashboard($log, true))
             ->all();
 
         $jadwal = PemeliharaanAset::query()
@@ -570,15 +566,23 @@ class DashboardController extends Controller
 
         $totalPribadi = $penempatanPribadi->count();
         $baikPribadi = $penempatanPribadi->filter(fn ($p) => ($p->aset?->kondisi ?? 'baik') === 'baik')->count();
+        $perluPerhatianPribadi = $penempatanPribadi->filter(fn ($p) => in_array($p->aset?->kondisi, ['kurang_baik', 'rusak_berat'], true))->count();
         $nilaiTotal = (float) $penempatanPribadi->sum(fn ($p) => (float) ($p->aset?->harga_perolehan ?? 0));
         $nilaiFormatted = 'Rp'.number_format($nilaiTotal / 1_000_000, 2, ',', '.').' jt';
-        $totalUsulan = Pengajuan::query()->where('id_pemohon', $user->id_pengguna)->count();
+        $bisaUsulanPegawai = $user->hasRole('pegawai') && ! $user->hasRole('pemohon');
+        $totalUsulan = $bisaUsulanPegawai
+            ? Pengajuan::query()->where('id_pemohon', $user->id_pengguna)->count()
+            : 0;
+
+        $kpiKeempat = $bisaUsulanPegawai
+            ? ['label' => 'Usulan saya', 'nilai' => (string) $totalUsulan, 'keterangan' => 'Riwayat usulan ke Kepala Unit', 'nada' => 'sukses', 'href' => route('pegawai.riwayat-pengajuan', absolute: false)]
+            : ['label' => 'Perlu perhatian', 'nilai' => (string) $perluPerhatianPribadi, 'keterangan' => 'Aset rusak ringan / berat', 'nada' => $perluPerhatianPribadi > 0 ? 'peringatan' : 'sukses', 'href' => route('pegawai.aset', absolute: false)];
 
         $kpi = [
             ['label' => 'Aset tanggung jawab', 'nilai' => (string) $totalPribadi, 'keterangan' => 'Sesuai penetapan inventaris', 'nada' => 'sukses', 'href' => route('pegawai.aset', absolute: false)],
             ['label' => 'Kondisi baik', 'nilai' => (string) $baikPribadi, 'keterangan' => 'Siap digunakan', 'nada' => 'sukses', 'href' => route('pegawai.aset', absolute: false)],
             ['label' => 'Nilai perolehan', 'nilai' => $nilaiFormatted, 'keterangan' => 'Total aset tanggung jawab', 'nada' => 'sukses', 'href' => route('pegawai.aset', absolute: false)],
-            ['label' => 'Usulan saya', 'nilai' => (string) $totalUsulan, 'keterangan' => 'Riwayat usulan ke Kepala Unit', 'nada' => 'sukses', 'href' => route('pegawai.riwayat-pengajuan', absolute: false)],
+            $kpiKeempat,
         ];
 
         $aset = [
@@ -601,15 +605,12 @@ class DashboardController extends Controller
 
         $aktivitas = LogAktivitas::query()
             ->where('id_pengguna', $user->id_pengguna)
+            ->whereNotIn('aksi', ['login', 'logout', 'login_gagal', 'tambah', 'ubah', 'hapus'])
+            ->where('nama_tabel', '!=', 'pengguna')
             ->latest('waktu')
             ->take(5)
             ->get()
-            ->map(fn (LogAktivitas $log) => [
-                'ikon' => 'selesai',
-                'judul' => $log->detail ?: ucfirst(str_replace('_', ' ', (string) $log->aksi)),
-                'detail' => strtoupper((string) $log->nama_tabel),
-                'waktu' => $log->waktu?->locale('id')->translatedFormat('j M Y, H.i').' WIB',
-            ])
+            ->map(fn (LogAktivitas $log) => $this->formatAktivitasDashboard($log, false))
             ->all();
 
         $namaOperator = User::query()
@@ -624,11 +625,11 @@ class DashboardController extends Controller
 
         $banner = [
             'nada' => 'info',
-            'teks' => 'Hak akses akun: Pegawai/Dosen. Informasi di halaman ini terbatas pada aset yang ditetapkan atas nama '.$user->nama_lengkap.'.',
+            'teks' => 'Informasi di halaman ini menampilkan ringkasan aset yang ditetapkan sebagai tanggung jawab pribadi atas nama '.rtrim($user->nama_lengkap, '.').'.',
         ];
 
         return Inertia::render('Dashboard/Pegawai', [
-            'judul' => 'Dashboard pegawai / dosen',
+            'judul' => 'Dashboard Pribadi',
             'deskripsi' => $this->sapaan($user, 'Selamat datang').' Berikut aset yang menjadi tanggung jawab pribadi Anda.',
             'banner' => $banner,
             'kpi' => $kpi,
@@ -758,5 +759,62 @@ class DashboardController extends Controller
             ?? $user->nama_lengkap;
 
         return "{$salam}, {$nama}.";
+    }
+
+    /**
+     * Format entri LogAktivitas untuk ditampilkan rapi pada kartu Timeline dashboard
+     * tanpa menampilkan JSON mentah atau nama tabel teknis.
+     *
+     * @return array{ikon: string, judul: string, detail: string, waktu: string}
+     */
+    private function formatAktivitasDashboard(LogAktivitas $log, bool $sertakanPengguna): array
+    {
+        $rawDetail = trim((string) ($log->detail ?? ''));
+        $judul = '';
+        $subDetail = '';
+
+        if ($rawDetail !== '' && str_starts_with($rawDetail, '{')) {
+            $decoded = json_decode($rawDetail, true);
+            if (is_array($decoded)) {
+                $judul = trim((string) ($decoded['judul'] ?? $decoded['kegiatan'] ?? ''));
+                $subDetail = trim((string) ($decoded['ringkasan'] ?? $decoded['catatan'] ?? ''));
+            }
+        } else {
+            $judul = $rawDetail;
+        }
+
+        if ($judul === '') {
+            $judul = ucfirst(str_replace('_', ' ', (string) $log->aksi));
+        }
+
+        $labelTabel = match ((string) $log->nama_tabel) {
+            'aset' => 'Inventaris Aset',
+            'pengajuan' => 'Pengajuan',
+            'penempatan_aset' => 'Penempatan Aset',
+            'penerimaan_aset' => 'Penerimaan Aset',
+            'berita_acara' => 'Arsip BAST',
+            'pemeliharaan_aset' => 'Pemeliharaan Aset',
+            'item_perbaikan' => 'Perbaikan Aset',
+            'ruangan' => 'Lokasi Ruangan',
+            'unit', 'sub_unit' => 'Unit Kerja',
+            'panduan' => 'Panduan',
+            default => ucwords(str_replace('_', ' ', (string) $log->nama_tabel)),
+        };
+
+        $bagianDetail = [];
+        if ($sertakanPengguna) {
+            $bagianDetail[] = $log->pengguna?->nama_lengkap ?? 'Sistem';
+        }
+        $bagianDetail[] = $labelTabel;
+        if ($subDetail !== '' && $subDetail !== $judul) {
+            $bagianDetail[] = $subDetail;
+        }
+
+        return [
+            'ikon' => 'selesai',
+            'judul' => $judul,
+            'detail' => implode(' • ', $bagianDetail),
+            'waktu' => $log->waktu?->locale('id')->translatedFormat('j M Y, H.i').' WIB',
+        ];
     }
 }
