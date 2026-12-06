@@ -1,7 +1,7 @@
 import Alert from '@/Components/ui/Alert';
 import Card, { IsiKartu } from '@/Components/ui/Card';
-import CatatanDataContoh from '@/Components/ui/CatatanDataContoh';
 import DataTable from '@/Components/ui/DataTable';
+import EmptyState from '@/Components/ui/EmptyState';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
 import StatCard, { StatGrid } from '@/Components/ui/StatCard';
@@ -36,31 +36,41 @@ export default function KepalaKantor({ judul, deskripsi, kpi, banner, pemeriksaa
             {banner && <Alert nada={banner.nada} className="mt-6">{banner.teks}</Alert>}
 
             <Card
-                judul="Prioritas pemeriksaan"
-                deskripsi="Pengajuan telah diverifikasi operator"
+                judul="Prioritas konfirmasi"
+                deskripsi="Pengajuan hasil verifikasi Wakil Dekan II"
                 tautan={{ label: 'Buka daftar pengajuan', href: route('kepala-kantor.pengajuan') }}
                 className="mt-6"
             >
                 <div className="pt-3">
-                    <DataTable kolom={kolom} baris={pemeriksaan.baris} kunciBaris="nomor" />
+                    <DataTable
+                        kolom={kolom}
+                        baris={pemeriksaan.baris}
+                        kunciBaris="nomor"
+                        kosong={
+                            <EmptyState
+                                judul="Belum ada pengajuan masuk"
+                                deskripsi="Pengajuan yang telah diverifikasi Wakil Dekan II akan muncul di sini."
+                            />
+                        }
+                    />
                 </div>
-                <Pagination from={1} to={pemeriksaan.baris.length} total={pemeriksaan.total} />
+                {pemeriksaan.baris.length > 0 && (
+                    <Pagination from={1} to={pemeriksaan.baris.length} total={pemeriksaan.total} />
+                )}
             </Card>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                <Card judul="Aktivitas pemeriksaan">
+                <Card judul="Aktivitas konfirmasi">
                     <IsiKartu>
-                        <Timeline item={aktivitas} />
+                        <Timeline item={aktivitas} kosong="Belum ada aktivitas konfirmasi tercatat." />
                     </IsiKartu>
                 </Card>
-                <Card judul="Agenda kantor">
+                <Card judul="Agenda pemeliharaan aset">
                     <IsiKartu>
-                        <Timeline item={agenda} />
+                        <Timeline item={agenda} kosong="Belum ada jadwal pemeliharaan terdekat." />
                     </IsiKartu>
                 </Card>
             </div>
-
-            <CatatanDataContoh />
         </AuthenticatedLayout>
     );
 }

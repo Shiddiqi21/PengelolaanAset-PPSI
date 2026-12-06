@@ -14,6 +14,7 @@ use App\Models\PenerimaanAset;
 use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\ExcelXlsxExporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -111,24 +112,28 @@ class AsetController extends Controller
                 'nilai' => number_format($totalUnit, 0, ',', '.'),
                 'keterangan' => $namaUnitRingkas,
                 'nada' => 'sukses',
+                'href' => route('pemohon.aset-unit', absolute: false),
             ],
             [
                 'label' => 'Baik',
                 'nilai' => number_format($totalBaik, 0, ',', '.'),
                 'keterangan' => 'Siap digunakan',
                 'nada' => 'sukses',
+                'href' => route('pemohon.aset-unit', ['kondisi' => 'baik'], false),
             ],
             [
                 'label' => 'Rusak ringan',
                 'nilai' => number_format($totalRusakRingan, 0, ',', '.'),
                 'keterangan' => 'Perlu perawatan / perbaikan',
                 'nada' => 'peringatan',
+                'href' => route('pemohon.aset-unit', ['kondisi' => 'kurang_baik'], false),
             ],
             [
                 'label' => 'Rusak berat',
                 'nilai' => number_format($totalRusakBerat, 0, ',', '.'),
                 'keterangan' => 'Evaluasi kelayakan penggunaan',
                 'nada' => 'peringatan',
+                'href' => route('pemohon.aset-unit', ['kondisi' => 'rusak_berat'], false),
             ],
         ];
 
@@ -1117,141 +1122,327 @@ class AsetController extends Controller
             ->orderBy('kode_aset')
             ->get();
 
-        ActivityLogger::record('ekspor_aset', 'aset', null, 'Ekspor Excel/CSV daftar inventaris master aset ('.$baris->count().' baris)');
+        ActivityLogger::record('ekspor_aset', 'aset', null, 'Ekspor Excel daftar inventaris master aset ('.$baris->count().' baris)');
 
-        $namaBerkas = 'inventaris-aset-fti-'.now()->format('Y-m-d').'.csv';
+        if ($request->query('format') === 'csv') {
+            $namaBerkas = 'inventaris-aset-fti-'.now()->format('Y-m-d').'.csv';
 
-        return response()->streamDownload(function () use ($baris) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-
-            fputcsv($out, [
-                'Kode Aset',
-                'Nama Aset',
-                'Kategori',
-                'Merek / Tipe',
-                'Nomor Seri',
-                'Tahun Perolehan',
-                'Lokasi Ruangan',
-                'Penanggung Jawab',
-                'Kondisi',
-                'Status Aset',
-                'Nilai Perolehan (Rp)',
-                'Nilai Buku Saat Ini (Rp)',
-            ]);
-
-            foreach ($baris as $item) {
-                $penyusutan = $item->hitungPenyusutan();
+            return response()->streamDownload(function () use ($baris) {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
 
                 fputcsv($out, [
-                    $item->kode_aset,
-                    $item->nama_barang,
-                    $item->kategori?->nama_kategori ?? '-',
-                    $item->merek_tipe ?? '-',
-                    $item->nomor_seri ?? '-',
-                    $item->tahun_perolehan ?? '-',
-                    $item->penempatanAktif?->ruangan?->nama_ruangan ?? 'Belum ditempatkan',
-                    $item->penempatanAktif?->penanggungJawab?->nama_lengkap ?? '-',
-                    self::labelKondisi($item->kondisi),
-                    self::labelStatus($item->status_aset),
-                    (float) ($item->harga_perolehan ?? 0),
-                    $penyusutan['nilai_buku'],
+                    'Kode Aset',
+                    'Nama Aset',
+                    'Kategori',
+                    'Merek / Tipe',
+                    'Nomor Seri',
+                    'Tahun Perolehan',
+                    'Lokasi Ruangan',
+                    'Penanggung Jawab',
+                    'Kondisi',
+                    'Status Aset',
+                    'Nilai Perolehan (Rp)',
+                    'Nilai Buku Saat Ini (Rp)',
                 ]);
-            }
 
-            fclose($out);
-        }, $namaBerkas, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+                foreach ($baris as $item) {
+                    $penyusutan = $item->hitungPenyusutan();
+
+                    fputcsv($out, [
+                        $item->kode_aset,
+                        $item->nama_barang,
+                        $item->kategori?->nama_kategori ?? '-',
+                        $item->merek_tipe ?? '-',
+                        $item->nomor_seri ?? '-',
+                        $item->tahun_perolehan ?? '-',
+                        $item->penempatanAktif?->ruangan?->nama_ruangan ?? 'Belum ditempatkan',
+                        $item->penempatanAktif?->penanggungJawab?->nama_lengkap ?? '-',
+                        self::labelKondisi($item->kondisi),
+                        self::labelStatus($item->status_aset),
+                        (float) ($item->harga_perolehan ?? 0),
+                        $penyusutan['nilai_buku'],
+                    ]);
+                }
+
+                fclose($out);
+            }, $namaBerkas, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
+        }
+
+        $kolom = [
+            ['label' => 'No', 'tipe' => 'int', 'width' => 6],
+            ['label' => 'Kode Aset', 'tipe' => 'text', 'width' => 18],
+            ['label' => 'Nama Aset', 'tipe' => 'text', 'width' => 30],
+            ['label' => 'Kategori', 'tipe' => 'text', 'width' => 22],
+            ['label' => 'Merek / Tipe', 'tipe' => 'text', 'width' => 22],
+            ['label' => 'Nomor Seri', 'tipe' => 'text', 'width' => 18],
+            ['label' => 'Tahun Perolehan', 'tipe' => 'int', 'width' => 16],
+            ['label' => 'Lokasi Ruangan', 'tipe' => 'text', 'width' => 24],
+            ['label' => 'Penanggung Jawab', 'tipe' => 'text', 'width' => 24],
+            ['label' => 'Kondisi', 'tipe' => 'text', 'width' => 15],
+            ['label' => 'Status Aset', 'tipe' => 'text', 'width' => 16],
+            ['label' => 'Nilai Perolehan (Rp)', 'tipe' => 'currency', 'width' => 22, 'sum' => true],
+            ['label' => 'Nilai Buku Saat Ini (Rp)', 'tipe' => 'currency', 'width' => 24, 'sum' => true],
+        ];
+
+        $dataExcel = [];
+        foreach ($baris as $idx => $item) {
+            $penyusutan = $item->hitungPenyusutan();
+
+            $dataExcel[] = [
+                $idx + 1,
+                $item->kode_aset,
+                $item->nama_barang,
+                $item->kategori?->nama_kategori ?? '-',
+                $item->merek_tipe ?? '-',
+                $item->nomor_seri ?? '-',
+                $item->tahun_perolehan ? (int) $item->tahun_perolehan : '-',
+                $item->penempatanAktif?->ruangan?->nama_ruangan ?? 'Belum ditempatkan',
+                $item->penempatanAktif?->penanggungJawab?->nama_lengkap ?? '-',
+                self::labelKondisi($item->kondisi),
+                self::labelStatus($item->status_aset),
+                (float) ($item->harga_perolehan ?? 0),
+                (float) ($penyusutan['nilai_buku'] ?? 0),
+            ];
+        }
+
+        $subjudul = sprintf(
+            'Diekspor pada %s WIB  |  Total: %d unit aset',
+            now()->format('d/m/Y H:i'),
+            count($dataExcel)
+        );
+
+        return ExcelXlsxExporter::download(
+            'DAFTAR INVENTARIS ASET TETAP — FAKULTAS TEKNOLOGI INFORMASI UNAND',
+            $subjudul,
+            'Inventaris Aset FTI',
+            $kolom,
+            $dataExcel,
+            'inventaris-aset-fti-'.now()->format('Y-m-d').'.xlsx'
+        );
     }
 
     public function import(Request $request): RedirectResponse
     {
-        $request->validate([
-            'berkas' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        $validated = $request->validate([
+            'berkas' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:5120'],
+            'mode_duplikat' => ['nullable', 'in:lewati,perbarui'],
         ], [
-            'berkas.required' => 'Pilih berkas CSV yang akan diimpor.',
-            'berkas.mimes' => 'Format berkas harus berupa CSV (.csv).',
+            'berkas.required' => 'Pilih berkas Excel (.xlsx) atau CSV (.csv) yang akan diimpor.',
+            'berkas.mimes' => 'Format berkas harus berupa Excel (.xlsx) atau CSV (.csv).',
+            'berkas.max' => 'Ukuran berkas maksimal 5 MB.',
         ]);
 
-        $path = $request->file('berkas')->getRealPath();
-        $handle = fopen($path, 'r');
+        $modeDuplikat = $validated['mode_duplikat'] ?? 'lewati';
+        $file = $request->file('berkas');
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        $path = $file->getRealPath();
 
-        if (! $handle) {
-            return back()->withErrors(['berkas' => 'Berkas tidak dapat dibaca.']);
+        // 1. Baca semua baris dari berkas (.xlsx atau .csv dengan deteksi pemisah otomatis)
+        try {
+            if ($ext === 'xlsx') {
+                $semuaBaris = ExcelXlsxExporter::readRows($path);
+            } else {
+                $semuaBaris = $this->bacaBarisCsv($path);
+            }
+        } catch (\Throwable $e) {
+            return back()->withErrors(['berkas' => 'Berkas tidak dapat dibaca: '.$e->getMessage()]);
         }
 
-        $kategoriMap = KategoriAset::query()->pluck('id_kategori', 'kode_kategori')->all();
-        $kategoriDefault = reset($kategoriMap) ?: KategoriAset::query()->value('id_kategori');
+        if ($semuaBaris === []) {
+            return back()->withErrors(['berkas' => 'Berkas kosong — tidak ada data yang dapat diimpor.']);
+        }
+
+        // 2. Temukan baris header (mendukung format ekspor .xlsx dengan kop judul maupun CSV standar)
+        $indeksHeader = null;
+        $petaKolom = null;
+        foreach ($semuaBaris as $idx => $baris) {
+            $hasilPeta = $this->deteksiPetaKolomImpor($baris);
+            if ($hasilPeta !== null) {
+                $indeksHeader = $idx;
+                $petaKolom = $hasilPeta;
+                break;
+            }
+        }
+
+        // Jika tidak ada baris header, cek apakah baris pertama memiliki minimal 2 kolom (format positional CSV)
+        if ($petaKolom === null) {
+            $barisPertama = array_values(array_filter($semuaBaris, fn (array $r) => implode('', array_map('trim', $r)) !== ''))[0] ?? [];
+            if (count($barisPertama) < 2) {
+                return back()->withErrors([
+                    'berkas' => 'Format kolom tidak sesuai. Pastikan berkas memiliki minimal kolom "Kode Aset" dan "Nama Aset" (atau gunakan hasil Ekspor Excel / CSV dengan pemisah koma atau titik koma).',
+                ]);
+            }
+
+            $petaKolom = [
+                'kode_aset' => 0,
+                'nama_barang' => 1,
+                'kategori' => 2,
+                'merek_tipe' => 3,
+                'nomor_seri' => 4,
+                'tahun_perolehan' => 5,
+                'harga_perolehan' => 6,
+                'kondisi' => 7,
+                'status_aset' => 8,
+                'nama_lokasi' => 9,
+            ];
+            $indeksMulai = 0;
+        } else {
+            $indeksMulai = $indeksHeader + 1;
+        }
+
+        $kategoriByKode = KategoriAset::query()->get()->keyBy(fn (KategoriAset $k) => strtoupper(trim($k->kode_kategori)));
+        $kategoriByNama = KategoriAset::query()->get()->keyBy(fn (KategoriAset $k) => mb_strtolower(trim($k->nama_kategori)));
+        $kategoriDefault = $kategoriByKode->first()?->id_kategori ?? KategoriAset::query()->value('id_kategori');
         $ruanganMap = Ruangan::query()->get()->keyBy(fn (Ruangan $r) => mb_strtolower(trim((string) $r->nama_ruangan)));
         $defaultPj = $request->user()?->id_pengguna ?? User::query()->value('id_pengguna');
 
-        $jumlahImpor = 0;
-        $barisPertama = true;
+        $jumlahBaru = 0;
+        $jumlahDiperbarui = 0;
+        $jumlahDuplikatDilewati = 0;
+        $jumlahTidakValid = 0;
+        $contohDuplikat = [];
+        $contohError = [];
+        $kodeTerlihat = [];
 
-        DB::transaction(function () use ($handle, $kategoriMap, $kategoriDefault, $ruanganMap, $defaultPj, &$jumlahImpor, &$barisPertama) {
-            while (($kolom = fgetcsv($handle, 2000, ',')) !== false) {
-                if ($barisPertama) {
-                    $barisPertama = false;
-                    $headerPertama = preg_replace('/^\xEF\xBB\xBF/', '', trim((string) ($kolom[0] ?? '')));
-                    if (stripos($headerPertama, 'kode') !== false) {
-                        continue;
-                    }
-                    $kolom[0] = $headerPertama;
+        DB::transaction(function () use (
+            $semuaBaris,
+            $indeksMulai,
+            $petaKolom,
+            $modeDuplikat,
+            $kategoriByKode,
+            $kategoriByNama,
+            $kategoriDefault,
+            $ruanganMap,
+            $defaultPj,
+            &$jumlahBaru,
+            &$jumlahDiperbarui,
+            &$jumlahDuplikatDilewati,
+            &$jumlahTidakValid,
+            &$contohDuplikat,
+            &$contohError,
+            &$kodeTerlihat
+        ) {
+            for ($i = $indeksMulai, $total = count($semuaBaris); $i < $total; $i++) {
+                $kolom = $semuaBaris[$i];
+                $nomorBaris = $i + 1;
+
+                // Lewati baris kosong sepenuhnya
+                $semuaTeks = trim(implode('', array_map(fn ($v) => trim((string) $v), $kolom)));
+                if ($semuaTeks === '') {
+                    continue;
                 }
 
-                $kodeAset = trim((string) ($kolom[0] ?? ''));
-                $namaBarang = trim((string) ($kolom[1] ?? ''));
+                // Hentikan bila menemukan baris ringkasan TOTAL (hasil ekspor .xlsx)
+                $selAwal = strtoupper(trim((string) ($kolom[0] ?? '')));
+                $selKedua = strtoupper(trim((string) ($kolom[1] ?? '')));
+                if ($selAwal === 'TOTAL' || $selKedua === 'TOTAL') {
+                    continue;
+                }
+
+                $ambil = fn (string $kunci): string => isset($petaKolom[$kunci])
+                    ? trim((string) ($kolom[$petaKolom[$kunci]] ?? ''))
+                    : '';
+
+                $kodeAset = $ambil('kode_aset');
+                $namaBarang = $ambil('nama_barang');
 
                 if ($kodeAset === '' || $namaBarang === '') {
+                    $jumlahTidakValid++;
+                    if (count($contohError) < 3) {
+                        $alasan = $kodeAset === '' ? 'Kode Aset kosong' : 'Nama Aset kosong';
+                        $contohError[] = "Baris {$nomorBaris} ({$alasan})";
+                    }
+
                     continue;
                 }
 
-                $kodeKat = strtoupper(trim((string) ($kolom[2] ?? '')));
-                $idKategori = $kategoriMap[$kodeKat] ?? $kategoriDefault;
+                $kodeNorm = mb_strtolower($kodeAset);
+                $asetAda = Aset::query()->where('kode_aset', $kodeAset)->first();
+                $sudahAdaDiBerkas = isset($kodeTerlihat[$kodeNorm]);
+
+                if (($asetAda !== null || $sudahAdaDiBerkas) && $modeDuplikat === 'lewati') {
+                    $jumlahDuplikatDilewati++;
+                    if (count($contohDuplikat) < 3) {
+                        $contohDuplikat[] = $kodeAset;
+                    }
+
+                    continue;
+                }
+
+                $kodeTerlihat[$kodeNorm] = true;
+
+                // Cocokkan kategori berdasarkan kode ATAU nama kategori (agar hasil ekspor .xlsx langsung cocok)
+                $katInput = $ambil('kategori');
+                $idKategori = $kategoriByKode->get(strtoupper($katInput))?->id_kategori
+                    ?? $kategoriByNama->get(mb_strtolower($katInput))?->id_kategori
+                    ?? $kategoriDefault;
 
                 if (! $idKategori) {
+                    $jumlahTidakValid++;
+                    if (count($contohError) < 3) {
+                        $contohError[] = "Baris {$nomorBaris} (kategori tidak tersedia)";
+                    }
+
                     continue;
                 }
 
-                $merek = trim((string) ($kolom[3] ?? '')) ?: null;
-                $nomorSeri = trim((string) ($kolom[4] ?? '')) ?: null;
-                $tahun = is_numeric($kolom[5] ?? null) ? (int) $kolom[5] : (int) now()->year;
-                $hargaBersih = preg_replace('/[^0-9.]/', '', (string) ($kolom[6] ?? '0'));
+                $merek = $ambil('merek_tipe');
+                $merek = ($merek === '' || $merek === '-') ? null : $merek;
+
+                $nomorSeri = $ambil('nomor_seri');
+                $nomorSeri = ($nomorSeri === '' || $nomorSeri === '-') ? null : $nomorSeri;
+
+                $tahunInput = $ambil('tahun_perolehan');
+                $tahun = (is_numeric($tahunInput) && (int) $tahunInput >= 1980 && (int) $tahunInput <= 2100)
+                    ? (int) $tahunInput
+                    : (int) now()->year;
+
+                $hargaBersih = preg_replace('/[^0-9.]/', '', $ambil('harga_perolehan'));
                 $harga = is_numeric($hargaBersih) ? (float) $hargaBersih : 0;
 
-                $kondisiInput = strtolower(trim((string) ($kolom[7] ?? 'baik')));
+                $kondisiInput = mb_strtolower($ambil('kondisi'));
                 $kondisi = match ($kondisiInput) {
                     'rusak ringan', 'kurang_baik', 'kurang baik' => 'kurang_baik',
                     'rusak berat', 'rusak_berat' => 'rusak_berat',
                     default => 'baik',
                 };
 
-                $statusInput = strtolower(trim((string) ($kolom[8] ?? 'aktif')));
+                $statusInput = mb_strtolower($ambil('status_aset'));
                 $statusAset = match ($statusInput) {
                     'dalam pemeliharaan', 'dalam_perbaikan', 'dalam perbaikan' => 'dalam_perbaikan',
                     'dihapus' => 'dihapus',
                     'dimutasi' => 'dimutasi',
+                    'disimpan_gudang', 'disimpan di gudang' => 'disimpan_gudang',
+                    'dilelang' => 'dilelang',
                     default => 'aktif',
                 };
 
-                $namaLokasi = mb_strtolower(trim((string) ($kolom[9] ?? '')));
+                $namaLokasi = mb_strtolower($ambil('nama_lokasi'));
 
-                $aset = Aset::query()->updateOrCreate(
-                    ['kode_aset' => $kodeAset],
-                    [
-                        'id_kategori' => $idKategori,
-                        'nama_barang' => $namaBarang,
-                        'merek_tipe' => $merek,
-                        'nomor_seri' => $nomorSeri,
-                        'tahun_perolehan' => $tahun,
-                        'harga_perolehan' => $harga,
-                        'kondisi' => $kondisi,
-                        'status_aset' => $statusAset,
-                    ]
-                );
+                $dataSimpan = [
+                    'id_kategori' => $idKategori,
+                    'nama_barang' => $namaBarang,
+                    'merek_tipe' => $merek,
+                    'nomor_seri' => $nomorSeri,
+                    'tahun_perolehan' => $tahun,
+                    'harga_perolehan' => $harga,
+                    'kondisi' => $kondisi,
+                    'status_aset' => $statusAset,
+                ];
 
-                if ($namaLokasi !== '' && isset($ruanganMap[$namaLokasi]) && $defaultPj) {
+                if ($asetAda) {
+                    $asetAda->update($dataSimpan);
+                    $aset = $asetAda;
+                    $jumlahDiperbarui++;
+                } else {
+                    $aset = Aset::query()->create(['kode_aset' => $kodeAset, ...$dataSimpan]);
+                    $jumlahBaru++;
+                }
+
+                if ($namaLokasi !== '' && $namaLokasi !== 'belum ditempatkan' && isset($ruanganMap[$namaLokasi]) && $defaultPj) {
                     $ruangan = $ruanganMap[$namaLokasi];
                     $aktif = $aset->penempatanAktif()->first();
 
@@ -1271,18 +1462,147 @@ class AsetController extends Controller
                         ]);
                     }
                 }
-
-                $jumlahImpor++;
             }
         });
 
-        fclose($handle);
+        $totalSukses = $jumlahBaru + $jumlahDiperbarui;
 
-        ActivityLogger::record('impor_aset', 'aset', null, "Impor CSV master aset ({$jumlahImpor} baris)");
+        if ($totalSukses === 0) {
+            if ($jumlahDuplikatDilewati > 0) {
+                $infoDup = implode(', ', $contohDuplikat);
+
+                return redirect()
+                    ->route('aset.index')
+                    ->with('warning', "Tidak ada aset baru ditambahkan — {$jumlahDuplikatDilewati} baris dilewati karena kode aset sudah terdaftar ({$infoDup}). Pilih opsi \"Perbarui data lama\" jika ingin menimpa data yang sudah ada.");
+            }
+
+            $detailErr = $contohError !== [] ? ' Contoh: '.implode('; ', $contohError).'.' : '';
+
+            return back()->withErrors([
+                'berkas' => "Tidak ada baris data valid yang dapat diimpor. Periksa format kolom berkas Anda.{$detailErr}",
+            ]);
+        }
+
+        ActivityLogger::record(
+            'impor_aset',
+            'aset',
+            null,
+            "Impor inventaris ({$ext}): {$jumlahBaru} baru, {$jumlahDiperbarui} diperbarui, {$jumlahDuplikatDilewati} duplikat dilewati, {$jumlahTidakValid} tidak valid"
+        );
+
+        $bagianPesan = [];
+        if ($jumlahBaru > 0) {
+            $bagianPesan[] = "{$jumlahBaru} aset baru ditambahkan";
+        }
+        if ($jumlahDiperbarui > 0) {
+            $bagianPesan[] = "{$jumlahDiperbarui} aset diperbarui";
+        }
+        if ($jumlahDuplikatDilewati > 0) {
+            $bagianPesan[] = "{$jumlahDuplikatDilewati} kode duplikat dilewati (".implode(', ', $contohDuplikat).')';
+        }
+        if ($jumlahTidakValid > 0) {
+            $bagianPesan[] = "{$jumlahTidakValid} baris tidak valid dilewati (".implode('; ', $contohError).')';
+        }
+
+        $pesan = 'Impor selesai: '.implode(', ', $bagianPesan).'.';
+        $flashKey = ($jumlahDuplikatDilewati > 0 || $jumlahTidakValid > 0) ? 'warning' : 'status';
 
         return redirect()
             ->route('aset.index')
-            ->with('status', "Berhasil mengimpor {$jumlahImpor} data inventaris aset.");
+            ->with($flashKey, $pesan);
+    }
+
+    /**
+     * Membaca berkas CSV dengan auto-deteksi pemisah (koma, titik koma, atau tab).
+     *
+     * @return list<list<string>>
+     */
+    private function bacaBarisCsv(string $path): array
+    {
+        $handle = fopen($path, 'r');
+        if (! $handle) {
+            throw new \RuntimeException('Gagal membuka berkas CSV.');
+        }
+
+        // Deteksi delimiter dari baris non-kosong pertama
+        $barisContoh = '';
+        while (($line = fgets($handle)) !== false) {
+            $bersih = preg_replace('/^\xEF\xBB\xBF/', '', trim($line));
+            if ($bersih !== '') {
+                $barisContoh = $bersih;
+                break;
+            }
+        }
+        rewind($handle);
+
+        $jumlahKoma = substr_count($barisContoh, ',');
+        $jumlahTitikKoma = substr_count($barisContoh, ';');
+        $jumlahTab = substr_count($barisContoh, "\t");
+
+        $delimiter = ',';
+        if ($jumlahTitikKoma > $jumlahKoma && $jumlahTitikKoma >= $jumlahTab) {
+            $delimiter = ';';
+        } elseif ($jumlahTab > $jumlahKoma && $jumlahTab > $jumlahTitikKoma) {
+            $delimiter = "\t";
+        }
+
+        $rows = [];
+        $pertama = true;
+        while (($kolom = fgetcsv($handle, 4000, $delimiter)) !== false) {
+            if ($pertama && isset($kolom[0])) {
+                $kolom[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $kolom[0]);
+                $pertama = false;
+            }
+            $rows[] = array_map(fn ($v) => (string) $v, $kolom);
+        }
+        fclose($handle);
+
+        return $rows;
+    }
+
+    /**
+     * Mendeteksi apakah sebuah baris adalah header tabel impor inventaris dan memetakan indeks kolomnya.
+     *
+     * @param  list<string>  $baris
+     * @return array<string, int>|null
+     */
+    private function deteksiPetaKolomImpor(array $baris): ?array
+    {
+        $peta = [];
+        foreach ($baris as $idx => $nilai) {
+            $label = mb_strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', $nilai)));
+            if ($label === '') {
+                continue;
+            }
+
+            if (str_contains($label, 'kode_aset') || str_contains($label, 'kode aset')) {
+                $peta['kode_aset'] = $idx;
+            } elseif (str_contains($label, 'nama_barang') || str_contains($label, 'nama aset') || str_contains($label, 'nama barang')) {
+                $peta['nama_barang'] = $idx;
+            } elseif (str_contains($label, 'kategori')) {
+                $peta['kategori'] = $idx;
+            } elseif (str_contains($label, 'merek')) {
+                $peta['merek_tipe'] = $idx;
+            } elseif (str_contains($label, 'seri')) {
+                $peta['nomor_seri'] = $idx;
+            } elseif (str_contains($label, 'tahun')) {
+                $peta['tahun_perolehan'] = $idx;
+            } elseif (str_contains($label, 'harga') || str_contains($label, 'nilai perolehan')) {
+                $peta['harga_perolehan'] = $idx;
+            } elseif (str_contains($label, 'kondisi')) {
+                $peta['kondisi'] = $idx;
+            } elseif (str_contains($label, 'status')) {
+                $peta['status_aset'] = $idx;
+            } elseif (str_contains($label, 'lokasi') || str_contains($label, 'ruangan')) {
+                $peta['nama_lokasi'] = $idx;
+            }
+        }
+
+        if (isset($peta['kode_aset'], $peta['nama_barang'])) {
+            return $peta;
+        }
+
+        return null;
     }
 
     /**
@@ -1506,24 +1826,28 @@ class AsetController extends Controller
                 'nilai' => number_format($totalAset, 0, ',', '.'),
                 'keterangan' => 'Nilai perolehan '.self::formatNilaiRingkas($totalNilai),
                 'nada' => 'sukses',
+                'href' => route('aset.index', absolute: false),
             ],
             [
                 'label' => 'Aset aktif',
                 'nilai' => number_format($asetAktif, 0, ',', '.'),
                 'keterangan' => 'Baik dan rusak ringan',
                 'nada' => 'sukses',
+                'href' => route('aset.index', ['status' => 'aktif'], false),
             ],
             [
                 'label' => 'Rusak berat',
                 'nilai' => number_format($rusakBerat, 0, ',', '.'),
                 'keterangan' => "{$dalamUsulanPenghapusan} dalam usulan penghapusan",
                 'nada' => 'peringatan',
+                'href' => route('aset.index', ['kondisi' => 'rusak_berat'], false),
             ],
             [
                 'label' => 'Data perlu dilengkapi',
                 'nilai' => number_format($perluDilengkapi, 0, ',', '.'),
                 'keterangan' => 'Nomor seri / dokumen sumber',
                 'nada' => 'netral',
+                'href' => route('aset.index', absolute: false),
             ],
         ];
     }

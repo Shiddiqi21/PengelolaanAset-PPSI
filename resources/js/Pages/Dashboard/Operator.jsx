@@ -1,7 +1,7 @@
 import Alert from '@/Components/ui/Alert';
 import Card, { IsiKartu } from '@/Components/ui/Card';
-import CatatanDataContoh from '@/Components/ui/CatatanDataContoh';
 import DataTable from '@/Components/ui/DataTable';
+import EmptyState from '@/Components/ui/EmptyState';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
 import ProgressList from '@/Components/ui/ProgressList';
@@ -43,9 +43,19 @@ export default function Operator({ judul, deskripsi, kpi, banner, antrean, kondi
                     className="lg:col-span-2"
                 >
                     <div className="pt-3">
-                        <DataTable kolom={kolom} baris={antrean} kunciBaris="referensi" />
+                        <DataTable
+                            kolom={kolom}
+                            baris={antrean}
+                            kunciBaris="referensi"
+                            kosong={
+                                <EmptyState
+                                    judul="Belum ada antrean pekerjaan"
+                                    deskripsi="Pengajuan yang sudah didisposisikan oleh Kasi Aset akan muncul di sini."
+                                />
+                            }
+                        />
                     </div>
-                    <Pagination from={1} to={antrean.length} total={antrean.length} />
+                    {antrean.length > 0 && <Pagination from={1} to={antrean.length} total={antrean.length} />}
                 </Card>
 
                 <Card judul="Kondisi inventaris">
@@ -56,19 +66,17 @@ export default function Operator({ judul, deskripsi, kpi, banner, antrean, kondi
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
-                <Card judul="Aktivitas pengelolaan">
+                <Card judul="Aktivitas pengelolaan" tautan={{ label: 'Lihat log aktivitas', href: route('referensi.log.index') }}>
                     <IsiKartu>
-                        <Timeline item={aktivitas} />
+                        <Timeline item={aktivitas} kosong="Belum ada aktivitas pengelolaan tercatat." />
                     </IsiKartu>
                 </Card>
-                <Card judul="Jadwal terdekat">
+                <Card judul="Jadwal terdekat" tautan={{ label: 'Lihat pemeliharaan', href: route('pemeliharaan.index') }}>
                     <IsiKartu>
-                        <Timeline item={jadwal} />
+                        <Timeline item={jadwal} kosong="Belum ada jadwal pemeliharaan terdekat." />
                     </IsiKartu>
                 </Card>
             </div>
-
-            <CatatanDataContoh />
         </AuthenticatedLayout>
     );
 }

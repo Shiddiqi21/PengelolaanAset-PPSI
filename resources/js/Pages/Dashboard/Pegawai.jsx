@@ -1,7 +1,7 @@
 import Alert from '@/Components/ui/Alert';
 import Card, { IsiKartu } from '@/Components/ui/Card';
-import CatatanDataContoh from '@/Components/ui/CatatanDataContoh';
 import DataTable from '@/Components/ui/DataTable';
+import EmptyState from '@/Components/ui/EmptyState';
 import InfoList from '@/Components/ui/InfoList';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
@@ -45,15 +45,25 @@ export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas
                 className="mt-6"
             >
                 <div className="pt-3">
-                    <DataTable kolom={kolom} baris={aset.baris} kunciBaris="kode" />
+                    <DataTable
+                        kolom={kolom}
+                        baris={aset.baris}
+                        kunciBaris="kode"
+                        kosong={
+                            <EmptyState
+                                judul="Belum ada aset atas nama Anda"
+                                deskripsi="Aset yang ditetapkan sebagai tanggung jawab pribadi Anda oleh Operator akan tampil di sini."
+                            />
+                        }
+                    />
                 </div>
-                <Pagination from={1} to={aset.baris.length} total={aset.total} />
+                {aset.baris.length > 0 && <Pagination from={1} to={aset.baris.length} total={aset.total} />}
             </Card>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <Card judul="Aktivitas inventaris">
                     <IsiKartu>
-                        <Timeline item={aktivitas} />
+                        <Timeline item={aktivitas} kosong="Belum ada aktivitas inventaris tercatat." />
                     </IsiKartu>
                 </Card>
                 <Card judul="Informasi layanan aset" className="self-start">
@@ -62,8 +72,6 @@ export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas
                     </IsiKartu>
                 </Card>
             </div>
-
-            <CatatanDataContoh />
         </AuthenticatedLayout>
     );
 }

@@ -137,12 +137,33 @@ class MasterAsetTest extends TestCase
                 ->where('aset.nup', '42'));
     }
 
-    public function test_operator_can_export_csv(): void
+    public function test_operator_can_export_excel_and_csv(): void
     {
         $operator = $this->akunOperator();
 
-        $this->actingAs($operator)
+        $resXlsx = $this->actingAs($operator)
             ->get(route('aset.export'))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        $binary = $resXlsx->streamedContent();
+        $this->assertStringStartsWith('PK', $binary);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'test_xlsx_');
+        file_put_contents($tmp, $binary);
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($tmp) === true);
+        $this->assertNotFalse($zip->locateName('xl/worksheets/sheet1.xml'));
+        $this->assertNotFalse($zip->locateName('xl/styles.xml'));
+        $sheetXml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        @unlink($tmp);
+
+        $this->assertStringContainsString('DAFTAR INVENTARIS ASET TETAP', $sheetXml);
+        $this->assertStringContainsString('Nilai Perolehan (Rp)', $sheetXml);
+
+        $this->actingAs($operator)
+            ->get(route('aset.export', ['format' => 'csv']))
             ->assertOk()
             ->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
     }
@@ -349,6 +370,103 @@ class MasterAsetTest extends TestCase
                 ->component('Aset/Show')
                 ->where('modePemohon', true)
                 ->where('aset.kode_aset', 'FTI-2023-0042'));
+    }
+
+    public function test_operator_smart_import_handles_xlsx_semicolon_csv_duplicates_and_bad_format(): void
+    {
+        $operator = $this->akunOperator();
+        $kat = KategoriAset::query()->create([
+            'kode_kategori' => 'KMP',
+            'nama_kategori' => 'Komputer & Laptop',
+            'masa_manfaat_tahun' => 4,
+        ]);
+
+        Aset::query()->create([
+            'id_kategori' => $kat->id_kategori,
+            'kode_aset' => 'FTI-2026-0001',
+            'nama_barang' => 'Laptop Lama',
+            'tahun_perolehan' => 2024,
+            'harga_perolehan' => 10000000,
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+
+        // 1. Impor .xlsx dengan mode default 'lewati' -> kode duplikat tidak menimpa data lama, data baru masuk
+        $xlsxBin = \App\Services\ExcelXlsxExporter::buildXlsxBinary(
+            'DAFTAR INVENTARIS ASET TETAP',
+            'Total: 2 unit',
+            'Inventaris',
+            [
+                ['label' => 'No', 'tipe' => 'int'],
+                ['label' => 'Kode Aset', 'tipe' => 'text'],
+                ['label' => 'Nama Aset', 'tipe' => 'text'],
+                ['label' => 'Kategori', 'tipe' => 'text'],
+                ['label' => 'Nilai Perolehan (Rp)', 'tipe' => 'currency', 'sum' => true],
+            ],
+            [
+                [1, 'FTI-2026-0001', 'Laptop Tertimpa', 'Komputer & Laptop', 15000000],
+                [2, 'FTI-2026-0002', 'Proyektor Baru', 'KMP', 8500000],
+            ]
+        );
+
+        $tmpXlsx = tempnam(sys_get_temp_dir(), 'imp_').'.xlsx';
+        file_put_contents($tmpXlsx, $xlsxBin);
+        $uploadedXlsx = new \Illuminate\Http\UploadedFile($tmpXlsx, 'inventaris.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $this->actingAs($operator)
+            ->post(route('aset.import'), [
+                'berkas' => $uploadedXlsx,
+                'mode_duplikat' => 'lewati',
+            ])
+            ->assertRedirect(route('aset.index'))
+            ->assertSessionHas('warning');
+
+        $this->assertDatabaseHas('aset', ['kode_aset' => 'FTI-2026-0001', 'nama_barang' => 'Laptop Lama']);
+        $this->assertDatabaseHas('aset', ['kode_aset' => 'FTI-2026-0002', 'nama_barang' => 'Proyektor Baru']);
+        @unlink($tmpXlsx);
+
+        // 2. Impor CSV titik koma (;) dengan mode 'perbarui' -> menimpa data lama
+        $csvContent = "Kode Aset;Nama Aset;Kategori;Harga\nFTI-2026-0001;Laptop Diperbarui;KMP;12500000\n";
+        $tmpCsv = tempnam(sys_get_temp_dir(), 'imp_').'.csv';
+        file_put_contents($tmpCsv, $csvContent);
+        $uploadedCsv = new \Illuminate\Http\UploadedFile($tmpCsv, 'inventaris.csv', 'text/csv', null, true);
+
+        $this->actingAs($operator)
+            ->post(route('aset.import'), [
+                'berkas' => $uploadedCsv,
+                'mode_duplikat' => 'perbarui',
+            ])
+            ->assertRedirect(route('aset.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('aset', ['kode_aset' => 'FTI-2026-0001', 'nama_barang' => 'Laptop Diperbarui']);
+        @unlink($tmpCsv);
+
+        // 3. Berkas format salah (hanya 1 kolom tanpa header valid) -> ditolak dengan error validasi
+        $tmpBad = tempnam(sys_get_temp_dir(), 'bad_').'.csv';
+        file_put_contents($tmpBad, "HanyaSatuKolomTanpaPemisah\nBarisLain\n");
+        $uploadedBad = new \Illuminate\Http\UploadedFile($tmpBad, 'salah.csv', 'text/csv', null, true);
+
+        $this->actingAs($operator)
+            ->post(route('aset.import'), ['berkas' => $uploadedBad])
+            ->assertSessionHasErrors('berkas');
+        @unlink($tmpBad);
+    }
+
+    public function test_dashboard_operator_kpi_cards_have_clickable_hrefs(): void
+    {
+        $operator = $this->akunOperator();
+
+        $this->actingAs($operator)
+            ->get(route('operator.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Dashboard/Operator')
+                ->has('kpi', 4)
+                ->where('kpi.0.href', route('aset.index', absolute: false))
+                ->where('kpi.1.href', route('pemeriksaan.index', absolute: false))
+                ->where('kpi.2.href', route('perbaikan.index', absolute: false))
+                ->where('kpi.3.href', route('pemeliharaan.index', absolute: false)));
     }
 
     private function akunOperator(): User

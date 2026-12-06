@@ -45,6 +45,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
 
     const imporForm = useForm({
         berkas: null,
+        mode_duplikat: 'lewati',
     });
 
     const formKategori = useForm({
@@ -531,22 +532,34 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                 <form onSubmit={kirimImpor} className="p-6">
                     <h2 className="text-lg font-semibold text-ink-900">Impor data inventaris aset</h2>
                     <p className="mt-1.5 text-sm text-ink-600">
-                        Unggah berkas CSV dengan urutan kolom:{' '}
-                        <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">
-                            kode_aset, nama_barang, kode_kategori, merek_tipe, nomor_seri, tahun_perolehan, harga_perolehan, kondisi, status_aset, nama_ruangan
-                        </code>
+                        Mendukung berkas <strong>Excel (.xlsx)</strong> (termasuk hasil Ekspor Excel langsung) maupun{' '}
+                        <strong>CSV (.csv)</strong> pemisah koma/titik koma dengan minimal kolom{' '}
+                        <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">Kode Aset</code> dan{' '}
+                        <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">Nama Aset</code>.
                     </p>
 
-                    <div className="mt-4">
-                        <Field label="Berkas CSV" htmlFor="berkas-impor" error={imporForm.errors.berkas}>
+                    <div className="mt-4 space-y-4">
+                        <Field label="Berkas Excel (.xlsx) atau CSV (.csv)" htmlFor="berkas-impor" error={imporForm.errors.berkas}>
                             <input
                                 id="berkas-impor"
                                 type="file"
-                                accept=".csv,text/csv"
+                                accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                                 onChange={(e) => imporForm.setData('berkas', e.target.files?.[0] ?? null)}
                                 className="block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink-900 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
                                 required
                             />
+                        </Field>
+
+                        <Field label="Jika ditemukan Kode Aset yang sudah terdaftar" htmlFor="mode-duplikat">
+                            <SelectInput
+                                id="mode-duplikat"
+                                value={imporForm.data.mode_duplikat}
+                                onChange={(e) => imporForm.setData('mode_duplikat', e.target.value)}
+                                className="w-full"
+                            >
+                                <option value="lewati">Lewati data duplikat (aman — data lama tidak berubah)</option>
+                                <option value="perbarui">Perbarui / timpa data lama dengan isi berkas</option>
+                            </SelectInput>
                         </Field>
                     </div>
 

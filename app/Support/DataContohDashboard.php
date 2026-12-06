@@ -18,10 +18,10 @@ final class DataContohDashboard
     {
         return [
             'kpi' => [
-                ['label' => 'Master aset', 'nilai' => '1.248', 'keterangan' => '6 aset ditambahkan bulan ini', 'nada' => 'sukses'],
-                ['label' => 'Perlu verifikasi', 'nilai' => '8', 'keterangan' => '6 pengajuan + 2 penerimaan', 'nada' => 'peringatan'],
-                ['label' => 'Perbaikan aktif', 'nilai' => '5', 'keterangan' => '3 sedang dikerjakan teknisi', 'nada' => 'sukses'],
-                ['label' => 'Jadwal pemeliharaan', 'nilai' => '4', 'keterangan' => 'Dalam 7 hari mendatang', 'nada' => 'sukses'],
+                ['label' => 'Master aset', 'nilai' => '1.248', 'keterangan' => '6 aset ditambahkan bulan ini', 'nada' => 'sukses', 'href' => route('aset.index', absolute: false)],
+                ['label' => 'Perlu verifikasi', 'nilai' => '8', 'keterangan' => '6 pengajuan + 2 penerimaan', 'nada' => 'peringatan', 'href' => route('pemeriksaan.index', absolute: false)],
+                ['label' => 'Perbaikan aktif', 'nilai' => '5', 'keterangan' => '3 sedang dikerjakan teknisi', 'nada' => 'sukses', 'href' => route('perbaikan.index', absolute: false)],
+                ['label' => 'Jadwal pemeliharaan', 'nilai' => '4', 'keterangan' => 'Dalam 7 hari mendatang', 'nada' => 'sukses', 'href' => route('pemeliharaan.index', absolute: false)],
             ],
             'banner' => ['nada' => 'peringatan', 'teks' => '2 dokumen penerimaan belum lengkap. Pastikan nomor seri dan BAST tercatat sebelum aset diaktifkan.'],
             'antrean' => [
@@ -49,10 +49,10 @@ final class DataContohDashboard
         return [
             'banner' => ['nada' => 'info', 'teks' => '3 pengajuan menunggu keputusan. Pengadaan PC laboratorium PGD-2026-0087 telah direkomendasikan Kepala Kantor.'],
             'kpi' => [
-                ['label' => 'Total aset tercatat', 'nilai' => '1.248', 'keterangan' => 'Tersebar di 24 ruangan', 'nada' => 'sukses'],
-                ['label' => 'Nilai perolehan', 'nilai' => 'Rp18,42 M', 'keterangan' => 'Per 21 Oktober 2026', 'nada' => 'sukses'],
-                ['label' => 'Perlu persetujuan', 'nilai' => '3', 'keterangan' => 'Estimasi Rp165.800.000', 'nada' => 'peringatan'],
-                ['label' => 'Kondisi baik', 'nilai' => '89%', 'keterangan' => '1.106 aset siap digunakan', 'nada' => 'sukses'],
+                ['label' => 'Total aset tercatat', 'nilai' => '1.248', 'keterangan' => 'Tersebar di 24 ruangan', 'nada' => 'sukses', 'href' => route('pimpinan.laporan', absolute: false)],
+                ['label' => 'Nilai perolehan', 'nilai' => 'Rp18,42 M', 'keterangan' => 'Per 21 Oktober 2026', 'nada' => 'sukses', 'href' => route('pimpinan.laporan', absolute: false)],
+                ['label' => 'Perlu persetujuan', 'nilai' => '3', 'keterangan' => 'Estimasi Rp165.800.000', 'nada' => 'peringatan', 'href' => route('pimpinan.persetujuan', absolute: false)],
+                ['label' => 'Kondisi baik', 'nilai' => '89%', 'keterangan' => '1.106 aset siap digunakan', 'nada' => 'sukses', 'href' => route('pimpinan.laporan', absolute: false)],
             ],
             'grafik' => [
                 'seriA' => 'Perolehan aset',
@@ -85,10 +85,10 @@ final class DataContohDashboard
 
         return [
             'kpi' => [
-                ['label' => 'Menunggu pemeriksaan', 'nilai' => '6', 'keterangan' => '2 pengajuan lebih dari 2 hari', 'nada' => 'peringatan'],
-                ['label' => 'Direkomendasikan', 'nilai' => '14', 'keterangan' => 'Selama Oktober 2026', 'nada' => 'sukses'],
-                ['label' => 'Perlu revisi', 'nilai' => '2', 'keterangan' => 'Dikembalikan kepada pemohon', 'nada' => 'sukses'],
-                ['label' => 'Rata-rata pemeriksaan', 'nilai' => '1,4 hari', 'keterangan' => 'Target layanan ≤ 3 hari', 'nada' => 'sukses'],
+                ['label' => 'Menunggu pemeriksaan', 'nilai' => '6', 'keterangan' => '2 pengajuan lebih dari 2 hari', 'nada' => 'peringatan', 'href' => $href],
+                ['label' => 'Direkomendasikan', 'nilai' => '14', 'keterangan' => 'Selama Oktober 2026', 'nada' => 'sukses', 'href' => $href],
+                ['label' => 'Perlu revisi', 'nilai' => '2', 'keterangan' => 'Dikembalikan kepada pemohon', 'nada' => 'sukses', 'href' => $href],
+                ['label' => 'Rata-rata pemeriksaan', 'nilai' => '1,4 hari', 'keterangan' => 'Target layanan ≤ 3 hari', 'nada' => 'sukses', 'href' => route('kepala-kantor.laporan', absolute: false)],
             ],
             'banner' => ['nada' => 'peringatan', 'teks' => 'Penghapusan HPS-2026-0006 memerlukan konfirmasi hasil pemeriksaan kondisi fisik sebelum direkomendasikan.'],
             'pemeriksaan' => [
@@ -119,10 +119,10 @@ final class DataContohDashboard
 
         return [
             'kpi' => [
-                ['label' => 'Aset unit', 'nilai' => '486', 'keterangan' => 'Program Studi Sistem Informasi', 'nada' => 'sukses'],
-                ['label' => 'Pengajuan saya', 'nilai' => '8', 'keterangan' => 'Selama tahun 2026', 'nada' => 'sukses'],
-                ['label' => 'Sedang diproses', 'nilai' => '4', 'keterangan' => '1 menunggu persetujuan', 'nada' => 'peringatan'],
-                ['label' => 'Pengajuan selesai', 'nilai' => '4', 'keterangan' => 'Pengadaan dan perbaikan', 'nada' => 'sukses'],
+                ['label' => 'Aset unit', 'nilai' => '486', 'keterangan' => 'Program Studi Sistem Informasi', 'nada' => 'sukses', 'href' => route('pemohon.aset-unit', absolute: false)],
+                ['label' => 'Pengajuan saya', 'nilai' => '8', 'keterangan' => 'Selama tahun 2026', 'nada' => 'sukses', 'href' => $href],
+                ['label' => 'Sedang diproses', 'nilai' => '4', 'keterangan' => '1 menunggu persetujuan', 'nada' => 'peringatan', 'href' => $href],
+                ['label' => 'Pengajuan selesai', 'nilai' => '4', 'keterangan' => 'Pengadaan dan perbaikan', 'nada' => 'sukses', 'href' => route('pemohon.pengajuan', ['status' => 'selesai'], false)],
             ],
             'pengajuan' => [
                 'total' => 8,
@@ -155,10 +155,10 @@ final class DataContohDashboard
 
         return [
             'kpi' => [
-                ['label' => 'Aset tanggung jawab', 'nilai' => '4', 'keterangan' => 'Sesuai penetapan inventaris', 'nada' => 'sukses'],
-                ['label' => 'Kondisi baik', 'nilai' => '4', 'keterangan' => 'Seluruh aset siap digunakan', 'nada' => 'sukses'],
-                ['label' => 'Nilai perolehan', 'nilai' => 'Rp21,45 jt', 'keterangan' => 'Total aset tanggung jawab', 'nada' => 'sukses'],
-                ['label' => 'Konfirmasi terakhir', 'nilai' => '12 Okt', 'keterangan' => 'Pemeriksaan fisik tahun 2026', 'nada' => 'sukses'],
+                ['label' => 'Aset tanggung jawab', 'nilai' => '4', 'keterangan' => 'Sesuai penetapan inventaris', 'nada' => 'sukses', 'href' => $href],
+                ['label' => 'Kondisi baik', 'nilai' => '4', 'keterangan' => 'Seluruh aset siap digunakan', 'nada' => 'sukses', 'href' => $href],
+                ['label' => 'Nilai perolehan', 'nilai' => 'Rp21,45 jt', 'keterangan' => 'Total aset tanggung jawab', 'nada' => 'sukses', 'href' => $href],
+                ['label' => 'Konfirmasi terakhir', 'nilai' => '12 Okt', 'keterangan' => 'Pemeriksaan fisik tahun 2026', 'nada' => 'sukses', 'href' => route('pegawai.riwayat-pengajuan', absolute: false)],
             ],
             'aset' => [
                 'total' => 4,
@@ -190,10 +190,10 @@ final class DataContohDashboard
 
         return [
             'kpi' => [
-                ['label' => 'Tugas aktif', 'nilai' => '5', 'keterangan' => '3 dikerjakan, 2 menunggu', 'nada' => 'sukses'],
-                ['label' => 'Target hari ini', 'nilai' => '1', 'keterangan' => 'TGS-2026-0046 • UPS APC', 'nada' => 'peringatan'],
-                ['label' => 'Selesai bulan ini', 'nilai' => '12', 'keterangan' => 'Semua hasil telah dicatat', 'nada' => 'sukses'],
-                ['label' => 'Rata-rata penyelesaian', 'nilai' => '2,3 hari', 'keterangan' => 'Perbaikan selama Oktober 2026', 'nada' => 'sukses'],
+                ['label' => 'Tugas aktif', 'nilai' => '5', 'keterangan' => '3 dikerjakan, 2 menunggu', 'nada' => 'sukses', 'href' => $href],
+                ['label' => 'Target hari ini', 'nilai' => '1', 'keterangan' => 'TGS-2026-0046 • UPS APC', 'nada' => 'peringatan', 'href' => $href],
+                ['label' => 'Selesai bulan ini', 'nilai' => '12', 'keterangan' => 'Semua hasil telah dicatat', 'nada' => 'sukses', 'href' => route('teknisi.riwayat', absolute: false)],
+                ['label' => 'Rata-rata penyelesaian', 'nilai' => '2,3 hari', 'keterangan' => 'Perbaikan selama Oktober 2026', 'nada' => 'sukses', 'href' => route('teknisi.riwayat', absolute: false)],
             ],
             'banner' => ['nada' => 'peringatan', 'teks' => 'Proyektor Epson EB-X500 (TGS-2026-0048) ditargetkan selesai 22 Oktober. Perbarui pemeriksaan dan kebutuhan suku cadang hari ini.'],
             'tugas' => [
