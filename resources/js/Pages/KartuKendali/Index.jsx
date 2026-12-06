@@ -15,6 +15,7 @@ export default function KartuKendaliIndex({
     daftarAsetDir = [],
     tanggalPosisi = '1 Januari 2026',
     tahunDir = 2026,
+    modeArsip = false,
     filter = {},
 }) {
     const { flash } = usePage().props;
@@ -287,11 +288,22 @@ export default function KartuKendaliIndex({
                             )}
                         </div>
 
-                        {/* Tanggal Pengesahan DIR */}
+                        {/* Tanggal Pengesahan / Riwayat DIR */}
                         <div className="rounded-xl border border-line bg-white p-3">
-                            <label htmlFor="tanggal_dir" className="mb-0.5 block text-[11px] font-medium text-ink-500">
-                                Tanggal Pengesahan DIR
-                            </label>
+                            <div className="mb-0.5 flex items-center justify-between gap-2">
+                                <label htmlFor="tanggal_dir" className="block text-[11px] font-medium text-ink-500">
+                                    Tanggal Posisi / Riwayat DIR
+                                </label>
+                                {filter?.tanggal && (
+                                    <button
+                                        type="button"
+                                        onClick={() => ubahTanggal('')}
+                                        className="text-[11px] font-semibold text-brand-700 hover:underline"
+                                    >
+                                        Posisi terkini
+                                    </button>
+                                )}
+                            </div>
                             <input
                                 id="tanggal_dir"
                                 type="date"
@@ -358,6 +370,23 @@ export default function KartuKendaliIndex({
                         </form>
                     )}
                 </Card>
+
+                {modeArsip && (
+                    <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                        <div>
+                            <strong className="font-semibold">Mode Riwayat Arsip DIR:</strong>{' '}
+                            Menampilkan posisi barang yang berada di ruangan ini per tanggal{' '}
+                            <strong>{tanggalPosisi}</strong> (barang yang baru masuk setelah tanggal tersebut tidak ikut ditampilkan, sedangkan barang yang sudah dipindah keluar setelah tanggal tersebut tetap ditampilkan).
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => ubahTanggal('')}
+                            className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition"
+                        >
+                            Kembali ke Posisi Terkini
+                        </button>
+                    </div>
+                )}
 
                 {/* Lembar Dokumen Resmi DIR (Persis Struktur Foto Resmi FTI UNAND) */}
                 <div id="lembar-dir-wrapper" className="mx-auto max-w-4xl">

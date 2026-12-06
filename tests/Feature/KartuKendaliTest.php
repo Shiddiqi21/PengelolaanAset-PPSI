@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Aset;
+use App\Models\KategoriAset;
+use App\Models\PenempatanAset;
 use App\Models\Ruangan;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -92,5 +95,74 @@ class KartuKendaliTest extends TestCase
         $this->actingAs($operator)
             ->get(route('kartu-kendali.pdf', ['ruangan' => $ruangan->id_ruangan, 'mode_tabel' => 'dir']))
             ->assertOk();
+    }
+
+    public function test_dir_displays_historical_snapshot_when_past_date_is_selected(): void
+    {
+        $operator = User::where('username', 'admin')->firstOrFail();
+        $ruangan = Ruangan::firstOrFail();
+        $kategori = KategoriAset::firstOrFail();
+
+        // Aset lama: masuk 10 Jan 2025, dipindah keluar 15 Jun 2025
+        $asetLama = Aset::create([
+            'id_kategori' => $kategori->id_kategori,
+            'kode_aset' => 'FTI-SNAP-LAMA',
+            'nama_barang' => 'Proyektor Lama Snapshot',
+            'tahun_perolehan' => 2025,
+            'harga_perolehan' => 5000000,
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+        PenempatanAset::create([
+            'id_aset' => $asetLama->id_aset,
+            'id_ruangan' => $ruangan->id_ruangan,
+            'id_pengguna_pj' => $operator->id_pengguna,
+            'tanggal_mulai' => '2025-01-10 09:00:00',
+            'tanggal_selesai' => '2025-06-15 10:00:00',
+            'keterangan' => 'Penempatan awal',
+        ]);
+
+        // Aset baru: baru masuk 20 Jun 2025, masih aktif sampai sekarang
+        $asetBaru = Aset::create([
+            'id_kategori' => $kategori->id_kategori,
+            'kode_aset' => 'FTI-SNAP-BARU',
+            'nama_barang' => 'Kursi Baru Snapshot',
+            'tahun_perolehan' => 2025,
+            'harga_perolehan' => 1500000,
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+        PenempatanAset::create([
+            'id_aset' => $asetBaru->id_aset,
+            'id_ruangan' => $ruangan->id_ruangan,
+            'id_pengguna_pj' => $operator->id_pengguna,
+            'tanggal_mulai' => '2025-06-20 09:00:00',
+            'tanggal_selesai' => null,
+            'keterangan' => 'Penempatan baru',
+        ]);
+
+        // 1. Cek posisi riwayat per 1 Maret 2025 -> asetLama ADA, asetBaru BELUM ADA
+        $this->actingAs($operator)
+            ->get(route('kartu-kendali.index', ['ruangan' => $ruangan->id_ruangan, 'tanggal' => '2025-03-01']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('modeArsip', true)
+                ->where('daftarAset', function ($list) {
+                    $kodes = collect($list)->pluck('kode_aset');
+                    return $kodes->contains('FTI-SNAP-LAMA') && ! $kodes->contains('FTI-SNAP-BARU');
+                })
+            );
+
+        // 2. Cek posisi terkini (hari ini) -> asetBaru ADA, asetLama SUDAH KELUAR
+        $this->actingAs($operator)
+            ->get(route('kartu-kendali.index', ['ruangan' => $ruangan->id_ruangan]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('modeArsip', false)
+                ->where('daftarAset', function ($list) {
+                    $kodes = collect($list)->pluck('kode_aset');
+                    return $kodes->contains('FTI-SNAP-BARU') && ! $kodes->contains('FTI-SNAP-LAMA');
+                })
+            );
     }
 }

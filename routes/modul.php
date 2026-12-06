@@ -103,6 +103,7 @@ Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara)
     Route::post('/arsip-bast/{beritaAcara}/arsipkan', [BastController::class, 'arsipkan'])->name('bast.arsipkan');
 
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+    Route::post('/laporan/tutup-periode', [LaporanController::class, 'tutupPeriode'])->name('laporan.tutup-periode');
 });
 
 Route::middleware('role:pimpinan1,pimpinan2')->prefix('pimpinan')->group(function () use ($sementara) {
