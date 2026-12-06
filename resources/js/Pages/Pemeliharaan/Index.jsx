@@ -28,7 +28,17 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTeknisi = [], tabAktif, filters }) {
+function ambilTanggalHariIni() {
+    const d = new Date();
+    const tahun = d.getFullYear();
+    const bulan = String(d.getMonth() + 1).padStart(2, '0');
+    const hari = String(d.getDate()).padStart(2, '0');
+
+    return `${tahun}-${bulan}-${hari}`;
+}
+
+export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTeknisi = [], tabAktif, tanggalHariIni = '', filters }) {
+    const batasTanggalMin = tanggalHariIni || ambilTanggalHariIni();
     const [q, setQ] = useState(filters.q || '');
     const [modalTambahBuka, setModalTambahBuka] = useState(false);
     const [modalUpdateBuka, setModalUpdateBuka] = useState(false);
@@ -314,10 +324,16 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                             />
                         </Field>
 
-                        <Field label="Tanggal Jadwal Pelaksanaan" htmlFor="tanggal_jadwal" error={formTambah.errors.tanggal_jadwal}>
+                        <Field
+                            label="Tanggal Jadwal Pelaksanaan"
+                            htmlFor="tanggal_jadwal"
+                            error={formTambah.errors.tanggal_jadwal}
+                            petunjuk="Tanggal tidak boleh dipilih mundur dari hari ini."
+                        >
                             <TextInput
                                 id="tanggal_jadwal"
                                 type="date"
+                                min={batasTanggalMin}
                                 className="block w-full"
                                 value={formTambah.data.tanggal_jadwal}
                                 onChange={(e) => formTambah.setData('tanggal_jadwal', e.target.value)}
@@ -458,11 +474,18 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                     label="Tanggal Jadwal Pelaksanaan"
                                     htmlFor="tanggal_jadwal_edit"
                                     error={formUpdate.errors.tanggal_jadwal}
-                                    petunjuk="Perubahan tanggal jadwal akan otomatis diperbarui di halaman tugas Teknisi."
+                                    petunjuk="Perubahan tanggal jadwal tidak boleh mundur dari hari ini dan otomatis diperbarui di halaman tugas Teknisi."
                                 >
                                     <TextInput
                                         id="tanggal_jadwal_edit"
                                         type="date"
+                                        min={
+                                            targetItem.tanggal_jadwal_raw &&
+                                            targetItem.tanggal_jadwal_raw < batasTanggalMin &&
+                                            formUpdate.data.tanggal_jadwal === targetItem.tanggal_jadwal_raw
+                                                ? undefined
+                                                : batasTanggalMin
+                                        }
                                         className="block w-full"
                                         value={formUpdate.data.tanggal_jadwal}
                                         onChange={(e) => formUpdate.setData('tanggal_jadwal', e.target.value)}

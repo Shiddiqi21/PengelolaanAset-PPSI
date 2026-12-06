@@ -210,11 +210,11 @@ export default function Edit({
 
             {/* Kotak Catatan Revisi jika is_revisi */}
             {pengajuan.is_revisi && (
-                <div className="mb-6 rounded-kartu border border-warn-700/20 bg-warn-50 p-4">
-                    <p className="text-sm font-bold text-warn-800">
+                <div className="mb-6 rounded-kartu border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-sm font-bold text-amber-900">
                         Catatan Pengembalian / Perbaikan dari Pemeriksa:
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-xs text-ink-800">
+                    <p className="mt-1 whitespace-pre-wrap text-xs text-ink-900">
                         {pengajuan.catatan_revisi_terakhir || 'Silakan lengkapi berkas dan rincian aset yang diminta.'}
                     </p>
                 </div>
@@ -690,7 +690,7 @@ export default function Edit({
             >
                 <div className="p-6">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bahaya-100 text-bahaya-600 font-bold">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 font-bold">
                             !
                         </div>
                         <div>
@@ -703,7 +703,7 @@ export default function Edit({
                         </div>
                     </div>
 
-                    <div className="mt-4 rounded-lg border border-bahaya-200 bg-bahaya-50/50 p-3 text-xs text-bahaya-800">
+                    <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                         <ul className="list-inside list-disc space-y-1">
                             {daftarError.map((err, i) => (
                                 <li key={i}>{err}</li>

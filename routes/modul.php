@@ -184,4 +184,7 @@ Route::middleware('role:teknisi')->prefix('teknisi')->group(function () use ($se
 
 Route::middleware('auth')->group(function () {
     Route::get('/dokumen/{dokumen}/unduh', [PengajuanController::class, 'unduhDokumen'])->name('dokumen.unduh');
+    Route::get('/perbaikan/item/{itemPerbaikan}/foto', [PengajuanController::class, 'lihatFotoPerbaikan'])
+        ->whereNumber('itemPerbaikan')
+        ->name('perbaikan.foto');
 });

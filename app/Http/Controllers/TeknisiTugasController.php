@@ -355,7 +355,7 @@ class TeknisiTugasController extends Controller
             'merek_tipe' => $item->aset?->merek_tipe ?? '-',
             'kondisi_aset' => $item->aset?->kondisi ?? '-',
             'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
-            'foto_url' => $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null,
+            'foto_url' => $item->foto_kerusakan_path ? route('perbaikan.foto', $item->id_item_perbaikan, false) : null,
             'estimasi_biaya' => (float) ($item->estimasi_biaya ?? 0),
             'biaya_aktual' => (float) ($item->biaya_aktual ?? 0),
             'perlu_vendor' => (bool) $item->perlu_vendor,

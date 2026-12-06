@@ -47,15 +47,16 @@ const STATUS_INDEKS_MAP = {
 };
 
 function StatusStepper({ status }) {
-    const isDitolak = status === 'ditolak';
+    const isDitolakFinal = status === 'ditolak';
+    const isDitolakAntara = ['ditolak_dekan', 'ditolak_wadek2'].includes(status);
 
-    if (isDitolak) {
+    if (isDitolakFinal) {
         return (
-            <div className="flex items-center gap-3 rounded-lg border border-bahaya-200 bg-bahaya-50 px-4 py-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-bahaya-600 text-white text-xs font-bold">✕</div>
+            <div className="flex items-center gap-3 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white text-xs font-bold">✕</div>
                 <div>
-                    <p className="text-sm font-semibold text-bahaya-800">Pengajuan Ditolak</p>
-                    <p className="text-xs text-bahaya-600">Penolakan pengajuan telah dikonfirmasi oleh Kepala Kantor. Lihat catatan pada riwayat status di bawah.</p>
+                    <p className="text-sm font-semibold text-rose-900">Pengajuan Ditolak</p>
+                    <p className="text-xs text-rose-700">Penolakan pengajuan telah dikonfirmasi oleh Kepala Kantor. Lihat catatan alasan pada bagian catatan persetujuan & riwayat status di bawah.</p>
                 </div>
             </div>
         );
@@ -64,38 +65,64 @@ function StatusStepper({ status }) {
     const indeksSaatIni = STATUS_INDEKS_MAP[status] ?? 0;
 
     return (
-        <div className="relative">
-            <div className="flex items-start gap-0">
+        <div className="overflow-x-auto pb-1">
+            <div className="flex min-w-[540px] items-start gap-0">
                 {LANGKAH_STATUS.map((langkah, idx) => {
                     const aktif = idx === indeksSaatIni;
                     const selesai = indeksSaatIni > idx;
                     const isLast = idx === LANGKAH_STATUS.length - 1;
+                    const aktifDitolak = aktif && isDitolakAntara;
 
                     return (
                         <div key={idx} className="flex flex-1 flex-col items-center">
                             <div className="flex w-full items-center">
                                 {/* Garis kiri */}
                                 {idx > 0 && (
-                                    <div className={`h-0.5 flex-1 ${selesai || aktif ? 'bg-brand-500' : 'bg-line'}`} />
+                                    <div
+                                        className={`h-0.5 flex-1 ${
+                                            aktifDitolak
+                                                ? 'bg-rose-400'
+                                                : selesai || aktif
+                                                  ? 'bg-brand-500'
+                                                  : 'bg-line'
+                                        }`}
+                                    />
                                 )}
                                 {/* Lingkaran */}
-                                <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-all ${
-                                    aktif
-                                        ? 'border-brand-600 bg-brand-600 text-white shadow-md'
-                                        : selesai
-                                          ? 'border-brand-400 bg-brand-100 text-brand-700'
-                                          : 'border-line bg-white text-ink-400'
-                                }`}>
-                                    {selesai ? '✓' : idx + 1}
+                                <div
+                                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-all ${
+                                        aktifDitolak
+                                            ? 'border-rose-600 bg-rose-600 text-white shadow-md'
+                                            : aktif
+                                              ? 'border-brand-600 bg-brand-600 text-white shadow-md'
+                                              : selesai
+                                                ? 'border-brand-400 bg-brand-100 text-brand-700'
+                                                : 'border-line bg-white text-ink-400'
+                                    }`}
+                                >
+                                    {aktifDitolak ? '!' : selesai ? '✓' : idx + 1}
                                 </div>
                                 {/* Garis kanan */}
                                 {!isLast && (
                                     <div className={`h-0.5 flex-1 ${selesai ? 'bg-brand-500' : 'bg-line'}`} />
                                 )}
                             </div>
-                            <div className="mt-1.5 text-center">
-                                <p className={`text-[10px] font-semibold leading-tight ${aktif ? 'text-brand-700' : selesai ? 'text-brand-500' : 'text-ink-400'}`}>
+                            <div className="mt-1.5 px-1 text-center">
+                                <p
+                                    className={`text-[11px] font-semibold leading-tight ${
+                                        aktifDitolak
+                                            ? 'text-rose-700'
+                                            : aktif
+                                              ? 'text-brand-700'
+                                              : selesai
+                                                ? 'text-brand-600'
+                                                : 'text-ink-400'
+                                    }`}
+                                >
                                     {langkah.label}
+                                </p>
+                                <p className="mt-0.5 hidden text-[10px] text-ink-500 sm:block">
+                                    {aktifDitolak ? 'Ditolak / Revisi' : langkah.keterangan}
                                 </p>
                             </div>
                         </div>
@@ -136,12 +163,18 @@ function TabelItem({ pengajuan }) {
                                     )}
                                     {it.lokasi_ruangan && (
                                         <p className="text-[11px] text-ink-500 mt-1">
-                                            Ruangan: <span className="font-medium text-ink-700">{it.lokasi_ruangan}</span>
+                                            Ruangan: <span className="font-medium text-ink-900">{it.lokasi_ruangan}</span>
                                         </p>
                                     )}
                                 </td>
-                                <td className="py-3 px-3 text-xs text-ink-700 max-w-xs leading-relaxed">
-                                    <p className="whitespace-pre-wrap">{it.deskripsi_kerusakan || it.spesifikasi || '-'}</p>
+                                <td className="py-3 px-3 text-xs text-ink-600 max-w-xs leading-relaxed">
+                                    <p className="whitespace-pre-wrap text-ink-900">{it.deskripsi_kerusakan || it.spesifikasi || '-'}</p>
+                                    {it.hasil_pemeriksaan && (
+                                        <div className="mt-2 rounded border border-line bg-surface p-2 text-[11px] text-ink-600">
+                                            <span className="font-semibold text-ink-900">Pemeriksaan teknisi: </span>
+                                            {it.hasil_pemeriksaan}
+                                        </div>
+                                    )}
                                 </td>
                                 <td className="py-3 px-3">
                                     <Badge
@@ -177,12 +210,20 @@ function TabelItem({ pengajuan }) {
                                     <StatusPerbaikanBadge status={it.status_perbaikan} />
                                     {it.teknisi_nama && (
                                         <p className="text-[11px] text-ink-500 mt-1">
-                                            Teknisi: <span className="font-medium text-ink-800">{it.teknisi_nama}</span>
+                                            Teknisi: <span className="font-medium text-ink-900">{it.teknisi_nama}</span>
+                                        </p>
+                                    )}
+                                    {(it.biaya_aktual > 0 || it.estimasi_biaya > 0) && (
+                                        <p className="text-[11px] text-ink-600 mt-1">
+                                            {it.biaya_aktual > 0 ? 'Biaya aktual: ' : 'Estimasi biaya: '}
+                                            <span className="font-semibold text-ink-900">
+                                                {formatRupiah(it.biaya_aktual > 0 ? it.biaya_aktual : it.estimasi_biaya)}
+                                            </span>
                                         </p>
                                     )}
                                     {it.hasil_perbaikan && (
-                                        <div className="mt-1.5 text-[11px] text-sukses-800 bg-sukses-50 rounded p-1.5 max-w-xs text-left border border-sukses-200">
-                                            <span className="font-semibold block text-[10px] uppercase text-sukses-700">Tindakan:</span>
+                                        <div className="mt-1.5 text-[11px] text-emerald-900 bg-emerald-50 rounded p-2 max-w-xs text-left border border-emerald-200">
+                                            <span className="font-semibold block text-[10px] uppercase text-emerald-700">Tindakan perbaikan:</span>
                                             {it.hasil_perbaikan}
                                         </div>
                                     )}
@@ -259,7 +300,7 @@ function StatusPerbaikanBadge({ status }) {
         menunggu: { label: 'Menunggu', nada: 'netral' },
         diperiksa: { label: 'Diperiksa', nada: 'peringatan' },
         disetujui: { label: 'Disetujui', nada: 'info' },
-        dalam_perbaikan: { label: 'Dikerjakan', nada: 'info' },
+        dalam_perbaikan: { label: 'Dalam Perbaikan', nada: 'info' },
         selesai: { label: 'Selesai', nada: 'sukses' },
         ditolak: { label: 'Ditolak', nada: 'bahaya' },
     };
@@ -315,7 +356,14 @@ export default function Show({ pengajuan, modePegawai = false }) {
     };
 
     const timelineItems = pengajuan.riwayat.map((r) => {
-        const isSelesai = ['disetujui_pimpinan', 'selesai'].includes(r.status_baru);
+        const isSelesai = [
+            'disetujui_dekan',
+            'disetujui_wadek2',
+            'diteruskan_kasi',
+            'disetujui_kadep',
+            'disetujui_pimpinan',
+            'selesai',
+        ].includes(r.status_baru);
 
         return {
             ikon: isSelesai ? 'selesai' : 'jadwal',
@@ -324,6 +372,61 @@ export default function Show({ pengajuan, modePegawai = false }) {
             waktu: r.waktu,
         };
     });
+
+    const catatanTahap = [
+        { tahap: 'Dekan (Pimpinan 1)', catatan: pengajuan.catatan_dekan, status: pengajuan.status === 'ditolak_dekan' ? 'bahaya' : 'info' },
+        { tahap: 'Wakil Dekan II (Pimpinan 2)', catatan: pengajuan.catatan_wadek2, status: pengajuan.status === 'ditolak_wadek2' ? 'peringatan' : 'info' },
+        { tahap: 'Kepala Kantor', catatan: pengajuan.catatan_kepala_kantor, status: pengajuan.status === 'ditolak' ? 'bahaya' : 'info' },
+        { tahap: 'Kasi Aset', catatan: pengajuan.catatan_kasi_aset, status: 'sukses' },
+    ].filter((c) => Boolean(c.catatan));
+
+    const bannerStatusMap = {
+        diajukan: {
+            nada: 'peringatan',
+            pesan: 'Pengajuan telah masuk ke Dekan (Pimpinan 1) dan sedang menunggu persetujuan tahap pertama.',
+        },
+        disetujui_dekan: {
+            nada: 'info',
+            pesan: 'Pengajuan telah disetujui oleh Dekan dan diteruskan kepada Wakil Dekan II untuk verifikasi tahap kedua.',
+        },
+        ditolak_dekan: {
+            nada: 'bahaya',
+            pesan: 'Pengajuan ditolak oleh Dekan dan diteruskan ke Wakil Dekan II untuk verifikasi sebelum konfirmasi Kepala Kantor.',
+        },
+        disetujui_wadek2: {
+            nada: 'info',
+            pesan: 'Pengajuan telah diterima oleh Wakil Dekan II dan sedang menunggu konfirmasi Kepala Kantor.',
+        },
+        ditolak_wadek2: {
+            nada: 'peringatan',
+            pesan: 'Pengajuan ditolak / diminta revisi oleh Wakil Dekan II dan sedang menunggu konfirmasi Kepala Kantor untuk dikembalikan atau ditolak.',
+        },
+        diteruskan_kasi: {
+            nada: 'info',
+            pesan: 'Pengajuan telah dikonfirmasi oleh Kepala Kantor dan sedang menunggu disposisi Kasi Aset ke Operator.',
+        },
+        disetujui_kadep: {
+            nada: 'info',
+            pesan: 'Pengajuan telah direkomendasikan oleh Kepala Kantor.',
+        },
+        disetujui_pimpinan: {
+            nada: 'sukses',
+            pesan: 'Pengajuan telah didisposisikan oleh Kasi Aset ke Operator Aset Fakultas untuk segera dieksekusi.',
+        },
+        diproses: {
+            nada: 'info',
+            pesan: 'Pengajuan telah disetujui dan saat ini sedang dalam tahap eksekusi oleh Operator Aset / penugasan Teknisi Fakultas.',
+        },
+        selesai: {
+            nada: 'sukses',
+            pesan: 'Pengajuan ini telah selesai diproses dan ditindaklanjuti sepenuhnya.',
+        },
+        ditolak: {
+            nada: 'bahaya',
+            pesan: 'Pengajuan ini ditolak dan telah dikonfirmasi oleh Kepala Kantor. Lihat catatan alasan penolakan pada ringkasan catatan atau riwayat status.',
+        },
+    };
+    const bannerStatus = bannerStatusMap[pengajuan.status] ?? null;
 
     const judulItem = {
         pengadaan: 'Rincian kebutuhan aset',
@@ -383,61 +486,69 @@ export default function Show({ pengajuan, modePegawai = false }) {
             )}
 
             {pengajuan.status === 'draft' && modePegawai && (
-                <div className="mb-6 rounded-kartu border border-info-200 bg-info-50 p-4">
-                    <p className="font-semibold text-info-900">
+                <div className="mb-6 rounded-kartu border border-sky-200 bg-sky-50 p-4">
+                    <p className="font-semibold text-sky-900">
                         Usulan Anda Sedang Ditampung oleh Kepala Unit / Departemen
                     </p>
-                    <p className="mt-1 text-xs text-info-800">
-                        Usulan ini telah masuk ke meja Kepala Unit untuk ditinjau, dilengkapi berkas RAB/surat pengantar unit, dan diajukan secara resmi ke tingkat Fakultas.
+                    <p className="mt-1 text-xs text-sky-800">
+                        Usulan ini telah masuk ke meja Kepala Unit untuk ditinjau, dilengkapi berkas lampiran unit, dan diajukan secara resmi ke Dekan.
                     </p>
                 </div>
             )}
 
             {pengajuan.status === 'draft' && !modePegawai && (
-                <div className="mb-6 rounded-kartu border border-warn-700/20 bg-warn-50 p-4">
+                <div className="mb-6 rounded-kartu border border-amber-200 bg-amber-50 p-4">
                     {pengajuan.is_revisi ? (
                         <div className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div>
-                                    <p className="text-base font-bold text-warn-800">
+                                    <p className="text-base font-bold text-amber-900">
                                         Pengajuan Ini Perlu Revisi
                                     </p>
                                     <p className="text-xs text-ink-600">
-                                        Pemeriksa telah mengembalikan usulan ini untuk diperbaiki sebelum diproses kembali.
+                                        Kepala Kantor telah mengembalikan usulan ini untuk diperbaiki sebelum diajukan kembali ke Dekan.
                                     </p>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <TombolLink
-                                        href={route('pemohon.pengajuan.edit', pengajuan.id_pengajuan)}
-                                        varian="sekunder"
-                                    >
-                                        Edit pengajuan
-                                    </TombolLink>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {pengajuan.jenis_pengajuan !== 'perbaikan' && (
+                                        <TombolLink
+                                            href={route('pemohon.pengajuan.edit', pengajuan.id_pengajuan)}
+                                            varian="sekunder"
+                                        >
+                                            Edit pengajuan
+                                        </TombolLink>
+                                    )}
                                     <PrimaryButton
                                         type="button"
                                         disabled={belumAdaDokumen}
                                         onClick={() => setDialogKirim(true)}
                                         title={belumAdaDokumen ? 'Unggah berkas dokumen lampiran terlebih dahulu melalui Edit pengajuan' : undefined}
                                     >
-                                        Kirim ulang pengajuan
+                                        Kirim ulang ke Dekan
                                     </PrimaryButton>
                                 </div>
                             </div>
 
                             {pengajuan.catatan_revisi_terakhir && (
-                                <div className="rounded-lg border border-warn-200 bg-white p-3.5 text-xs text-ink-900 shadow-sm">
-                                    <p className="font-semibold text-warn-800">
+                                <div className="rounded-lg border border-amber-200 bg-white p-3.5 text-xs text-ink-900 shadow-sm">
+                                    <p className="font-semibold text-amber-900">
                                         Catatan perbaikan dari pemeriksa:
                                     </p>
-                                    <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-700">
+                                    <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-600">
                                         {pengajuan.catatan_revisi_terakhir}
                                     </p>
                                 </div>
                             )}
 
                             {belumAdaDokumen && (
-                                <div className="rounded-lg border border-bahaya-200 bg-bahaya-50/80 p-3 text-xs text-bahaya-800">
-                                    <strong>Peringatan Dokumen Wajib:</strong> {pengajuan.jenis_pengajuan === 'penghapusan' ? 'Dokumen foto fisik atau surat usulan penghapusan belum dilampirkan.' : pengajuan.jenis_pengajuan === 'mutasi' ? 'Dokumen persetujuan penerima atau pendukung mutasi belum dilampirkan.' : 'Dokumen permohonan atau RAB belum dilampirkan.'} Anda wajib melampirkan minimal satu berkas dokumen sebelum dapat mengirim ulang usulan ini. Silakan klik tombol <strong>Edit pengajuan</strong> untuk mengunggah berkas.
+                                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                                    <strong>Peringatan Dokumen Wajib:</strong>{' '}
+                                    {['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan)
+                                        ? 'Dokumen foto fisik atau surat usulan pengembalian aset belum dilampirkan.'
+                                        : pengajuan.jenis_pengajuan === 'mutasi'
+                                          ? 'Dokumen persetujuan penerima atau pendukung mutasi belum dilampirkan.'
+                                          : 'Dokumen permohonan atau RAB belum dilampirkan.'}{' '}
+                                    Anda wajib melampirkan minimal satu berkas dokumen sebelum dapat mengirim ulang usulan ini. Silakan klik tombol <strong>Edit pengajuan</strong> untuk mengunggah berkas.
                                 </div>
                             )}
                         </div>
@@ -445,14 +556,14 @@ export default function Show({ pengajuan, modePegawai = false }) {
                         <div className="space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-4">
                                 <div>
-                                    <p className="font-semibold text-warn-700">
+                                    <p className="font-semibold text-amber-900">
                                         Ditampung Kepala Unit (Draf Pengajuan Unit)
                                     </p>
                                     <p className="text-xs text-ink-600">
-                                        Usulan ini sedang ditampung di tingkat Unit/Departemen. Sebagai Kepala Unit, Anda dapat mengedit rincian atau melengkapi dokumen sebelum mengajukannya secara resmi ke tingkat Fakultas.
+                                        Usulan ini sedang ditampung di tingkat Unit/Departemen. Sebagai Kepala Unit, Anda dapat mengedit rincian atau melengkapi dokumen sebelum mengajukannya ke Dekan.
                                     </p>
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                     {pengajuan.jenis_pengajuan !== 'perbaikan' && (
                                         <TombolLink
                                             href={route('pemohon.pengajuan.edit', pengajuan.id_pengajuan)}
@@ -473,8 +584,14 @@ export default function Show({ pengajuan, modePegawai = false }) {
                             </div>
 
                             {belumAdaDokumen && (
-                                <div className="rounded-lg border border-bahaya-200 bg-bahaya-50/80 p-3 text-xs text-bahaya-800">
-                                    <strong>Peringatan Dokumen Wajib:</strong> {pengajuan.jenis_pengajuan === 'penghapusan' ? 'Dokumen foto fisik atau surat usulan penghapusan belum dilampirkan.' : pengajuan.jenis_pengajuan === 'mutasi' ? 'Dokumen persetujuan penerima atau pendukung mutasi belum dilampirkan.' : 'Dokumen permohonan atau RAB belum dilampirkan.'} Anda wajib melampirkan minimal satu berkas dokumen sebelum dapat mengirimkan usulan ini ke antrean verifikasi. Silakan klik tombol <strong>Edit pengajuan</strong> untuk mengunggah berkas.
+                                <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                                    <strong>Peringatan Dokumen Wajib:</strong>{' '}
+                                    {['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan)
+                                        ? 'Dokumen foto fisik atau surat usulan pengembalian aset belum dilampirkan.'
+                                        : pengajuan.jenis_pengajuan === 'mutasi'
+                                          ? 'Dokumen persetujuan penerima atau pendukung mutasi belum dilampirkan.'
+                                          : 'Dokumen permohonan atau RAB belum dilampirkan.'}{' '}
+                                    Anda wajib melampirkan minimal satu berkas dokumen sebelum dapat mengirimkan usulan ini ke Dekan. Silakan klik tombol <strong>Edit pengajuan</strong> untuk mengunggah berkas.
                                 </div>
                             )}
                         </div>
@@ -482,17 +599,11 @@ export default function Show({ pengajuan, modePegawai = false }) {
                 </div>
             )}
 
-            {/* Alert status ditolak/diproses/selesai */}
-            {['ditolak', 'diproses', 'selesai'].includes(pengajuan.status) && (
+            {/* Alert Status Terkini */}
+            {bannerStatus && (
                 <div className="mb-6">
-                    <Alert nada={
-                        pengajuan.status === 'ditolak' ? 'bahaya'
-                        : pengajuan.status === 'selesai' ? 'sukses'
-                        : 'info'
-                    }>
-                        {pengajuan.status === 'ditolak' && 'Pengajuan ini telah ditolak oleh Pimpinan. Lihat catatan alasan penolakan di riwayat status di bawah.'}
-                        {pengajuan.status === 'diproses' && 'Pengajuan telah disetujui dan saat ini sedang dalam tahap pemrosesan oleh Operator Aset (penugasan teknisi/vendor).'}
-                        {pengajuan.status === 'selesai' && 'Pengajuan ini telah selesai diproses sepenuhnya.'}
+                    <Alert nada={bannerStatus.nada}>
+                        {bannerStatus.pesan}
                     </Alert>
                 </div>
             )}
@@ -705,36 +816,90 @@ export default function Show({ pengajuan, modePegawai = false }) {
                                     </p>
                                 ) : (
                                     <ul className="divide-y divide-line rounded-lg border border-line bg-white">
-                                        {pengajuan.dokumen.map((doc) => (
-                                            <li
-                                                key={doc.id_dokumen}
-                                                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    <Badge nada="info" className="uppercase">
-                                                        {doc.nama_file.split('.').pop()}
-                                                    </Badge>
-                                                    <span className="font-medium text-ink-900">
-                                                        {doc.nama_file}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center gap-3">
-                                                    <span className="text-xs text-ink-500">
-                                                        {doc.tanggal_unggah}
-                                                    </span>
-                                                    <a
-                                                        href={doc.url}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="text-xs font-semibold text-brand-600 hover:underline"
-                                                    >
-                                                        Unduh / Buka berkas ↗
-                                                    </a>
-                                                </div>
-                                            </li>
-                                        ))}
+                                        {pengajuan.dokumen.map((doc) => {
+                                            const ext = (doc.nama_file.split('.').pop() || '').toLowerCase();
+                                            const isGambar = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext);
+
+                                            return (
+                                                <li
+                                                    key={doc.id_dokumen}
+                                                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        {isGambar ? (
+                                                            <a
+                                                                href={doc.url}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="shrink-0 group"
+                                                            >
+                                                                <img
+                                                                    src={doc.url}
+                                                                    alt={doc.nama_file}
+                                                                    className="h-12 w-12 rounded border border-line object-cover group-hover:opacity-90"
+                                                                />
+                                                            </a>
+                                                        ) : (
+                                                            <Badge nada="info" className="uppercase">
+                                                                {ext}
+                                                            </Badge>
+                                                        )}
+                                                        <div>
+                                                            <span className="font-medium text-ink-900 block">
+                                                                {doc.nama_file}
+                                                            </span>
+                                                            {isGambar && (
+                                                                <span className="text-[11px] text-ink-500">
+                                                                    Lampiran gambar ({ext.toUpperCase()})
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-3">
+                                                        <span className="text-xs text-ink-500">
+                                                            {doc.tanggal_unggah}
+                                                        </span>
+                                                        <a
+                                                            href={doc.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="text-xs font-semibold text-brand-600 hover:underline"
+                                                        >
+                                                            {isGambar ? 'Lihat foto ↗' : 'Unduh / Buka berkas ↗'}
+                                                        </a>
+                                                    </div>
+                                                </li>
+                                            );
+                                        })}
                                     </ul>
                                 )}
+                            </IsiKartu>
+                        </Card>
+                    )}
+                    {/* 4. Catatan Persetujuan & Verifikasi Berjenjang */}
+                    {catatanTahap.length > 0 && (
+                        <Card
+                            judul="Catatan persetujuan & verifikasi"
+                            deskripsi="Ringkasan keputusan dan arahan dari pejabat terkait."
+                        >
+                            <IsiKartu className="space-y-3">
+                                {catatanTahap.map((item) => (
+                                    <div
+                                        key={item.tahap}
+                                        className={`rounded-lg border p-3.5 text-xs leading-relaxed ${
+                                            item.status === 'bahaya'
+                                                ? 'border-rose-200 bg-rose-50 text-rose-900'
+                                                : item.status === 'peringatan'
+                                                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                                                  : item.status === 'sukses'
+                                                    ? 'border-brand-200 bg-brand-50 text-brand-900'
+                                                    : 'border-line bg-surface text-ink-900'
+                                        }`}
+                                    >
+                                        <p className="font-semibold">{item.tahap}</p>
+                                        <p className="mt-1 whitespace-pre-wrap">{item.catatan}</p>
+                                    </div>
+                                ))}
                             </IsiKartu>
                         </Card>
                     )}
@@ -747,9 +912,9 @@ export default function Show({ pengajuan, modePegawai = false }) {
                         judul={
                             pengajuan.jenis_pengajuan === 'mutasi'
                                 ? 'Ringkasan mutasi'
-                                : pengajuan.jenis_pengajuan === 'penghapusan'
-                                ? 'Ringkasan penghapusan'
-                                : 'Ringkasan usulan'
+                                : ['penghapusan', 'pengembalian'].includes(pengajuan.jenis_pengajuan)
+                                  ? 'Ringkasan pengembalian aset'
+                                  : 'Ringkasan usulan'
                         }
                     >
                         <IsiKartu className="space-y-3">
@@ -765,14 +930,14 @@ export default function Show({ pengajuan, modePegawai = false }) {
                                     </div>
                                     <div className="border-t border-line/60 pt-2 text-xs">
                                         <span className="text-ink-500">Jenis Mutasi:</span>
-                                        <p className="font-semibold text-ink-800 mt-0.5">
+                                        <p className="font-semibold text-ink-900 mt-0.5">
                                             {pengajuan.mutasi_meta?.jenis_mutasi || 'Antarruangan dalam fakultas'}
                                         </p>
                                     </div>
                                     {pengajuan.mutasi_meta?.tanggal_mutasi && pengajuan.mutasi_meta.tanggal_mutasi !== '-' && (
                                         <div className="border-t border-line/60 pt-2 text-xs">
                                             <span className="text-ink-500">Usulan Pemindahan:</span>
-                                            <p className="font-medium text-ink-800 mt-0.5">
+                                            <p className="font-medium text-ink-900 mt-0.5">
                                                 {pengajuan.mutasi_meta.tanggal_mutasi}
                                             </p>
                                         </div>
@@ -792,15 +957,15 @@ export default function Show({ pengajuan, modePegawai = false }) {
                                         </p>
                                     </div>
                                     <div className="border-t border-line/60 pt-2 text-xs">
-                                        <span className="text-ink-500">Dasar Usulan Penghapusan:</span>
-                                        <p className="font-semibold text-ink-800 mt-0.5">
+                                        <span className="text-ink-500">Dasar Usulan Pengembalian:</span>
+                                        <p className="font-semibold text-ink-900 mt-0.5">
                                             {dasarUsulan}
                                         </p>
                                     </div>
                                     {alasanPenghapusan && alasanPenghapusan !== '-' && (
                                         <div className="border-t border-line/60 pt-2 text-xs">
                                             <span className="text-ink-500">Alasan & Kondisi:</span>
-                                            <p className="text-ink-700 mt-0.5 leading-relaxed">
+                                            <p className="text-ink-600 mt-0.5 leading-relaxed">
                                                 {alasanPenghapusan}
                                             </p>
                                         </div>

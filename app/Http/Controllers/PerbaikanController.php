@@ -22,6 +22,15 @@ use Inertia\Response;
 class PerbaikanController extends Controller
 {
     /**
+     * Status pengajuan yang sudah melewati persetujuan pimpinan & konfirmasi Kepala Kantor
+     * sehingga item perbaikannya siap ditugaskan (baik sebelum maupun saat sebagian item diproses).
+     */
+    private const STATUS_PENGAJUAN_SIAP_EKSEKUSI = [
+        'diteruskan_kasi',
+        'disetujui_pimpinan',
+        'diproses',
+    ];
+    /**
      * Tampilan form pengajuan perbaikan untuk peran Pemohon (/pemohon/pengajuan/perbaikan)
      */
     public function pengajuanPemohon(Request $request): Response
@@ -292,12 +301,12 @@ class PerbaikanController extends Controller
 
         // Filter tab
         if ($tab === 'antrean') {
-            // Sudah disetujui pimpinan / siap ditugaskan (termasuk yang siap dieksekusi Kasi Aset)
+            // Sudah disetujui pimpinan / siap ditugaskan (termasuk sisa item pada pengajuan yang sedang diproses)
             $query->where(function ($q) {
                 $q->where('status_perbaikan', 'disetujui')
                     ->orWhere(function ($q2) {
                         $q2->where('status_perbaikan', 'menunggu')
-                            ->whereHas('pengajuan', fn ($qp) => $qp->where('status', 'diteruskan_kasi'));
+                            ->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', self::STATUS_PENGAJUAN_SIAP_EKSEKUSI));
                     });
             });
         } elseif ($tab === 'proses') {
@@ -359,7 +368,7 @@ class PerbaikanController extends Controller
                     'merek_tipe' => $item->aset?->merek_tipe ?? '-',
                     'kondisi_aset' => $item->aset?->kondisi ?? '-',
                     'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
-                    'foto_url' => $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null,
+                    'foto_url' => $item->foto_kerusakan_path ? route('perbaikan.foto', $item->id_item_perbaikan, false) : null,
                     'estimasi_biaya' => (float) ($item->estimasi_biaya ?? 0),
                     'biaya_aktual' => (float) ($item->biaya_aktual ?? 0),
                     'perlu_vendor' => (bool) $item->perlu_vendor,
@@ -367,7 +376,7 @@ class PerbaikanController extends Controller
                     'status_perbaikan' => $item->status_perbaikan,
                     'status_label' => $labelStatus,
                     'status_nada' => $nadaStatus,
-                    'bisa_ditugaskan' => $item->status_perbaikan === 'disetujui',
+                    'bisa_ditugaskan' => $this->itemBisaDitugaskan($item),
                     'bisa_diselesaikan_operator' => false,
                     'hasil_pemeriksaan' => $item->hasil_pemeriksaan,
                     'hasil_perbaikan' => $item->hasil_perbaikan,
@@ -404,10 +413,8 @@ class PerbaikanController extends Controller
     public function tugaskanTeknisi(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
         $itemPerbaikan->loadMissing('pengajuan');
-        $bisaDitugaskan = $itemPerbaikan->status_perbaikan === 'disetujui'
-            || ($itemPerbaikan->status_perbaikan === 'menunggu' && $itemPerbaikan->pengajuan?->status === 'diteruskan_kasi');
 
-        if (! $bisaDitugaskan) {
+        if (! $this->itemBisaDitugaskan($itemPerbaikan)) {
             abort(422, 'Item perbaikan belum berstatus disetujui untuk ditugaskan.');
         }
 
@@ -535,7 +542,12 @@ class PerbaikanController extends Controller
             ]);
 
             $pengajuan = $itemPerbaikan->pengajuan;
-            $pengajuan->update(['status' => 'selesai']);
+            $masihAdaBelumSelesai = $pengajuan->itemPerbaikan()
+                ->where('id_item_perbaikan', '!=', $itemPerbaikan->id_item_perbaikan)
+                ->where('status_perbaikan', '!=', 'selesai')
+                ->exists();
+            $statusPengajuanBaru = $masihAdaBelumSelesai ? 'diproses' : 'selesai';
+            $pengajuan->update(['status' => $statusPengajuanBaru]);
 
             $itemPerbaikan->aset()->update([
                 'kondisi' => $kondisiAkhir,
@@ -555,8 +567,9 @@ class PerbaikanController extends Controller
             RiwayatStatusPengajuan::query()->create([
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_pengguna' => $request->user()->id_pengguna,
-                'status_baru' => 'selesai',
-                'catatan' => "Perbaikan oleh vendor ({$namaVendor}) selesai dicatat Operator. Kondisi akhir aset: {$labelKondisi}. Tindakan: {$validated['hasil_perbaikan']}",
+                'status_baru' => $statusPengajuanBaru,
+                'catatan' => "Perbaikan oleh vendor ({$namaVendor}) selesai dicatat Operator. Kondisi akhir aset: {$labelKondisi}. Tindakan: {$validated['hasil_perbaikan']}"
+                    . ($masihAdaBelumSelesai ? ' Menunggu penyelesaian barang lainnya.' : ''),
                 'waktu' => now(),
             ]);
 
@@ -599,5 +612,17 @@ class PerbaikanController extends Controller
         }
 
         return $nomorPengajuan;
+    }
+
+    /**
+     * Tentukan apakah item perbaikan sudah memenuhi syarat untuk ditugaskan.
+     */
+    private function itemBisaDitugaskan(ItemPerbaikan $item): bool
+    {
+        return $item->status_perbaikan === 'disetujui'
+            || (
+                $item->status_perbaikan === 'menunggu'
+                && in_array($item->pengajuan?->status, self::STATUS_PENGAJUAN_SIAP_EKSEKUSI, true)
+            );
     }
 }

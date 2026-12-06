@@ -213,7 +213,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </div>
                         <div>
                             <p className="text-sm font-semibold text-ink-900">3. Kirim Usulan</p>
-                            <p className="text-xs text-ink-500">Pemeriksaan berjenjang & SK Rektor</p>
+                            <p className="text-xs text-ink-500">Dekan, Wadek II, Kakan & Kasi Aset</p>
                         </div>
                     </div>
                 </div>
@@ -498,13 +498,13 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                 </div>
                             )}
 
-                            {/* Blok Rekomendasi Teknisi */}
-                            <div className="rounded-lg border border-line bg-surface/70 p-3.5 text-xs text-ink-700">
+                            {/* Blok Catatan Tindak Lanjut */}
+                            <div className="rounded-lg border border-line bg-surface/70 p-3.5 text-xs text-ink-600">
                                 <p className="font-semibold text-ink-900">
-                                    ℹ Rekomendasi Tim Teknisi / Peneliti:
+                                    ℹ Penentuan Jalur Tindak Lanjut Aset:
                                 </p>
                                 <p className="mt-1 text-ink-600 leading-relaxed">
-                                    Penilaian teknis resmi dan kajian penghapusan aset akan dilakukan oleh Tim Peneliti Fakultas pada tahap pemeriksaan berkas oleh Operator Aset.
+                                    Setelah usulan pengembalian disetujui Dekan, diverifikasi Wakil Dekan II, dikonfirmasi Kepala Kantor, dan didisposisikan oleh Kasi Aset, Operator Aset akan menentukan tindak lanjut aset (disimpan di gudang, diperbaiki Fakultas, sharing internal, hibah luar, dilelang, atau dihapuskan).
                                 </p>
                             </div>
                         </IsiKartu>
@@ -534,7 +534,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                 disabled={processing}
                                 onClick={() => kirimFormulir('diajukan')}
                             >
-                                {processing && aksiAktif === 'diajukan' ? 'Memproses...' : 'Kirim usulan pemeriksaan'}
+                                {processing && aksiAktif === 'diajukan' ? 'Memproses...' : 'Kirim pengembalian ke Dekan'}
                             </PrimaryButton>
                         </div>
                     </div>
@@ -543,11 +543,11 @@ export default function Create({ pemohon, daftarAset = [] }) {
                 {/* Kolom Kanan: Ringkasan & Alur (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
                     {/* Kotak Peringatan Status Aset */}
-                    <div className="rounded-kartu border border-warn-300 bg-warn-50 p-4 text-xs text-warn-900 leading-relaxed shadow-sm">
-                        <p className="font-bold text-warn-800 flex items-center gap-1.5 mb-1.5">
-                            <span>⚠</span> Perhatian Prosedur Penghapusan
+                    <div className="rounded-kartu border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 leading-relaxed shadow-sm">
+                        <p className="font-bold text-amber-900 flex items-center gap-1.5 mb-1.5">
+                            <span>⚠</span> Perhatian Prosedur Pengembalian Aset
                         </p>
-                        Usulan ini tidak berarti aset telah otomatis dihapus dari master data. Aset fisik tetap harus disimpan, dirawat, dan diamankan di ruangan sampai keputusan resmi Rektorat serta berita acara pelaksanaan fisik tersedia.
+                        Usulan ini tidak langsung menghapus aset dari master data. Aset fisik tetap harus disimpan dan diamankan di unit sampai persetujuan Fakultas selesai dan berita acara serah terima/tindak lanjut ditetapkan.
                     </div>
 
                     {/* Ringkasan Usulan */}
@@ -576,8 +576,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Alur Persetujuan Penghapusan */}
-                    <Card judul="Alur penghapusan aset">
+                    {/* Alur Persetujuan Pengembalian */}
+                    <Card judul="Alur pengembalian aset">
                         <IsiKartu className="space-y-3 text-xs">
                             <div className="space-y-2.5">
                                 <div className="flex items-start gap-2.5">
@@ -585,8 +585,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                         1
                                     </span>
                                     <div>
-                                        <p className="font-semibold text-ink-900">Pemeriksaan & Kajian</p>
-                                        <p className="text-[11px] text-ink-500">Operator Aset & Kepala Kantor memeriksa fisik dan berkas usulan.</p>
+                                        <p className="font-semibold text-ink-900">Persetujuan Dekan & Verifikasi Wadek II</p>
+                                        <p className="text-[11px] text-ink-500">Usulan dikirim ke Dekan lalu diverifikasi Wakil Dekan II.</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-2.5">
@@ -594,8 +594,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                         2
                                     </span>
                                     <div>
-                                        <p className="font-semibold text-ink-900">Persetujuan Pimpinan</p>
-                                        <p className="text-[11px] text-ink-500">Dekan / Wakil Dekan menyetujui usulan untuk diteruskan ke Rektorat.</p>
+                                        <p className="font-semibold text-ink-900">Konfirmasi Kakan & Disposisi Kasi Aset</p>
+                                        <p className="text-[11px] text-ink-500">Kepala Kantor mengonfirmasi dan Kasi Aset mendisposisikan ke Operator.</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-2.5">
@@ -603,8 +603,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                         3
                                     </span>
                                     <div>
-                                        <p className="font-semibold text-ink-900">Pelaksanaan 3 Jalur</p>
-                                        <p className="text-[11px] text-ink-500">Eksekusi via Sharing Internal, Hibah Luar, atau Penjualan/Lelang oleh Operator.</p>
+                                        <p className="font-semibold text-ink-900">Penentuan Tindak Lanjut Operator</p>
+                                        <p className="text-[11px] text-ink-500">Disimpan di gudang, diperbaiki Fakultas, sharing internal, hibah, lelang, atau dihapuskan.</p>
                                     </div>
                                 </div>
                             </div>
@@ -635,12 +635,12 @@ export default function Create({ pemohon, daftarAset = [] }) {
             >
                 <div className="p-6">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bahaya-100 text-bahaya-600 font-bold">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 font-bold">
                             !
                         </div>
                         <div>
                             <h3 className="text-base font-bold text-ink-900">
-                                Data usulan penghapusan belum lengkap
+                                Data usulan pengembalian belum lengkap
                             </h3>
                             <p className="text-xs text-ink-500">
                                 Harap lengkapi isian berikut sebelum mengirimkan usulan:
@@ -648,7 +648,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </div>
                     </div>
 
-                    <div className="mt-4 rounded-lg border border-bahaya-200 bg-bahaya-50/50 p-3 text-xs text-bahaya-800">
+                    <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                         <ul className="list-inside list-disc space-y-1">
                             {daftarError.map((err, i) => (
                                 <li key={i}>{err}</li>

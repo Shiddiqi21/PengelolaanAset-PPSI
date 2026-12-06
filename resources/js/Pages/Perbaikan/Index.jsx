@@ -208,7 +208,7 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                             aktif: tabAktif === 'antrean',
                         },
                         {
-                            label: 'Sedang dikerjakan',
+                            label: 'Dalam Perbaikan',
                             href: route('perbaikan.index', { tab: 'proses', ...(q ? { q } : {}) }),
                             aktif: tabAktif === 'proses',
                         },

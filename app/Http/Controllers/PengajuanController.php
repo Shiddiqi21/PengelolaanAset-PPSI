@@ -1606,27 +1606,106 @@ class PengajuanController extends Controller
     }
 
     /**
-     * Unduh atau pratinjau berkas dokumen lampiran pengajuan.
+     * Cek apakah pengguna berhak mengakses lampiran/foto milik suatu pengajuan.
      */
-    public function unduhDokumen(Request $request, Dokumen $dokumen): BinaryFileResponse|StreamedResponse
-    {
-        $user = $request->user();
+    protected function berhakAksesLampiranPengajuan(
+        User $user,
+        ?Pengajuan $pengajuan,
+        ?int $idPengunggah = null,
+        ?int $idTeknisi = null,
+        bool $izinkanSemuaTeknisi = false
+    ): bool {
+        if ($idPengunggah !== null && $idPengunggah === (int) $user->id_pengguna) {
+            return true;
+        }
 
-        // Verifikasi hak akses pengguna terhadap dokumen
-        $pengajuan = $dokumen->pengajuan;
-        $isPengunggah = $dokumen->id_pengunggah === $user->id_pengguna;
-        $isPemohon = $pengajuan && $pengajuan->id_pemohon === $user->id_pengguna;
-        $hasRole = $user->hasAnyRole(
+        if ($idTeknisi !== null && $idTeknisi === (int) $user->id_pengguna) {
+            return true;
+        }
+
+        if ($pengajuan && (int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
+            return true;
+        }
+
+        if ($pengajuan && $user->hasRole('pemohon') && $this->berhakAksesKepalaUnit($user, $pengajuan)) {
+            return true;
+        }
+
+        if (
+            $pengajuan
+            && $user->hasRole('pegawai')
+            && $pengajuan->riwayatStatus()->where('id_pengguna', $user->id_pengguna)->exists()
+        ) {
+            return true;
+        }
+
+        $roles = [
             'operator',
             'kasi-aset',
             'kepala-kantor',
             'pimpinan',
             'pimpinan1',
             'pimpinan2',
-            'teknisi'
+        ];
+
+        if ($izinkanSemuaTeknisi) {
+            $roles[] = 'teknisi';
+        }
+
+        return $user->hasAnyRole(...$roles);
+    }
+
+    /**
+     * Tampilkan pratinjau foto kerusakan item perbaikan secara aman (terotorisasi).
+     */
+    public function lihatFotoPerbaikan(Request $request, ItemPerbaikan $itemPerbaikan): BinaryFileResponse|StreamedResponse
+    {
+        $user = $request->user();
+        $pengajuan = $itemPerbaikan->pengajuan;
+
+        $berhak = $this->berhakAksesLampiranPengajuan(
+            user: $user,
+            pengajuan: $pengajuan,
+            idTeknisi: $itemPerbaikan->id_teknisi ? (int) $itemPerbaikan->id_teknisi : null,
         );
 
-        if (! $isPengunggah && ! $isPemohon && ! $hasRole) {
+        if (! $berhak) {
+            abort(403, 'Anda tidak memiliki hak akses untuk membuka foto ini.');
+        }
+
+        $path = $itemPerbaikan->foto_kerusakan_path;
+        $disk = Storage::disk('public');
+
+        if (! $path || ! $disk->exists($path)) {
+            abort(404, 'Berkas foto kerusakan tidak ditemukan di penyimpanan server.');
+        }
+
+        $fullPath = $disk->path($path);
+        $mimeType = $disk->mimeType($path) ?: 'application/octet-stream';
+        $namaFile = basename($path);
+
+        return response()->file($fullPath, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="' . addslashes($namaFile) . '"',
+        ]);
+    }
+
+    /**
+     * Unduh atau pratinjau berkas dokumen lampiran pengajuan.
+     */
+    public function unduhDokumen(Request $request, Dokumen $dokumen): BinaryFileResponse|StreamedResponse
+    {
+        $user = $request->user();
+        $pengajuan = $dokumen->pengajuan;
+
+        $berhak = $this->berhakAksesLampiranPengajuan(
+            user: $user,
+            pengajuan: $pengajuan,
+            idPengunggah: $dokumen->id_pengunggah ? (int) $dokumen->id_pengunggah : null,
+            izinkanSemuaTeknisi: true,
+        );
+
+        if (! $berhak) {
             abort(403, 'Anda tidak memiliki hak akses untuk membuka dokumen ini.');
         }
 
@@ -1687,7 +1766,7 @@ class PengajuanController extends Controller
                     'lokasi_ruangan' => $lokasiRuangan,
                     'spesifikasi' => $item->deskripsi_kerusakan,
                     'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
-                    'foto_url' => $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null,
+                    'foto_url' => $item->foto_kerusakan_path ? route('perbaikan.foto', $item->id_item_perbaikan, false) : null,
                     'status_perbaikan' => $item->status_perbaikan ?? 'menunggu',
                     'jumlah' => 1,
                     'harga_satuan' => (float) ($item->estimasi_biaya ?? 0),
@@ -1967,7 +2046,7 @@ class PengajuanController extends Controller
                     ? ($ruangan->gedung ? "{$ruangan->gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan)
                     : null;
 
-                $fotoUrl = $item->foto_kerusakan_path ? asset('storage/' . $item->foto_kerusakan_path) : null;
+                $fotoUrl = $item->foto_kerusakan_path ? route('perbaikan.foto', $item->id_item_perbaikan, false) : null;
 
                 return [
                     'id' => $item->id_item_perbaikan,
@@ -2086,7 +2165,7 @@ class PengajuanController extends Controller
             'diteruskan_kasi' => ['label' => 'Menunggu Disposisi Kasi Aset', 'nada' => 'info'],
             'disetujui_kadep' => ['label' => 'Direkomendasikan Kepala Kantor', 'nada' => 'info'],
             'disetujui_pimpinan' => ['label' => 'Didisposisikan ke Operator', 'nada' => 'sukses'],
-            'diproses' => ['label' => 'Sedang Dieksekusi', 'nada' => 'info'],
+            'diproses' => ['label' => 'Dalam Perbaikan', 'nada' => 'info'],
             'selesai' => ['label' => 'Selesai', 'nada' => 'sukses'],
             'ditolak' => ['label' => 'Ditolak', 'nada' => 'bahaya'],
             default => ['label' => ucfirst(str_replace('_', ' ', $status)), 'nada' => 'netral'],

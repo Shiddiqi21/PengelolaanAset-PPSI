@@ -294,10 +294,10 @@ export default function Edit({
                 <div ref={bannerErrorRef} className="mb-6 scroll-mt-6">
                     <Alert nada="bahaya">
                         <div className="space-y-1.5">
-                            <p className="font-bold text-bahaya-900">
+                            <p className="font-bold text-rose-900">
                                 Data pengajuan belum lengkap. Mohon periksa kembali isian berikut:
                             </p>
-                            <ul className="list-disc space-y-1 pl-4 text-xs font-medium text-bahaya-800">
+                            <ul className="list-disc space-y-1 pl-4 text-xs font-medium text-rose-800">
                                 {daftarError.map((err, idx) => (
                                     <li key={idx}>{err}</li>
                                 ))}
@@ -314,13 +314,13 @@ export default function Edit({
                         nada="peringatan"
                         judul="Catatan Perbaikan dari Pemeriksa"
                     >
-                        <p className="mt-1 text-sm text-ink-800">
-                            Pengajuan ini dikembalikan untuk dilengkapi atau diperbaiki. Mohon periksa catatan di bawah ini sebelum mengirim ulang usulan:
+                        <p className="mt-1 text-sm text-ink-900">
+                            Pengajuan ini dikembalikan untuk dilengkapi atau diperbaiki. Mohon periksa catatan di bawah ini sebelum mengirim ulang usulan ke Dekan:
                         </p>
                         {pengajuan.catatan_revisi_terakhir ? (
-                            <div className="mt-2 rounded-lg border border-warn-300 bg-white p-3 text-xs text-ink-900 shadow-sm">
-                                <span className="font-semibold text-warn-800">Catatan Pemeriksa:</span>
-                                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-800">
+                            <div className="mt-2 rounded-lg border border-amber-300 bg-white p-3 text-xs text-ink-900 shadow-sm">
+                                <span className="font-semibold text-amber-900">Catatan Pemeriksa:</span>
+                                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-600">
                                     {pengajuan.catatan_revisi_terakhir}
                                 </p>
                             </div>
@@ -875,8 +875,8 @@ export default function Edit({
 
                             <p className="text-center text-xs text-ink-500">
                                 {pengajuan.is_revisi
-                                    ? 'Mengirim ulang akan mengembalikan status ke diajukan agar diperiksa kembali oleh Operator.'
-                                    : 'Pengajuan draf dapat diperbarui sewaktu-waktu sebelum dikirim.'}
+                                    ? 'Mengirim ulang akan mengembalikan status ke diajukan untuk persetujuan Dekan dan verifikasi berjenjang Fakultas.'
+                                    : 'Pengajuan draf dapat diperbarui sewaktu-waktu sebelum dikirim ke Dekan.'}
                             </p>
                         </IsiKartu>
                     </Card>
@@ -887,7 +887,7 @@ export default function Edit({
             <Modal show={modalErrorBuka} onClose={tutupModalError} maxWidth="md">
                 <div className="p-6">
                     <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-bahaya-100 text-bahaya-600">
+                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
                             <svg
                                 className="h-6 w-6 stroke-[2]"
                                 viewBox="0 0 24 24"
@@ -908,7 +908,7 @@ export default function Edit({
                             <p className="mt-1 text-xs text-ink-600">
                                 Mohon lengkapi seluruh isian wajib berikut sebelum mengirimkan pengajuan:
                             </p>
-                            <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-4 text-xs font-medium text-bahaya-700">
+                            <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-4 text-xs font-medium text-rose-700">
                                 {daftarError.map((err, idx) => (
                                     <li key={idx}>{err}</li>
                                 ))}

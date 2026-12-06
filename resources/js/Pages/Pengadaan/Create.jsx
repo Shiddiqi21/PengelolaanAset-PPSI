@@ -253,10 +253,10 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                 <div ref={bannerErrorRef} className="mb-6 scroll-mt-6">
                     <Alert nada="bahaya">
                         <div className="space-y-1.5">
-                            <p className="font-bold text-bahaya-900">
+                            <p className="font-bold text-rose-900">
                                 Data pengajuan belum lengkap. Mohon periksa kembali isian berikut:
                             </p>
-                            <ul className="list-disc space-y-1 pl-4 text-xs font-medium text-bahaya-800">
+                            <ul className="list-disc space-y-1 pl-4 text-xs font-medium text-rose-800">
                                 {daftarError.map((err, idx) => (
                                     <li key={idx}>{err}</li>
                                 ))}
@@ -810,35 +810,42 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     </Card>
 
                     {/* Alur Verifikasi */}
-                    <Card judul="Alur verifikasi pengadaan">
+                    <Card judul="Alur persetujuan pengadaan">
                         <IsiKartu>
                             <ol className="relative space-y-4 border-l border-line pl-4 text-xs">
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600" />
-                                    <p className="font-semibold text-ink-900">1. Penampungan & Pengajuan (Kepala Unit)</p>
+                                    <p className="font-semibold text-ink-900">1. Penampungan & Pengajuan Unit (Ketua Departemen)</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Kepala Unit menampung kebutuhan anggota unit, mengisi spesifikasi, dan mengunggah berkas usulan unit.
+                                        Kepala Unit menampung usulan unit, melengkapi spesifikasi, dan mengirimkan langsung ke Dekan.
                                     </p>
                                 </li>
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">2. Pemeriksaan Administrasi</p>
+                                    <p className="font-semibold text-ink-600">2. Persetujuan Dekan (Pimpinan 1)</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Operator Aset Fakultas memeriksa kelayakan spesifikasi dan format usulan.
+                                        Dekan meninjau kelayakan usulan dan menyetujui atau menolak pengajuan tahap pertama.
                                     </p>
                                 </li>
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">3. Verifikasi Operasional</p>
+                                    <p className="font-semibold text-ink-600">3. Verifikasi Wakil Dekan II (Pimpinan 2)</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Kepala Kantor memverifikasi urgensi dan ketersediaan alokasi anggaran.
+                                        Wakil Dekan II memverifikasi aspek anggaran dan keputusan Dekan sebelum konfirmasi Kepala Kantor.
                                     </p>
                                 </li>
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">4. Persetujuan Final</p>
+                                    <p className="font-semibold text-ink-600">4. Konfirmasi Kepala Kantor</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Pimpinan memutuskan persetujuan pengadaan untuk proses pemesanan.
+                                        Kepala Kantor mengonfirmasi kelanjutan ke Kasi Aset, pengembalian revisi, atau penolakan final.
+                                    </p>
+                                </li>
+                                <li className="relative">
+                                    <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
+                                    <p className="font-semibold text-ink-600">5. Disposisi Kasi Aset & Eksekusi Operator</p>
+                                    <p className="mt-0.5 text-ink-500">
+                                        Kasi Aset mendisposisikan pengajuan kepada Operator Aset Fakultas untuk proses pengadaan dan penerimaan.
                                     </p>
                                 </li>
                             </ol>
@@ -851,7 +858,7 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
             <Modal show={modalErrorBuka} onClose={tutupModalError} maxWidth="md">
                 <div className="p-6">
                     <div className="flex items-start gap-3">
-                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-bahaya-100 text-bahaya-600">
+                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
                             <svg
                                 className="h-6 w-6 stroke-[2]"
                                 viewBox="0 0 24 24"
@@ -872,7 +879,7 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                             <p className="mt-1 text-xs text-ink-600">
                                 Mohon lengkapi seluruh isian wajib berikut sebelum mengirimkan pengajuan:
                             </p>
-                            <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-4 text-xs font-medium text-bahaya-700">
+                            <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-4 text-xs font-medium text-rose-700">
                                 {daftarError.map((err, idx) => (
                                     <li key={idx}>{err}</li>
                                 ))}
