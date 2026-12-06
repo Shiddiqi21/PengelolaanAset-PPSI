@@ -155,6 +155,25 @@ export default function FlashMessage() {
     }, [flashId, pesanError, pesanPeringatan, pesanInfo, pesanSukses]);
 
     useEffect(() => {
+        const tanganiToastKustom = (event) => {
+            const detail = event?.detail;
+            if (!detail?.isi) return;
+
+            const tipe = detail.tipe || 'bahaya';
+            setPesanAktif({
+                kunci: `kustom_${Date.now()}`,
+                tipe,
+                judul: detail.judul || tentukanJudul(tipe, detail.isi),
+                isi: detail.isi,
+            });
+            setTampil(true);
+        };
+
+        window.addEventListener('sim-aset:toast', tanganiToastKustom);
+        return () => window.removeEventListener('sim-aset:toast', tanganiToastKustom);
+    }, []);
+
+    useEffect(() => {
         if (!tampil || sedangHover) {
             if (timerRef.current) clearTimeout(timerRef.current);
             return;
