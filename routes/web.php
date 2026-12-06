@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HakAksesController;
 use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\ModulBelumTersediaController;
+use App\Http\Controllers\PanduanController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReferensiController;
@@ -53,11 +54,11 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::delete('/referensi/gedung/{gedung}', [ReferensiController::class, 'destroyGedung'])->name('referensi.gedung.destroy');
         Route::get('/hak-akses', [HakAksesController::class, 'index'])->name('hak-akses.index');
         Route::get('/log-aktivitas', [LogAktivitasController::class, 'index'])->name('log-aktivitas.index');
+        Route::put('/panduan/{peran}', [PanduanController::class, 'update'])->name('panduan.update');
+        Route::post('/panduan/{peran}/reset', [PanduanController::class, 'resetDefault'])->name('panduan.reset');
     });
 
-    Route::get('/panduan', ModulBelumTersediaController::class)
-        ->defaults('judul', 'Panduan penggunaan')
-        ->name('panduan');
+    Route::get('/panduan', [PanduanController::class, 'index'])->name('panduan');
 
     // Galeri komponen UI untuk tim pengembang. Hanya tersedia di environment local.
     if (app()->environment('local')) {
