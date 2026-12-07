@@ -4,6 +4,7 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import Badge from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
+import ConfirmDialog from '@/Components/ui/ConfirmDialog';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
 import Field from '@/Components/ui/Field';
@@ -27,11 +28,23 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTeknisi = [], tabAktif, filters }) {
+function ambilTanggalHariIni() {
+    const d = new Date();
+    const tahun = d.getFullYear();
+    const bulan = String(d.getMonth() + 1).padStart(2, '0');
+    const hari = String(d.getDate()).padStart(2, '0');
+
+    return `${tahun}-${bulan}-${hari}`;
+}
+
+export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTeknisi = [], tabAktif, tanggalHariIni = '', filters }) {
+    const batasTanggalMin = tanggalHariIni || ambilTanggalHariIni();
     const [q, setQ] = useState(filters.q || '');
     const [modalTambahBuka, setModalTambahBuka] = useState(false);
     const [modalUpdateBuka, setModalUpdateBuka] = useState(false);
     const [targetItem, setTargetItem] = useState(null);
+    const [targetHapus, setTargetHapus] = useState(null);
+    const [sedangMenghapus, setSedangMenghapus] = useState(false);
     const isFirstRender = useRef(true);
 
     // Form tambah jadwal
@@ -121,6 +134,18 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
         });
     };
 
+    const eksekusiHapus = () => {
+        if (!targetHapus) return;
+        router.delete(route('pemeliharaan.destroy', targetHapus.id_pemeliharaan), {
+            preserveScroll: true,
+            onStart: () => setSedangMenghapus(true),
+            onFinish: () => {
+                setSedangMenghapus(false);
+                setTargetHapus(null);
+            },
+        });
+    };
+
     const kolom = [
         {
             kunci: 'tanggal_jadwal',
@@ -157,13 +182,24 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
             judul: 'Aksi',
             className: 'text-right whitespace-nowrap',
             render: (b) => (
-                <button
-                    type="button"
-                    onClick={() => bukaModalUpdate(b)}
-                    className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-surface"
-                >
-                    {b.status === 'selesai' ? 'Detail' : 'Edit'}
-                </button>
+                <div className="inline-flex items-center justify-end gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => bukaModalUpdate(b)}
+                        className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-surface"
+                    >
+                        {b.status === 'selesai' ? 'Detail' : 'Edit'}
+                    </button>
+                    {(b.status === 'terjadwal' || b.status === 'dibatalkan') && (
+                        <button
+                            type="button"
+                            onClick={() => setTargetHapus(b)}
+                            className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                        >
+                            Hapus
+                        </button>
+                    )}
+                </div>
             ),
         },
     ];
@@ -248,13 +284,13 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
 
             {/* Modal Tambah Jadwal Pemeliharaan */}
             <Modal show={modalTambahBuka} onClose={() => setModalTambahBuka(false)} maxWidth="2xl">
-                <form onSubmit={kirimTambah} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    <div className="shrink-0 border-b border-slate-100 px-6 py-4">
+                <div className="p-6">
+                    <div className="border-b border-line pb-4">
                         <h3 className="text-xl font-bold text-ink-900">Tambah Jadwal Pemeliharaan</h3>
                         <p className="text-xs text-ink-500">Agendakan pemeliharaan preventif atau servis rutin untuk aset tetap.</p>
                     </div>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+                    <form onSubmit={kirimTambah} className="my-5 space-y-4">
                         <Field label="Pilih Aset yang Akan Dipelihara" htmlFor="id_aset" error={formTambah.errors.id_aset}>
                             <SelectInput
                                 id="id_aset"
@@ -288,10 +324,16 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                             />
                         </Field>
 
-                        <Field label="Tanggal Jadwal Pelaksanaan" htmlFor="tanggal_jadwal" error={formTambah.errors.tanggal_jadwal}>
+                        <Field
+                            label="Tanggal Jadwal Pelaksanaan"
+                            htmlFor="tanggal_jadwal"
+                            error={formTambah.errors.tanggal_jadwal}
+                            petunjuk="Tanggal tidak boleh dipilih mundur dari hari ini."
+                        >
                             <TextInput
                                 id="tanggal_jadwal"
                                 type="date"
+                                min={batasTanggalMin}
                                 className="block w-full"
                                 value={formTambah.data.tanggal_jadwal}
                                 onChange={(e) => formTambah.setData('tanggal_jadwal', e.target.value)}
@@ -338,24 +380,23 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                             />
                         </Field>
 
-                    </div>
-
-                    <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
-                        <SecondaryButton type="button" onClick={() => setModalTambahBuka(false)} disabled={formTambah.processing}>
-                            Batal
-                        </SecondaryButton>
-                        <PrimaryButton type="submit" disabled={formTambah.processing}>
-                            {formTambah.processing ? 'Menyimpan...' : 'Simpan Jadwal'}
-                        </PrimaryButton>
-                    </div>
-                </form>
+                        <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
+                            <SecondaryButton onClick={() => setModalTambahBuka(false)} disabled={formTambah.processing}>
+                                Batal
+                            </SecondaryButton>
+                            <PrimaryButton disabled={formTambah.processing}>
+                                {formTambah.processing ? 'Menyimpan...' : 'Simpan Jadwal'}
+                            </PrimaryButton>
+                        </div>
+                    </form>
+                </div>
             </Modal>
 
             {/* Modal Edit Jadwal Pemeliharaan */}
             <Modal show={modalUpdateBuka} onClose={() => setModalUpdateBuka(false)} maxWidth="2xl">
                 {targetItem && (
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                        <div className="shrink-0 flex items-start justify-between border-b border-slate-100 px-6 py-4">
+                    <div className="p-6">
+                        <div className="flex items-start justify-between border-b border-line pb-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                                     {targetItem.status === 'selesai' ? 'Detail Riwayat Pemeliharaan' : 'Edit Jadwal & Penugasan Pemeliharaan'}
@@ -369,38 +410,35 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                         </div>
 
                         {targetItem.status === 'selesai' ? (
-                            <>
-                                <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4 text-xs">
-                                    <div className="rounded-lg border border-line bg-surface p-4 space-y-2">
-                                        <div className="flex justify-between">
-                                            <span className="text-ink-500">Tanggal Jadwal:</span>
-                                            <span className="font-medium text-ink-900">{targetItem.tanggal_jadwal}</span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-ink-500">Tanggal Pelaksanaan Teknisi:</span>
-                                            <span className="font-medium text-ink-900">{targetItem.tanggal_pelaksanaan}</span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-ink-500">Teknisi Pelaksana:</span>
-                                            <span className="font-medium text-ink-900">{targetItem.pelaksana}</span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-ink-500">Biaya Realisasi:</span>
-                                            <span className="font-semibold text-brand-700">{formatRupiah(targetItem.biaya)}</span>
-                                        </div>
-                                        <div className="border-t border-line pt-2">
-                                            <span className="text-ink-500 block">Uraian Hasil Pemeliharaan Teknisi:</span>
-                                            <p className="mt-1 text-ink-900 whitespace-pre-wrap">{targetItem.uraian}</p>
-                                        </div>
+                            <div className="my-5 space-y-3 text-xs">
+                                <div className="rounded-lg border border-line bg-surface p-4 space-y-2">
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Tanggal Jadwal:</span>
+                                        <span className="font-medium text-ink-900">{targetItem.tanggal_jadwal}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Tanggal Pelaksanaan Teknisi:</span>
+                                        <span className="font-medium text-ink-900">{targetItem.tanggal_pelaksanaan}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Teknisi Pelaksana:</span>
+                                        <span className="font-medium text-ink-900">{targetItem.pelaksana}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                        <span className="text-ink-500">Biaya Realisasi:</span>
+                                        <span className="font-semibold text-brand-700">{formatRupiah(targetItem.biaya)}</span>
+                                    </div>
+                                    <div className="border-t border-line pt-2">
+                                        <span className="text-ink-500 block">Uraian Hasil Pemeliharaan Teknisi:</span>
+                                        <p className="mt-1 text-ink-900 whitespace-pre-wrap">{targetItem.uraian}</p>
                                     </div>
                                 </div>
-                                <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
-                                    <SecondaryButton type="button" onClick={() => setModalUpdateBuka(false)}>Tutup</SecondaryButton>
+                                <div className="flex justify-end border-t border-line pt-4">
+                                    <SecondaryButton onClick={() => setModalUpdateBuka(false)}>Tutup</SecondaryButton>
                                 </div>
-                            </>
+                            </div>
                         ) : (
-                            <form onSubmit={kirimUpdate} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                                <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+                            <form onSubmit={kirimUpdate} className="my-5 space-y-4">
                                 <Field label="Pilih Aset yang Akan Dipelihara" htmlFor="id_aset_edit" error={formUpdate.errors.id_aset}>
                                     <SelectInput
                                         id="id_aset_edit"
@@ -436,11 +474,18 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                     label="Tanggal Jadwal Pelaksanaan"
                                     htmlFor="tanggal_jadwal_edit"
                                     error={formUpdate.errors.tanggal_jadwal}
-                                    petunjuk="Perubahan tanggal jadwal akan otomatis diperbarui di halaman tugas Teknisi."
+                                    petunjuk="Perubahan tanggal jadwal tidak boleh mundur dari hari ini dan otomatis diperbarui di halaman tugas Teknisi."
                                 >
                                     <TextInput
                                         id="tanggal_jadwal_edit"
                                         type="date"
+                                        min={
+                                            targetItem.tanggal_jadwal_raw &&
+                                            targetItem.tanggal_jadwal_raw < batasTanggalMin &&
+                                            formUpdate.data.tanggal_jadwal === targetItem.tanggal_jadwal_raw
+                                                ? undefined
+                                                : batasTanggalMin
+                                        }
                                         className="block w-full"
                                         value={formUpdate.data.tanggal_jadwal}
                                         onChange={(e) => formUpdate.setData('tanggal_jadwal', e.target.value)}
@@ -492,13 +537,11 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                     />
                                 </Field>
 
-                                </div>
-
-                                <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
-                                    <SecondaryButton type="button" onClick={() => setModalUpdateBuka(false)} disabled={formUpdate.processing}>
+                                <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
+                                    <SecondaryButton onClick={() => setModalUpdateBuka(false)} disabled={formUpdate.processing}>
                                         Batal
                                     </SecondaryButton>
-                                    <PrimaryButton type="submit" disabled={formUpdate.processing}>
+                                    <PrimaryButton disabled={formUpdate.processing}>
                                         {formUpdate.processing ? 'Memperbarui...' : 'Update'}
                                     </PrimaryButton>
                                 </div>
@@ -507,6 +550,32 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                     </div>
                 )}
             </Modal>
+
+            <ConfirmDialog
+                show={targetHapus !== null}
+                judul="Hapus jadwal pemeliharaan ini?"
+                pesan="Jadwal pemeliharaan yang belum dikerjakan teknisi akan dihapus secara permanen dari daftar agenda."
+                rincian={
+                    targetHapus ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Aset:</strong> {targetHapus.nama_barang} ({targetHapus.kode_aset})
+                            </p>
+                            <p>
+                                <strong>Kegiatan:</strong> {targetHapus.jenis_pemeliharaan}
+                            </p>
+                            <p>
+                                <strong>Tanggal Jadwal:</strong> {targetHapus.tanggal_jadwal}
+                            </p>
+                        </div>
+                    ) : null
+                }
+                varian="bahaya"
+                labelKonfirmasi="Ya, Hapus Jadwal"
+                memproses={sedangMenghapus}
+                onKonfirmasi={eksekusiHapus}
+                onTutup={() => setTargetHapus(null)}
+            />
         </AuthenticatedLayout>
     );
 }

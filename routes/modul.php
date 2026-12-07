@@ -4,9 +4,7 @@ use App\Http\Controllers\AsetController;
 use App\Http\Controllers\BastController;
 use App\Http\Controllers\CetakLabelController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\DisposisiPengajuanController;
 use App\Http\Controllers\KartuKendaliController;
-use App\Http\Controllers\KasiAsetController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\ModulBelumTersediaController;
@@ -17,10 +15,7 @@ use App\Http\Controllers\PengadaanController;
 use App\Http\Controllers\PengajuanController;
 use App\Http\Controllers\PenghapusanController;
 use App\Http\Controllers\PerbaikanController;
-use App\Http\Controllers\SuratPengembalianController;
-use App\Http\Controllers\SuratPenolakanController;
 use App\Http\Controllers\TeknisiTugasController;
-use App\Http\Controllers\UsulanPegawaiController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,6 +23,12 @@ use Illuminate\Support\Facades\Route;
 | Route modul per peran
 |--------------------------------------------------------------------------
 | Setiap menu sidebar (lihat app/Support/MenuPeran.php) punya satu route di sini.
+| Route yang modulnya belum dibuat memakai ModulBelumTersediaController sebagai
+| halaman sementara. Untuk membuat modul sungguhan, GANTI controller pada baris
+| route tersebut (nama route dan URL jangan diubah agar menu tetap menyala), contoh:
+|
+|   Route::get('/master-aset', [AsetController::class, 'index'])->name('aset.index');
+|
 | Pembatasan peran memakai middleware role:. Akun dengan beberapa peran lolos
 | bila memiliki salah satu peran yang diminta.
 */
@@ -36,7 +37,17 @@ $sementara = ModulBelumTersediaController::class;
 
 Route::middleware('role:operator')->group(function () {
     Route::get('/operator', [DashboardController::class, 'operator'])->name('operator.dashboard');
+});
 
+Route::middleware('role:kasi-aset')->prefix('kasi-aset')->group(function () {
+    Route::get('/', [DashboardController::class, 'kasiAset'])->name('kasi-aset.dashboard');
+    Route::get('/disposisi', [PengajuanController::class, 'disposisiKasiIndex'])->name('kasi-aset.disposisi');
+    Route::post('/disposisi/{pengajuan}', [PengajuanController::class, 'prosesDisposisiKasi'])->name('kasi-aset.disposisi.proses');
+    Route::get('/monitoring-penerimaan', [PenerimaanController::class, 'monitoringKasi'])->name('kasi-aset.monitoring-penerimaan');
+    Route::post('/monitoring-penerimaan/{penerimaan}', [PenerimaanController::class, 'verifikasiMonitoringKasi'])->name('kasi-aset.monitoring-penerimaan.verifikasi');
+});
+
+Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara) {
     // Master Aset
     Route::get('/master-aset', [AsetController::class, 'index'])->name('aset.index');
     Route::get('/master-aset/ekspor', [AsetController::class, 'export'])->name('aset.export');
@@ -56,11 +67,10 @@ Route::middleware('role:operator')->group(function () {
     Route::put('/lokasi/{ruangan}', [LokasiController::class, 'update'])->whereNumber('ruangan')->name('lokasi.update');
     Route::delete('/lokasi/{ruangan}', [LokasiController::class, 'destroy'])->whereNumber('ruangan')->name('lokasi.destroy');
 
-    // Pemeriksaan & Tindak Lanjut Disposisi Operator Aset
-    Route::get('/pemeriksaan', [DisposisiPengajuanController::class, 'indexOperator'])->name('pemeriksaan.index');
-    Route::post('/pemeriksaan/{pengajuan}', [DisposisiPengajuanController::class, 'prosesPemeriksaanOperator'])->name('pemeriksaan.proses');
+    // Pemeriksaan / Antrean Eksekusi Pengajuan
+    Route::get('/pemeriksaan', [PengajuanController::class, 'indexOperator'])->name('pemeriksaan.index');
+    Route::post('/pemeriksaan/{pengajuan}', [PengajuanController::class, 'prosesPemeriksaanOperator'])->name('pemeriksaan.proses');
 
-    // Input Penerimaan, Mutasi, dan Penghapusan (Operasional Lapangan)
     Route::get('/penerimaan', [PenerimaanController::class, 'index'])->name('penerimaan.index');
     Route::post('/penerimaan', [PenerimaanController::class, 'store'])->name('penerimaan.store');
     Route::get('/mutasi', [MutasiController::class, 'indexOperator'])->name('mutasi.index');
@@ -77,71 +87,44 @@ Route::middleware('role:operator')->group(function () {
     Route::get('/pemeliharaan', [PemeliharaanController::class, 'index'])->name('pemeliharaan.index');
     Route::post('/pemeliharaan', [PemeliharaanController::class, 'store'])->name('pemeliharaan.store');
     Route::put('/pemeliharaan/{pemeliharaan}', [PemeliharaanController::class, 'update'])->name('pemeliharaan.update');
+    Route::delete('/pemeliharaan/{pemeliharaan}', [PemeliharaanController::class, 'destroy'])->name('pemeliharaan.destroy');
 
     Route::get('/cetak-label', [CetakLabelController::class, 'index'])->name('label.index');
     Route::get('/kartu-kendali', [KartuKendaliController::class, 'index'])->name('kartu-kendali.index');
+    Route::get('/kartu-kendali/pdf', [KartuKendaliController::class, 'cetakPdf'])->name('kartu-kendali.pdf');
+    Route::patch('/kartu-kendali/{ruangan}/identitas', [KartuKendaliController::class, 'updateIdentitas'])->whereNumber('ruangan')->name('kartu-kendali.identitas.update');
 
-    // Arsip BAST (Penyusunan & Unggah Scan oleh Operator Aset)
+    // Arsip BAST
+    Route::get('/arsip-bast', [BastController::class, 'index'])->name('bast.index');
     Route::post('/arsip-bast', [BastController::class, 'store'])->name('bast.store');
+    Route::put('/arsip-bast/{beritaAcara}', [BastController::class, 'update'])->name('bast.update');
+    Route::delete('/arsip-bast/{beritaAcara}', [BastController::class, 'destroy'])->name('bast.destroy');
+    Route::get('/arsip-bast/{beritaAcara}/pdf', [BastController::class, 'cetakPdf'])->name('bast.pdf');
     Route::post('/arsip-bast/{beritaAcara}/arsipkan', [BastController::class, 'arsipkan'])->name('bast.arsipkan');
 
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+    Route::post('/laporan/tutup-periode', [LaporanController::class, 'tutupPeriode'])->name('laporan.tutup-periode');
 });
 
-// ARSIP & VERIFIKASI TANDA TANGAN BAST (Operator Aset & Kasi Aset & Keuangan)
-Route::middleware('role:operator,kasi-aset')->group(function () {
-    Route::get('/arsip-bast', [BastController::class, 'index'])->name('bast.index');
-    Route::get('/arsip-bast/{beritaAcara}/pdf', [BastController::class, 'cetakPdf'])->name('bast.pdf');
-    Route::get('/arsip-bast/{beritaAcara}/word', [BastController::class, 'unduhWord'])->name('arsip-bast.word');
-    Route::post('/arsip-bast/{beritaAcara}/verifikasi-ttd', [BastController::class, 'verifikasiTandaTangan'])->name('bast.verifikasi-ttd');
-});
-
-// DEKAN (Mengetahui / Approval Umum Awal + Pengajuan Pengadaan Langsung)
-Route::middleware('role:dekan')->prefix('dekan')->group(function () {
-    Route::get('/', [DashboardController::class, 'dekan'])->name('dekan.dashboard');
-    Route::get('/persetujuan', [DisposisiPengajuanController::class, 'indexDekan'])->name('dekan.persetujuan');
-    Route::get('/persetujuan/{pengajuan}', [DisposisiPengajuanController::class, 'showDekan'])->name('dekan.persetujuan.show');
-    Route::post('/persetujuan/{pengajuan}', [DisposisiPengajuanController::class, 'prosesDekan'])->name('dekan.persetujuan.proses');
-    Route::get('/pengadaan', [DisposisiPengajuanController::class, 'createPengadaanPimpinan'])->name('dekan.pengadaan');
-    Route::post('/pengadaan', [DisposisiPengajuanController::class, 'storePengadaanPimpinan'])->name('dekan.pengadaan.store');
-    Route::get('/laporan', [LaporanController::class, 'dekan'])->name('dekan.laporan');
-    Route::get('/laporan/pratinjau', [LaporanController::class, 'pratinjau'])->name('dekan.laporan.pratinjau');
-});
-
-// WAKIL DEKAN II (Verifikasi & Filter + Pengajuan Pengadaan Langsung; slug & route tetap 'pimpinan')
-Route::middleware('role:pimpinan')->prefix('pimpinan')->group(function () {
+Route::middleware('role:pimpinan1,pimpinan2')->prefix('pimpinan')->group(function () use ($sementara) {
     Route::get('/', [DashboardController::class, 'pimpinan'])->name('pimpinan.dashboard');
-    Route::get('/persetujuan', [DisposisiPengajuanController::class, 'indexPimpinan'])->name('pimpinan.persetujuan');
-    Route::get('/persetujuan/{pengajuan}', [DisposisiPengajuanController::class, 'showPimpinan'])->name('pimpinan.persetujuan.show');
-    Route::post('/persetujuan/{pengajuan}', [DisposisiPengajuanController::class, 'prosesPimpinan'])->name('pimpinan.persetujuan.proses');
-    Route::get('/pengadaan', [DisposisiPengajuanController::class, 'createPengadaanPimpinan'])->name('pimpinan.pengadaan');
-    Route::post('/pengadaan', [DisposisiPengajuanController::class, 'storePengadaanPimpinan'])->name('pimpinan.pengadaan.store');
+    Route::get('/persetujuan', [PengajuanController::class, 'indexPimpinan'])->name('pimpinan.persetujuan');
+    Route::get('/persetujuan/{pengajuan}', [PengajuanController::class, 'showPimpinan'])->name('pimpinan.persetujuan.show');
+    Route::post('/persetujuan/{pengajuan}', [PengajuanController::class, 'prosesPimpinan'])->name('pimpinan.persetujuan.proses');
     Route::get('/laporan', [LaporanController::class, 'pimpinan'])->name('pimpinan.laporan');
     Route::get('/laporan/pratinjau', [LaporanController::class, 'pratinjau'])->name('pimpinan.laporan.pratinjau');
 });
 
-// KEPALA KANTOR (Meneruskan Disposisi & Konfirmasi Revisi + Titipan Pengajuan Pimpinan)
-Route::middleware('role:kepala-kantor')->prefix('kepala-kantor')->group(function () {
+Route::middleware('role:kepala-kantor')->prefix('kepala-kantor')->group(function () use ($sementara) {
     Route::get('/', [DashboardController::class, 'kepalaKantor'])->name('kepala-kantor.dashboard');
-    Route::get('/pengajuan', [DisposisiPengajuanController::class, 'indexKepalaKantor'])->name('kepala-kantor.pengajuan');
-    Route::post('/pengajuan/titipan-pimpinan', [DisposisiPengajuanController::class, 'storeTitipanPimpinan'])->name('kepala-kantor.pengajuan.titipan');
-    Route::get('/pengajuan/{pengajuan}', [DisposisiPengajuanController::class, 'showKepalaKantor'])->name('kepala-kantor.pengajuan.show');
-    Route::post('/pengajuan/{pengajuan}', [DisposisiPengajuanController::class, 'prosesKepalaKantor'])->name('kepala-kantor.pengajuan.proses');
+    Route::get('/pengajuan', [PengajuanController::class, 'indexKepalaKantor'])->name('kepala-kantor.pengajuan');
+    Route::get('/pengajuan/{pengajuan}', [PengajuanController::class, 'showKepalaKantor'])->name('kepala-kantor.pengajuan.show');
+    Route::post('/pengajuan/{pengajuan}', [PengajuanController::class, 'prosesKepalaKantor'])->name('kepala-kantor.pengajuan.proses');
     Route::get('/laporan', [LaporanController::class, 'kepalaKantor'])->name('kepala-kantor.laporan');
+    Route::get('/laporan/pratinjau', [LaporanController::class, 'pratinjauKepalaKantor'])->name('kepala-kantor.laporan.pratinjau');
 });
 
-// KASI ASET & KEUANGAN (Disposisi ke Operator + Monitoring Penerimaan & Pengadaan Lapangan)
-Route::middleware('role:kasi-aset')->prefix('kasi-aset')->group(function () {
-    Route::get('/', [DashboardController::class, 'kasiAset'])->name('kasi-aset.dashboard');
-    Route::get('/pengajuan', [DisposisiPengajuanController::class, 'indexKasiAset'])->name('kasi-aset.pengajuan');
-    Route::post('/pengajuan/titipan-pimpinan', [DisposisiPengajuanController::class, 'storeTitipanPimpinan'])->name('kasi-aset.pengajuan.titipan');
-    Route::get('/pengajuan/{pengajuan}', [DisposisiPengajuanController::class, 'showKasiAset'])->name('kasi-aset.pengajuan.show');
-    Route::post('/pengajuan/{pengajuan}', [DisposisiPengajuanController::class, 'prosesKasiAset'])->name('kasi-aset.pengajuan.proses');
-    Route::get('/monitoring-penerimaan', [KasiAsetController::class, 'monitoringPenerimaan'])->name('kasi-aset.monitoring-penerimaan');
-    Route::get('/laporan', [LaporanController::class, 'kasiAset'])->name('kasi-aset.laporan');
-});
-
-Route::middleware('role:pemohon')->prefix('pemohon')->group(function () {
+Route::middleware('role:pemohon')->prefix('pemohon')->group(function () use ($sementara) {
     Route::get('/', [DashboardController::class, 'pemohon'])->name('pemohon.dashboard');
 
     // Daftar Aset Unit
@@ -175,24 +158,22 @@ Route::middleware('role:pemohon')->prefix('pemohon')->group(function () {
     Route::get('/pengajuan/{pengajuan}/edit', [PengadaanController::class, 'edit'])->name('pemohon.pengajuan.edit');
     Route::match(['put', 'patch', 'post'], '/pengajuan/{pengajuan}', [PengadaanController::class, 'update'])->name('pemohon.pengajuan.update');
     Route::post('/pengajuan/{pengajuan}/kirim', [PengajuanController::class, 'kirimDraft'])->name('pemohon.pengajuan.kirim');
+    Route::delete('/pengajuan/{pengajuan}', [PengajuanController::class, 'destroyDraft'])->name('pemohon.pengajuan.destroy');
 
     Route::get('/riwayat-perpindahan', [AsetController::class, 'riwayatPerpindahan'])->name('pemohon.riwayat-perpindahan');
 });
 
-Route::middleware('role:pegawai')->prefix('pegawai')->group(function () {
-    Route::get('/', [DashboardController::class, 'pegawai'])->name('pegawai.dashboard');
-    Route::get('/aset', [AsetController::class, 'asetPribadi'])->name('pegawai.aset');
-    Route::get('/aset/{aset}', [AsetController::class, 'showAsetPribadi'])->whereNumber('aset')->name('pegawai.aset.show');
-    Route::get('/usulan', [UsulanPegawaiController::class, 'index'])->name('pegawai.usulan');
-    Route::post('/usulan/pengadaan', [UsulanPegawaiController::class, 'storePengadaan'])->name('pegawai.usulan.pengadaan.store');
-    Route::post('/usulan/perbaikan', [UsulanPegawaiController::class, 'storePerbaikan'])->name('pegawai.usulan.perbaikan.store');
-    Route::post('/usulan/mutasi', [UsulanPegawaiController::class, 'storeMutasi'])->name('pegawai.usulan.mutasi.store');
-    Route::post('/usulan/penghapusan', [UsulanPegawaiController::class, 'storePenghapusan'])->name('pegawai.usulan.penghapusan.store');
-    Route::get('/riwayat-pengajuan', [UsulanPegawaiController::class, 'riwayat'])->name('pegawai.riwayat-pengajuan');
-    Route::get('/riwayat-pengajuan/{pengajuan}', [UsulanPegawaiController::class, 'show'])->whereNumber('pengajuan')->name('pegawai.riwayat-pengajuan.show');
+Route::middleware('role:pegawai')->prefix('pegawai')->group(function () use ($sementara) {
+    Route::get('/usulan', [PengajuanController::class, 'indexPegawai'])->name('pegawai.usulan');
+    Route::post('/usulan/pengadaan', [PengajuanController::class, 'storeUsulanPengadaanPegawai'])->name('pegawai.usulan.pengadaan.store');
+    Route::post('/usulan/perbaikan', [PengajuanController::class, 'storeUsulanPerbaikanPegawai'])->name('pegawai.usulan.perbaikan.store');
+    Route::post('/usulan/mutasi', [PengajuanController::class, 'storeUsulanMutasiPegawai'])->name('pegawai.usulan.mutasi.store');
+    Route::post('/usulan/penghapusan', [PengajuanController::class, 'storeUsulanPenghapusanPegawai'])->name('pegawai.usulan.penghapusan.store');
+    Route::get('/riwayat-pengajuan', [PengajuanController::class, 'riwayatPegawai'])->name('pegawai.riwayat-pengajuan');
+    Route::get('/riwayat-pengajuan/{pengajuan}', [PengajuanController::class, 'showPegawai'])->whereNumber('pengajuan')->name('pegawai.riwayat-pengajuan.show');
 });
 
-Route::middleware('role:teknisi')->prefix('teknisi')->group(function () {
+Route::middleware('role:teknisi')->prefix('teknisi')->group(function () use ($sementara) {
     Route::get('/', [DashboardController::class, 'teknisi'])->name('teknisi.dashboard');
     Route::get('/tugas', [TeknisiTugasController::class, 'index'])->name('teknisi.tugas');
     Route::post('/tugas/{itemPerbaikan}', [TeknisiTugasController::class, 'update'])->name('teknisi.tugas.update');
@@ -201,11 +182,11 @@ Route::middleware('role:teknisi')->prefix('teknisi')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/pegawai', [DashboardController::class, 'pegawai'])->name('pegawai.dashboard');
+    Route::get('/pegawai/aset', [AsetController::class, 'asetPribadi'])->name('pegawai.aset');
+    Route::get('/pegawai/aset/{aset}', [AsetController::class, 'showAsetPribadi'])->whereNumber('aset')->name('pegawai.aset.show');
     Route::get('/dokumen/{dokumen}/unduh', [PengajuanController::class, 'unduhDokumen'])->name('dokumen.unduh');
-    Route::get('/pengajuan/{pengajuan}/surat-penolakan', [SuratPenolakanController::class, 'cetakPdf'])
-        ->whereNumber('pengajuan')
-        ->name('pengajuan.surat-penolakan');
-    Route::get('/pengajuan/{pengajuan}/surat-pengembalian', [SuratPengembalianController::class, 'cetakPdf'])
-        ->whereNumber('pengajuan')
-        ->name('pengajuan.surat-pengembalian');
+    Route::get('/perbaikan/item/{itemPerbaikan}/foto', [PengajuanController::class, 'lihatFotoPerbaikan'])
+        ->whereNumber('itemPerbaikan')
+        ->name('perbaikan.foto');
 });

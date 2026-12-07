@@ -80,7 +80,11 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                 breadcrumb={['FTI', 'Pengguna & hak akses', judul]}
                 judul={judul}
                 deskripsi={edit ? akun.nama_lengkap : 'Akun baru langsung aktif setelah disimpan.'}
-            />
+            >
+                <TombolLink href={route('pengguna.index')} varian="sekunder">
+                    ← Kembali
+                </TombolLink>
+            </PageHeader>
 
             <div className="space-y-6">
                 <Card>
@@ -165,8 +169,7 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                         <Field
                             label="Unit / Departemen"
                             htmlFor="id_unit"
-                            error={errors.id_unit || errors.id_sub_unit}
-                            className="sm:col-span-2"
+                            error={errors.id_unit}
                         >
                             <SelectInput
                                 id="id_unit"
@@ -179,6 +182,30 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                                 {unit.map((u) => (
                                     <option key={u.id_unit} value={u.id_unit}>
                                         {u.nama_unit}
+                                    </option>
+                                ))}
+                            </SelectInput>
+                        </Field>
+
+                        <Field
+                            label="Sub unit / Laboratorium"
+                            htmlFor="id_sub_unit"
+                            error={errors.id_sub_unit}
+                            petunjuk="Opsional — boleh dikosongkan bila pengguna tidak terikat sub unit tertentu."
+                        >
+                            <SelectInput
+                                id="id_sub_unit"
+                                className="block w-full"
+                                value={data.id_sub_unit}
+                                onChange={(e) => setData('id_sub_unit', e.target.value)}
+                                disabled={!data.id_unit}
+                            >
+                                <option value="">
+                                    {data.id_unit ? 'Tanpa sub unit (kosongkan)' : 'Pilih unit lebih dulu'}
+                                </option>
+                                {subUnitTersedia.map((s) => (
+                                    <option key={s.id_sub_unit} value={s.id_sub_unit}>
+                                        {s.nama_sub_unit}
                                     </option>
                                 ))}
                             </SelectInput>

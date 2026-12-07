@@ -1,5 +1,3 @@
-import PrimaryButton from '@/Components/PrimaryButton';
-import ModalTitipanPimpinan from '@/Components/Pengajuan/ModalTitipanPimpinan';
 import Badge from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import DataTable from '@/Components/ui/DataTable';
@@ -24,11 +22,10 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function KepalaKantorIndex({ daftarPengajuan, statistik, referensiTitipan, filters }) {
+export default function KepalaKantorIndex({ daftarPengajuan, statistik, filters }) {
     const [q, setQ] = useState(filters.q || '');
     const [jenis, setJenis] = useState(filters.jenis || '');
     const [status, setStatus] = useState(filters.status || '');
-    const [modalTitipan, setModalTitipan] = useState(false);
     const isFirstRender = useRef(true);
 
     const terapkanFilter = (pencarian, filterJenis, filterStatus) => {
@@ -104,7 +101,7 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, referens
         {
             judul: 'Estimasi Nilai',
             render: (b) => (
-                b.jenis_pengajuan === 'mutasi' || b.jenis_pengajuan === 'penghapusan' ? (
+                ['mutasi', 'penghapusan', 'pengembalian'].includes(b.jenis_pengajuan) ? (
                     <span className="text-xs text-ink-400">-</span>
                 ) : (
                     <span className="font-medium text-ink-900">{formatRupiah(b.total_estimasi)}</span>
@@ -112,10 +109,10 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, referens
             ),
         },
         {
-            judul: 'Pemeriksaan Operator',
+            judul: 'Tindak Lanjut Kakan',
             render: (b) => (
-                <Badge nada={b.sudah_diperiksa_operator ? 'sukses' : 'netral'}>
-                    {b.sudah_diperiksa_operator ? 'Sudah Diperiksa' : 'Belum'}
+                <Badge nada={b.siap_konfirmasi ? 'peringatan' : 'netral'}>
+                    {b.siap_konfirmasi ? 'Perlu Konfirmasi' : 'Terpantau'}
                 </Badge>
             ),
         },
@@ -128,7 +125,7 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, referens
             className: 'text-right whitespace-nowrap',
             render: (b) => (
                 <TautanAksi href={route('kepala-kantor.pengajuan.show', b.id_pengajuan)}>
-                    {b.sudah_diperiksa_operator ? 'Tinjau' : 'Lihat'}
+                    {b.siap_konfirmasi ? 'Konfirmasi' : 'Lihat'}
                 </TautanAksi>
             ),
         },
@@ -136,38 +133,34 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, referens
 
     return (
         <AuthenticatedLayout>
-            <Head title="Daftar pengajuan — Kepala Kantor" />
+            <Head title="Konfirmasi pengajuan — Kepala Kantor" />
 
             <PageHeader
-                breadcrumb={['FTI', 'Daftar pengajuan']}
-                judul="Daftar pengajuan & disposisi Kepala Kantor"
-                deskripsi="Teruskan disposisi yang lolos verifikasi Wakil Dekan II ke Kasi Aset & Keuangan serta kelola konfirmasi revisi."
-            >
-                <PrimaryButton type="button" onClick={() => setModalTitipan(true)}>
-                    + Titip Pengajuan Pimpinan
-                </PrimaryButton>
-            </PageHeader>
+                breadcrumb={['FTI', 'Konfirmasi pengajuan']}
+                judul="Konfirmasi pengajuan"
+                deskripsi="Konfirmasi hasil verifikasi Dekan dan Wakil Dekan II untuk diteruskan ke Kasi Aset atau dikembalikan ke Ketua Departemen."
+            />
 
             <div className="space-y-6">
                 {/* Kartu Indikator KPI Kepala Kantor */}
                 <StatGrid>
                     <StatCard
-                        label="Menunggu verifikasi"
+                        label="Menunggu konfirmasi"
                         nilai={String(statistik.menunggu || 0)}
-                        keterangan="Usulan masuk siap ditinjau"
+                        keterangan="Hasil verifikasi Wadek II"
                         nada="peringatan"
                     />
                     <StatCard
-                        label="Telah diteruskan"
+                        label="Diteruskan ke Kasi Aset"
                         nilai={String(statistik.direkomendasikan || 0)}
-                        keterangan="Diteruskan ke Kasi Aset"
+                        keterangan="Diproses Kasi Aset & Operator"
                         nada="sukses"
                     />
                     <StatCard
-                        label="Telah diputuskan"
-                        nilai={String(statistik.diputuskan ?? 0)}
-                        keterangan="Disetujui / Selesai / Ditolak"
-                        nada="info"
+                        label="Perlu dikembalikan"
+                        nilai={String(statistik.perlu_revisi ?? 0)}
+                        keterangan="Ditolak / revisi dari Pimpinan"
+                        nada="bahaya"
                     />
                     <StatCard
                         label="Total pengajuan masuk"
@@ -197,7 +190,7 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, referens
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Pengembalian &amp; Penghapusan</option>
+                            <option value="pengembalian">Pengembalian Aset</option>
                         </SelectInput>
 
                         <SelectInput
@@ -206,12 +199,14 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, referens
                             className="text-xs"
                         >
                             <option value="">Semua status</option>
-                            <option value="disetujui_wd2">Menunggu diteruskan (dari WD II)</option>
-                            <option value="disetujui_kakan">Diteruskan ke Kasi Aset</option>
-                            <option value="disetujui_kasi_aset">Disposisi ke Operator</option>
-                            <option value="diproses">Sedang Diproses</option>
+                            <option value="disetujui_wadek2">Diterima Wadek II (Siap Diteruskan)</option>
+                            <option value="ditolak_wadek2">Ditolak / Revisi (Perlu Konfirmasi)</option>
+                            <option value="diajukan">Menunggu Dekan</option>
+                            <option value="disetujui_dekan">Menunggu Wadek II</option>
+                            <option value="diteruskan_kasi">Menunggu Disposisi Kasi Aset</option>
+                            <option value="disetujui_pimpinan">Didisposisikan ke Operator</option>
                             <option value="selesai">Selesai</option>
-                            <option value="ditolak">Ditolak</option>
+                            <option value="ditolak">Ditolak Final</option>
                         </SelectInput>
 
                         {(q || jenis || status) && (
@@ -256,13 +251,6 @@ export default function KepalaKantorIndex({ daftarPengajuan, statistik, referens
                     />
                 </Card>
             </div>
-
-            <ModalTitipanPimpinan
-                show={modalTitipan}
-                onClose={() => setModalTitipan(false)}
-                postRoute={route('kepala-kantor.pengajuan.titipan')}
-                referensi={referensiTitipan}
-            />
         </AuthenticatedLayout>
     );
 }

@@ -143,6 +143,10 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
             });
         }
 
+        if (tipeAksi === 'diajukan' && (!data.lampiran || data.lampiran.length === 0)) {
+            listError.push('Minimal 1 berkas dokumen persetujuan penerima / pendukung mutasi wajib dilampirkan sebelum mengirim usulan.');
+        }
+
         return listError;
     };
 
@@ -237,7 +241,7 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                         </div>
                         <div>
                             <p className="text-sm font-semibold text-ink-900">3. Kirim Pengajuan</p>
-                            <p className="text-xs text-ink-500">Verifikasi operator & pimpinan</p>
+                            <p className="text-xs text-ink-500">Dekan, Wadek II, Kakan & Kasi Aset</p>
                         </div>
                     </div>
                 </div>
@@ -653,8 +657,8 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                             />
 
                             {/* Kotak Peringatan */}
-                            <div className="rounded-lg border border-info-200 bg-info-50 p-3 text-[11px] text-info-800 leading-relaxed">
-                                <strong>Catatan Prosedur:</strong> Pengajuan mutasi ini tidak langsung mengubah lokasi fisik atau penempatan aset dalam database. Perpindahan penempatan aset baru akan otomatis efektif setelah disetujui Kepala Kantor & Pimpinan, lalu dieksekusi oleh Operator Aset.
+                            <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-[11px] text-sky-900 leading-relaxed">
+                                <strong>Catatan Prosedur:</strong> Pengajuan mutasi ini tidak langsung mengubah lokasi fisik atau penempatan aset dalam database. Perpindahan penempatan aset baru akan efektif setelah disetujui <strong>Dekan</strong>, diverifikasi <strong>Wakil Dekan II</strong>, dikonfirmasi <strong>Kepala Kantor</strong>, didisposisikan <strong>Kasi Aset</strong>, dan dieksekusi oleh <strong>Operator Aset</strong>.
                             </div>
                         </IsiKartu>
                     </Card>
@@ -683,7 +687,7 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
             >
                 <div className="p-6">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bahaya-100 text-bahaya-600 font-bold">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 font-bold">
                             !
                         </div>
                         <div>
@@ -696,7 +700,7 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                         </div>
                     </div>
 
-                    <div className="mt-4 rounded-lg border border-bahaya-200 bg-bahaya-50/50 p-3 text-xs text-bahaya-800">
+                    <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                         <ul className="list-inside list-disc space-y-1">
                             {daftarError.map((err, i) => (
                                 <li key={i}>{err}</li>

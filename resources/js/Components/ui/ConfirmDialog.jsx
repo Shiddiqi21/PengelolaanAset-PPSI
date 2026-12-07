@@ -9,7 +9,6 @@ import SecondaryButton from '@/Components/SecondaryButton';
  */
 export default function ConfirmDialog({
     show,
-    buka,
     judul,
     pesan,
     rincian = null,
@@ -21,7 +20,6 @@ export default function ConfirmDialog({
     onKonfirmasi,
     onTutup,
 }) {
-    const tampil = Boolean(show ?? buka);
     const isBahaya = nada === 'bahaya';
     const isPeringatan = nada === 'peringatan';
     const Tombol = isBahaya ? DangerButton : PrimaryButton;
@@ -51,7 +49,7 @@ export default function ConfirmDialog({
             };
 
     return (
-        <Modal show={tampil} onClose={memproses ? () => {} : onTutup} maxWidth="md">
+        <Modal show={show} onClose={memproses ? () => {} : onTutup} maxWidth="md">
             <div className="relative overflow-hidden rounded-xl bg-surface">
                 {/* Garis aksen tema FTI di bagian atas pop-up */}
                 <div className={`h-1.5 w-full bg-gradient-to-r ${tema.strip}`} />

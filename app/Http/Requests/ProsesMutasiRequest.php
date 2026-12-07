@@ -11,7 +11,7 @@ class ProsesMutasiRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('operator') ?? false;
+        return $this->user()?->hasAnyRole('operator', 'kasi-aset') ?? false;
     }
 
     /**

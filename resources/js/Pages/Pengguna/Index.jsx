@@ -1,4 +1,3 @@
-import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Badge from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
@@ -12,7 +11,7 @@ import SelectInput from '@/Components/ui/SelectInput';
 import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Tabs from './Tabs';
 
 export default function Index({ pengguna, filter, opsiPeran }) {
@@ -22,14 +21,32 @@ export default function Index({ pengguna, filter, opsiPeran }) {
     const [status, setStatus] = useState(filter.status);
     const [target, setTarget] = useState(null);
     const [memproses, setMemproses] = useState(false);
+    const pertamaKali = useRef(true);
 
     const adaFilter = q !== '' || peran !== '' || status !== '';
 
     const terapkan = (nilai) => {
         const params = Object.fromEntries(Object.entries(nilai).filter(([, v]) => v !== ''));
 
-        router.get(route('pengguna.index'), params, { preserveState: true, replace: true });
+        router.get(route('pengguna.index'), params, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
     };
+
+    useEffect(() => {
+        if (pertamaKali.current) {
+            pertamaKali.current = false;
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            terapkan({ q, peran, status });
+        }, 250);
+
+        return () => clearTimeout(timer);
+    }, [q]);
 
     const cari = (e) => {
         e.preventDefault();
@@ -94,6 +111,12 @@ export default function Index({ pengguna, filter, opsiPeran }) {
             className: 'text-right',
             render: (b) => (
                 <div className="flex justify-end gap-4 text-xs font-semibold">
+                    <Link
+                        href={route('aset.index', { pj: b.id_pengguna })}
+                        className="text-ink-600 hover:text-brand-700 hover:underline"
+                    >
+                        Lihat aset
+                    </Link>
                     <Link href={route('pengguna.edit', b.id_pengguna)} className="text-brand-600 hover:underline">
                         Ubah →
                     </Link>
@@ -177,8 +200,7 @@ export default function Index({ pengguna, filter, opsiPeran }) {
                             <option value="nonaktif">Nonaktif</option>
                         </SelectInput>
                     </div>
-                    <PrimaryButton>Cari</PrimaryButton>
-                    {adaFilter && <SecondaryButton onClick={aturUlang}>Atur ulang</SecondaryButton>}
+                    {adaFilter && <SecondaryButton type="button" onClick={aturUlang}>Atur ulang</SecondaryButton>}
                 </form>
 
                 <DataTable

@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Aset;
 use App\Models\ItemMutasi;
-use App\Services\DisposisiPengajuanService;
+use App\Models\Pengajuan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -25,7 +25,7 @@ class StoreMutasiRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        $rules = [
             'aksi' => ['required', 'in:draft,diajukan'],
             'perihal' => ['required', 'string', 'max:255'],
             'jenis_mutasi' => ['required', 'string', 'max:100'],
@@ -35,10 +35,15 @@ class StoreMutasiRequest extends FormRequest
             'items.*.id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
             'items.*.id_ruangan_tujuan' => ['required', 'integer', 'exists:ruangan,id_ruangan'],
             'items.*.id_pengguna_pj_tujuan' => ['nullable', 'integer', 'exists:pengguna,id_pengguna'],
-            // Lampiran bersifat opsional karena sistem disposisi sudah dianggap sah
             'lampiran' => ['nullable', 'array'],
             'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
         ];
+
+        if ($this->input('aksi') === 'diajukan') {
+            $rules['lampiran'] = ['required', 'array', 'min:1'];
+        }
+
+        return $rules;
     }
 
     /**
@@ -97,7 +102,7 @@ class StoreMutasiRequest extends FormRequest
                 // 4. Cek bentrok pengajuan mutasi/penghapusan lain yang sedang aktif
                 $sedangDiajukan = ItemMutasi::where('id_aset', $idAset)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF);
+                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
                     })
                     ->exists();
 

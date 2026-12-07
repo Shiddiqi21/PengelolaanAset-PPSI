@@ -24,16 +24,19 @@ import { useEffect, useRef, useState } from 'react';
 const TAB_STATUS = [
     { nilai: '', label: 'Semua aset' },
     { nilai: 'aktif', label: 'Aktif' },
-    { nilai: 'dalam_perbaikan', label: 'Dalam pemeliharaan' },
+    { nilai: 'dalam_perbaikan', label: 'Dalam perbaikan' },
+    { nilai: 'disimpan_gudang', label: 'Gudang Fakultas' },
+    { nilai: 'dilelang', label: 'Dilelang' },
     { nilai: 'dihapus', label: 'Dihapus' },
 ];
 
-export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
+export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, opsiPj = [] }) {
     const [q, setQ] = useState(filter.q ?? '');
     const [status, setStatus] = useState(filter.status ?? '');
     const [kategori, setKategori] = useState(filter.kategori ?? '');
     const [kondisi, setKondisi] = useState(filter.kondisi ?? '');
     const [lokasi, setLokasi] = useState(filter.lokasi ?? '');
+    const [pj, setPj] = useState(filter.pj ?? '');
     const [modalImpor, setModalImpor] = useState(false);
     const [kategoriEdit, setKategoriEdit] = useState(null);
     const [targetHapusKategori, setTargetHapusKategori] = useState(null);
@@ -43,6 +46,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
 
     const imporForm = useForm({
         berkas: null,
+        mode_duplikat: 'lewati',
     });
 
     const formKategori = useForm({
@@ -95,7 +99,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         });
     };
 
-    const adaFilter = q !== '' || status !== '' || kategori !== '' || kondisi !== '' || lokasi !== '';
+    const adaFilter = q !== '' || status !== '' || kategori !== '' || kondisi !== '' || lokasi !== '' || pj !== '';
 
     const terapkan = (nilaiBaru) => {
         const params = Object.fromEntries(
@@ -125,7 +129,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         }
 
         timerCari.current = setTimeout(() => {
-            terapkan({ q: nilai, status, kategori, kondisi, lokasi });
+            terapkan({ q: nilai, status, kategori, kondisi, lokasi, pj });
         }, 300);
     };
 
@@ -134,12 +138,12 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         if (timerCari.current) {
             clearTimeout(timerCari.current);
         }
-        terapkan({ q, status, kategori, kondisi, lokasi });
+        terapkan({ q, status, kategori, kondisi, lokasi, pj });
     };
 
     const pilihTabStatus = (nilaiStatus) => {
         setStatus(nilaiStatus);
-        terapkan({ q, status: nilaiStatus, kategori, kondisi, lokasi });
+        terapkan({ q, status: nilaiStatus, kategori, kondisi, lokasi, pj });
     };
 
     const aturUlang = () => {
@@ -148,6 +152,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
         setKategori('');
         setKondisi('');
         setLokasi('');
+        setPj('');
         terapkan({});
     };
 
@@ -163,7 +168,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
     };
 
     const paramEkspor = Object.fromEntries(
-        Object.entries({ q, status, kategori, kondisi, lokasi }).filter(([, v]) => v !== '')
+        Object.entries({ q, status, kategori, kondisi, lokasi, pj }).filter(([, v]) => v !== '')
     );
 
     const kolom = [
@@ -265,25 +270,32 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                     </nav>
                 </header>
 
-                <form onSubmit={cari} className="flex flex-col gap-3 px-6 py-4 lg:flex-row lg:items-center">
-                    <div className="flex-1">
-                        <SearchInput
-                            id="cari-aset"
-                            value={q}
-                            onChange={(e) => ubahKataKunci(e.target.value)}
-                            placeholder="Cari kode atau nama aset..."
-                            aria-label="Cari kode atau nama aset"
-                        />
+                <form onSubmit={cari} className="space-y-3 px-6 py-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <div className="min-w-[16rem] flex-1">
+                            <SearchInput
+                                id="cari-aset"
+                                value={q}
+                                onChange={(e) => ubahKataKunci(e.target.value)}
+                                placeholder="Cari kode, nama aset, atau nama dosen/pegawai..."
+                                aria-label="Cari kode, nama aset, atau nama dosen/pegawai"
+                            />
+                        </div>
+                        {adaFilter && (
+                            <SecondaryButton type="button" onClick={aturUlang}>
+                                Atur ulang
+                            </SecondaryButton>
+                        )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <SelectInput
                             id="filter-kategori"
                             value={kategori}
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setKategori(val);
-                                terapkan({ q, status, kategori: val, kondisi, lokasi });
+                                terapkan({ q, status, kategori: val, kondisi, lokasi, pj });
                             }}
                             aria-label="Filter kategori"
                             className="py-2.5 text-sm"
@@ -302,7 +314,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setKondisi(val);
-                                terapkan({ q, status, kategori, kondisi: val, lokasi });
+                                terapkan({ q, status, kategori, kondisi: val, lokasi, pj });
                             }}
                             aria-label="Filter kondisi"
                             className="py-2.5 text-sm"
@@ -319,7 +331,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setLokasi(val);
-                                terapkan({ q, status, kategori, kondisi, lokasi: val });
+                                terapkan({ q, status, kategori, kondisi, lokasi: val, pj });
                             }}
                             aria-label="Filter lokasi"
                             className="py-2.5 text-sm"
@@ -332,11 +344,24 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
                             ))}
                         </SelectInput>
 
-                        {adaFilter && (
-                            <SecondaryButton type="button" onClick={aturUlang}>
-                                Atur ulang
-                            </SecondaryButton>
-                        )}
+                        <SelectInput
+                            id="filter-pj"
+                            value={pj}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setPj(val);
+                                terapkan({ q, status, kategori, kondisi, lokasi, pj: val });
+                            }}
+                            aria-label="Filter penanggung jawab"
+                            className="py-2.5 text-sm"
+                        >
+                            <option value="">Semua penanggung jawab</option>
+                            {opsiPj.map((u) => (
+                                <option key={u.id_pengguna} value={u.id_pengguna}>
+                                    {u.nama_lengkap}
+                                </option>
+                            ))}
+                        </SelectInput>
                     </div>
                 </form>
 
@@ -526,32 +551,41 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi }) {
             />
 
             <Modal show={modalImpor} maxWidth="md" onClose={() => setModalImpor(false)}>
-                <form onSubmit={kirimImpor} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                    <div className="shrink-0 border-b border-slate-100 px-6 py-4">
-                        <h2 className="text-lg font-semibold text-ink-900">Impor data inventaris aset</h2>
-                    </div>
+                <form onSubmit={kirimImpor} className="p-6">
+                    <h2 className="text-lg font-semibold text-ink-900">Impor data inventaris aset</h2>
+                    <p className="mt-1.5 text-sm text-ink-600">
+                        Mendukung berkas <strong>Excel (.xlsx)</strong> (termasuk hasil Ekspor Excel langsung) maupun{' '}
+                        <strong>CSV (.csv)</strong> pemisah koma/titik koma dengan minimal kolom{' '}
+                        <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">Kode Aset</code> dan{' '}
+                        <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">Nama Aset</code>.
+                    </p>
 
-                    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
-                        <p className="text-sm text-ink-600">
-                            Unggah berkas CSV dengan urutan kolom:{' '}
-                            <code className="rounded bg-surface px-1.5 py-0.5 text-xs text-ink-900">
-                                kode_aset, nama_barang, kode_kategori, merek_tipe, nomor_seri, tahun_perolehan, harga_perolehan, kondisi, status_aset, nama_ruangan
-                            </code>
-                        </p>
-
-                        <Field label="Berkas CSV" htmlFor="berkas-impor" error={imporForm.errors.berkas}>
+                    <div className="mt-4 space-y-4">
+                        <Field label="Berkas Excel (.xlsx) atau CSV (.csv)" htmlFor="berkas-impor" error={imporForm.errors.berkas}>
                             <input
                                 id="berkas-impor"
                                 type="file"
-                                accept=".csv,text/csv"
+                                accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                                 onChange={(e) => imporForm.setData('berkas', e.target.files?.[0] ?? null)}
                                 className="block w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink-900 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
                                 required
                             />
                         </Field>
+
+                        <Field label="Jika ditemukan Kode Aset yang sudah terdaftar" htmlFor="mode-duplikat">
+                            <SelectInput
+                                id="mode-duplikat"
+                                value={imporForm.data.mode_duplikat}
+                                onChange={(e) => imporForm.setData('mode_duplikat', e.target.value)}
+                                className="w-full"
+                            >
+                                <option value="lewati">Lewati data duplikat (aman — data lama tidak berubah)</option>
+                                <option value="perbarui">Perbarui / timpa data lama dengan isi berkas</option>
+                            </SelectInput>
+                        </Field>
                     </div>
 
-                    <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                    <div className="mt-6 flex justify-end gap-2.5">
                         <SecondaryButton type="button" onClick={() => setModalImpor(false)}>
                             Batal
                         </SecondaryButton>

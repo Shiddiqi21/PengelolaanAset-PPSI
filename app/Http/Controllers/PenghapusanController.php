@@ -8,14 +8,15 @@ use App\Http\Requests\UpdatePenghapusanRequest;
 use App\Models\Aset;
 use App\Models\Dokumen;
 use App\Models\ItemPenghapusan;
+use App\Models\ItemPerbaikan;
 use App\Models\Pengajuan;
 use App\Models\PenempatanAset;
 use App\Models\RiwayatStatusPengajuan;
+use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
-use App\Services\DisposisiPengajuanService;
-use App\Services\PenghapusanEksekusiService;
 use App\Services\PengajuanStatusService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -56,11 +57,15 @@ class PenghapusanController extends Controller
             });
         }
 
-        // Kecualikan aset yang sedang berada dalam pengajuan mutasi/penghapusan aktif lain
+        // Kecualikan aset yang sedang berada dalam pengajuan mutasi/pengembalian/penghapusan aktif lain
         $queryAset->whereDoesntHave('mutasi', function ($q) {
-            $q->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
+            $q->whereHas('pengajuan', function ($qp) {
+                $qp->whereNotIn('status', ['selesai', 'ditolak']);
+            });
         })->whereDoesntHave('penghapusan', function ($q) {
-            $q->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
+            $q->whereHas('pengajuan', function ($qp) {
+                $qp->whereNotIn('status', ['selesai', 'ditolak']);
+            });
         });
 
         $daftarAset = $queryAset->orderBy('nama_barang')->get()->map(function (Aset $aset) {
@@ -119,11 +124,11 @@ class PenghapusanController extends Controller
             ];
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Simpan tabel pengajuan
+            // 1. Simpan tabel pengajuan (Pengembalian Aset ke Fakultas)
             $pengajuan = Pengajuan::create([
                 'id_pemohon' => $user->id_pengguna,
                 'nomor_pengajuan' => $nomorPengajuan,
-                'jenis_pengajuan' => 'penghapusan',
+                'jenis_pengajuan' => 'pengembalian',
                 'tanggal_pengajuan' => now(),
                 'keterangan' => $keterangan,
                 'status' => $status,
@@ -166,8 +171,8 @@ class PenghapusanController extends Controller
 
             // 4. Catat riwayat status
             $catatanRiwayat = $status === 'draft'
-                ? 'Draf usulan penghapusan disimpan'
-                : 'Usulan penghapusan aset diajukan ke antrean pemeriksaan';
+                ? 'Draf usulan pengembalian aset disimpan'
+                : 'Usulan pengembalian aset diajukan oleh Ketua Departemen langsung ke Dekan';
 
             RiwayatStatusPengajuan::create([
                 'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -179,12 +184,12 @@ class PenghapusanController extends Controller
 
             // 5. Audit log
             ActivityLogger::record(
-                $status === 'draft' ? 'simpan_draft_penghapusan' : 'kirim_pengajuan_penghapusan',
+                $status === 'draft' ? 'simpan_draft_pengembalian' : 'kirim_pengajuan_pengembalian',
                 'pengajuan',
                 $pengajuan->id_pengajuan,
                 $status === 'draft'
-                    ? "Menyimpan draf usulan penghapusan {$pengajuan->nomor_pengajuan}"
-                    : "Mengirimkan usulan penghapusan aset {$pengajuan->nomor_pengajuan}",
+                    ? "Menyimpan draf usulan pengembalian aset {$pengajuan->nomor_pengajuan}"
+                    : "Mengirimkan usulan pengembalian aset {$pengajuan->nomor_pengajuan} ke Dekan",
                 $user->id_pengguna
             );
 
@@ -192,8 +197,8 @@ class PenghapusanController extends Controller
         });
 
         $pesanStatus = $status === 'draft'
-            ? 'Draf usulan penghapusan aset berhasil disimpan.'
-            : 'Usulan penghapusan aset berhasil dikirim ke antrean verifikasi Operator.';
+            ? 'Draf usulan pengembalian aset berhasil disimpan.'
+            : 'Usulan pengembalian aset berhasil diajukan langsung kepada Dekan.';
 
         return redirect()
             ->route('pemohon.pengajuan.show', $pengajuan->id_pengajuan)
@@ -238,8 +243,8 @@ class PenghapusanController extends Controller
             abort(403, 'Usulan penghapusan yang sudah diproses atau disetujui tidak dapat diedit.');
         }
 
-        if ($pengajuan->jenis_pengajuan !== 'penghapusan') {
-            abort(404, 'Formulir edit ini hanya untuk usulan penghapusan aset.');
+        if (! in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true)) {
+            abort(404, 'Formulir edit ini hanya untuk usulan pengembalian / penghapusan aset.');
         }
 
         $pengajuan->load([
@@ -302,10 +307,14 @@ class PenghapusanController extends Controller
             $q->whereIn('id_aset', $asetTerpilihIds)
                 ->orWhere(function ($sub) use ($pengajuan) {
                     $sub->whereDoesntHave('mutasi', function ($qm) {
-                        $qm->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
+                        $qm->whereHas('pengajuan', function ($qp) {
+                            $qp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
+                        });
                     })->whereDoesntHave('penghapusan', function ($qp) use ($pengajuan) {
                         $qp->where('id_pengajuan', '!=', $pengajuan->id_pengajuan)
-                            ->whereHas('pengajuan', fn ($qpp) => $qpp->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF));
+                            ->whereHas('pengajuan', function ($qpp) {
+                                $qpp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
+                            });
                     });
                 });
         });
@@ -514,11 +523,10 @@ class PenghapusanController extends Controller
      */
     public function indexOperator(Request $request): Response
     {
-        // 1. Antrean penghapusan siap eksekusi (disposisi Kasi Aset / pimpinan / diproses)
-        $statusSiap = array_merge(DisposisiPengajuanService::STATUS_SIAP_EKSEKUSI, ['diproses']);
+        // 1. Antrean pengembalian aset siap ditindaklanjuti Fakultas
         $antreanPenghapusan = Pengajuan::query()
-            ->where('jenis_pengajuan', 'penghapusan')
-            ->whereIn('status', $statusSiap)
+            ->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
+            ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'])
             ->with([
                 'pemohon.unit',
                 'itemPenghapusan.aset.kategori',
@@ -530,14 +538,14 @@ class PenghapusanController extends Controller
             ->orderByDesc('id_pengajuan')
             ->get();
 
-        // 2. Riwayat penghapusan yang telah selesai
+        // 2. Riwayat pengembalian & tindak lanjut Fakultas yang telah selesai
         $queryRiwayat = Pengajuan::query()
-            ->where('jenis_pengajuan', 'penghapusan')
+            ->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
             ->where('status', 'selesai')
             ->with([
                 'pemohon.unit',
                 'itemPenghapusan.aset.kategori',
-                'itemPenghapusan.aset.penempatanAktif.ruangan',
+                'itemPenghapusan.aset.penempatanAktif.ruangan.gedung',
                 'dokumen',
                 'beritaAcara',
                 'riwayatStatus.pengguna',
@@ -550,7 +558,7 @@ class PenghapusanController extends Controller
                     ->orWhere('keterangan', 'like', "%{$q}%")
                     ->orWhereHas('pemohon', fn ($qp) => $qp->where('nama_lengkap', 'like', "%{$q}%"))
                     ->orWhereHas('itemPenghapusan.aset', fn ($qa) => $qa->where('nama_barang', 'like', "%{$q}%")->orWhere('kode_aset', 'like', "%{$q}%"))
-                    ->orWhereHas('itemPenghapusan', fn ($qi) => $qi->where('pihak_penerima', 'like', "%{$q}%"));
+                    ->orWhereHas('itemPenghapusan', fn ($qi) => $qi->where('pihak_penerima', 'like', "%{$q}%")->orWhere('jalur_penghapusan', 'like', "%{$q}%"));
             });
         }
 
@@ -558,17 +566,26 @@ class PenghapusanController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // 3. Statistik Meja Kerja Operator
+        $daftarRuangan = Ruangan::query()
+            ->with('gedung')
+            ->orderBy('nama_ruangan')
+            ->get(['id_ruangan', 'id_gedung', 'nomor_ruangan', 'nama_ruangan']);
+
+        // 3. Statistik Meja Kerja Fakultas
         $statistik = [
-            'siap_diproses' => Pengajuan::where('jenis_pengajuan', 'penghapusan')->whereIn('status', $statusSiap)->count(),
-            'menunggu_persetujuan' => Pengajuan::where('jenis_pengajuan', 'penghapusan')->whereIn('status', ['diajukan', 'disetujui_dekan', 'disetujui_wd2', 'disetujui_kakan', 'disetujui_kadep'])->count(),
-            'penghapusan_selesai' => Pengajuan::where('jenis_pengajuan', 'penghapusan')->where('status', 'selesai')->count(),
+            'siap_diproses' => Pengajuan::whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
+                ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'])->count(),
+            'menunggu_persetujuan' => Pengajuan::whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
+                ->whereIn('status', ['diajukan', 'disetujui_dekan', 'ditolak_dekan', 'disetujui_wadek2', 'ditolak_wadek2', 'disetujui_kadep'])->count(),
+            'penghapusan_selesai' => Pengajuan::whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
+                ->where('status', 'selesai')->count(),
             'total_aset_dihapus' => ItemPenghapusan::whereHas('pengajuan', fn ($q) => $q->where('status', 'selesai'))->count(),
         ];
 
         return Inertia::render('Penghapusan/Index', [
             'antreanPenghapusan' => $antreanPenghapusan,
             'riwayatPenghapusan' => $riwayatPenghapusan,
+            'daftarRuangan' => $daftarRuangan,
             'statistik' => $statistik,
             'filters' => [
                 'q' => $request->input('q', ''),
@@ -577,33 +594,217 @@ class PenghapusanController extends Controller
     }
 
     /**
-     * Eksekusi tindak lanjut fakultas (Dihapus / Diperbaiki / Disimpan di Gudang / Dilelang) oleh Operator Aset Fakultas.
+     * Eksekusi tindak lanjut barang dikembalikan ke Fakultas (mendukung pilihan tindak lanjut per aset):
+     * 1. Dihapus ('dihapus' -> status_aset = dihapus)
+     * 2. Diperbaiki ('diperbaiki' -> status_aset = dalam_perbaikan + buat tiket ItemPerbaikan Fakultas)
+     * 3. Disimpan di Gudang ('disimpan_gudang' -> status_aset = disimpan_gudang)
+     * 4. Dilelang ('dilelang' -> status_aset = dilelang + catat harga lelang khusus aset tersebut)
      */
     public function proses(ProsesPenghapusanRequest $request, Pengajuan $pengajuan): RedirectResponse
     {
+        $user = $request->user();
+
         if (! in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true)) {
-            abort(422, 'Pengajuan ini bukan pengajuan penghapusan atau pengembalian aset.');
+            abort(422, 'Pengajuan ini bukan pengajuan pengembalian / penghapusan aset.');
         }
 
-        if (! in_array($pengajuan->status, array_merge(DisposisiPengajuanService::STATUS_SIAP_EKSEKUSI, ['diproses']), true)) {
-            abort(422, 'Pengajuan belum didisposisikan ke Operator Aset atau sudah selesai diproses.');
+        if (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true)) {
+            abort(422, 'Pengajuan pengembalian aset belum didisposisikan atau sudah selesai diproses.');
         }
 
-        $labelTindakLanjut = app(PenghapusanEksekusiService::class)
-            ->eksekusi($request, $pengajuan, $request->user());
+        DB::transaction(function () use ($request, $user, $pengajuan) {
+            $tanggalPenghapusan = Carbon::parse($request->tanggal_penghapusan);
+
+            $catatanPenilaiParts = [];
+            if ($request->filled('catatan_tindak_lanjut')) {
+                $catatanPenilaiParts[] = 'Catatan Fakultas: ' . trim((string) $request->catatan_tindak_lanjut);
+            }
+            if ($request->filled('catatan_tim_peneliti')) {
+                $catatanPenilaiParts[] = "Kajian Tim Peneliti: {$request->catatan_tim_peneliti}";
+            }
+            if ($request->filled('catatan_tim_penilai')) {
+                $catatanPenilaiParts[] = "Tim Penilai Rektorat: {$request->catatan_tim_penilai}";
+            }
+            if ($request->filled('nomor_persetujuan_rektor')) {
+                $catatanPenilaiParts[] = "Referensi Surat / SK: {$request->nomor_persetujuan_rektor}";
+            }
+            $catatanPenilai = ! empty($catatanPenilaiParts) ? implode("\n", $catatanPenilaiParts) : null;
+
+            $itemsById = [];
+            if ($request->has('items')) {
+                foreach ($request->input('items', []) as $row) {
+                    $itemsById[(int) $row['id_item_penghapusan']] = $row;
+                }
+            }
+
+            $pengajuan->load(['itemPenghapusan.aset']);
+
+            $rekapJalur = [];
+            $totalHargaLelang = 0.0;
+
+            foreach ($pengajuan->itemPenghapusan as $item) {
+                $konfig = $itemsById[(int) $item->id_item_penghapusan] ?? null;
+
+                $jalurItem = $konfig
+                    ? (string) $konfig['jalur_penghapusan']
+                    : (string) $request->input('jalur_penghapusan');
+
+                $pihakPenerimaInput = $konfig
+                    ? ($konfig['pihak_penerima'] ?? $request->input('pihak_penerima'))
+                    : $request->input('pihak_penerima');
+
+                $ruanganGudangItem = $konfig
+                    ? ($konfig['id_ruangan_gudang'] ?? $request->input('id_ruangan_gudang'))
+                    : $request->input('id_ruangan_gudang');
+
+                $hargaLelangInput = $konfig
+                    ? ($konfig['harga_lelang'] ?? $request->input('nilai_taksiran'))
+                    : ($request->input('harga_lelang') ?? $request->input('nilai_taksiran'));
+
+                $pihakPenerima = in_array($jalurItem, ['sharing_internal', 'hibah_luar', 'hibah'], true)
+                    ? $pihakPenerimaInput
+                    : ($jalurItem === 'disimpan_gudang' ? 'Gudang Aset Fakultas Teknologi Informasi' : null);
+
+                $nilaiPenjualan = in_array($jalurItem, ['dilelang', 'penjualan_lelang', 'penjualan'], true)
+                    ? (float) ($hargaLelangInput ?? 0)
+                    : null;
+
+                if ($nilaiPenjualan !== null) {
+                    $totalHargaLelang += $nilaiPenjualan;
+                }
+
+                $rekapJalur[$jalurItem] = ($rekapJalur[$jalurItem] ?? 0) + 1;
+
+                $item->update([
+                    'jalur_penghapusan' => $jalurItem,
+                    'tanggal_penghapusan' => $tanggalPenghapusan,
+                    'pihak_penerima' => $pihakPenerima,
+                    'catatan_tim_penilai' => $catatanPenilai,
+                    'nilai_penjualan' => $nilaiPenjualan,
+                ]);
+
+                if ($item->aset) {
+                    // Tutup penempatan aktif di departemen asal untuk seluruh aset yang dieksekusi
+                    PenempatanAset::where('id_aset', $item->id_aset)
+                        ->whereNull('tanggal_selesai')
+                        ->update([
+                            'tanggal_selesai' => $tanggalPenghapusan,
+                            'keterangan' => "Dikembalikan ke Fakultas (Tindak lanjut: {$jalurItem}) - {$pengajuan->nomor_pengajuan}",
+                        ]);
+
+                    if ($jalurItem === 'diperbaiki') {
+                        $item->aset->update(['status_aset' => 'dalam_perbaikan']);
+
+                        ItemPerbaikan::query()->create([
+                            'id_pengajuan' => $pengajuan->id_pengajuan,
+                            'id_aset' => $item->id_aset,
+                            'deskripsi_kerusakan' => "Tindak lanjut pengembalian aset ke Fakultas ({$pengajuan->nomor_pengajuan}). "
+                                . ($request->catatan_tindak_lanjut ?: 'Perlu perbaikan tingkat Fakultas.'),
+                            'status_perbaikan' => 'disetujui',
+                        ]);
+                    } elseif ($jalurItem === 'disimpan_gudang') {
+                        $item->aset->update(['status_aset' => 'disimpan_gudang']);
+
+                        if (! empty($ruanganGudangItem)) {
+                            PenempatanAset::create([
+                                'id_aset' => $item->id_aset,
+                                'id_ruangan' => (int) $ruanganGudangItem,
+                                'id_pengguna_pj' => $user->id_pengguna,
+                                'id_item_mutasi' => null,
+                                'tanggal_mulai' => $tanggalPenghapusan,
+                                'tanggal_selesai' => null,
+                                'keterangan' => "Disimpan di Gudang Fakultas dari pengembalian {$pengajuan->nomor_pengajuan}",
+                            ]);
+                        }
+                    } elseif ($jalurItem === 'dilelang') {
+                        $item->aset->update(['status_aset' => 'dilelang']);
+                    } else {
+                        // 'dihapus' maupun jalur penghapusan legacy
+                        $dataUpdateAset = ['status_aset' => 'dihapus'];
+                        if (! in_array($jalurItem, ['sharing_internal', 'hibah_luar', 'hibah'], true)) {
+                            $dataUpdateAset['kondisi'] = 'rusak_berat';
+                        }
+                        $item->aset->update($dataUpdateAset);
+                    }
+                }
+            }
+
+            if ($request->hasFile('dokumen_sk')) {
+                $file = $request->file('dokumen_sk');
+                if ($file->isValid()) {
+                    $namaAsli = $file->getClientOriginalName();
+                    $namaSimpan = Str::uuid() . '.' . $file->getClientOriginalExtension();
+                    $path = $file->storeAs("dokumen/penghapusan/{$pengajuan->id_pengajuan}", $namaSimpan, 'public');
+
+                    Dokumen::create([
+                        'id_pengajuan' => $pengajuan->id_pengajuan,
+                        'id_pengunggah' => $user->id_pengguna,
+                        'nama_file' => $namaAsli,
+                        'path_file' => $path,
+                        'jenis_dokumen' => 'surat_persetujuan',
+                        'tanggal_unggah' => now(),
+                    ]);
+                }
+            }
+
+            $ringkasanParts = [];
+            foreach ($rekapJalur as $kodeJalur => $jumlahUnit) {
+                $label = match ($kodeJalur) {
+                    'dihapus' => 'Dihapuskan',
+                    'diperbaiki' => 'Diperbaiki oleh Fakultas',
+                    'disimpan_gudang' => 'Disimpan di Gudang Fakultas',
+                    'dilelang' => 'Dilelang',
+                    'sharing_internal' => 'Sharing Internal UNAND',
+                    'hibah_luar', 'hibah' => 'Hibah Pihak Luar',
+                    'penjualan_lelang', 'penjualan' => 'Penjualan / Lelang',
+                    default => ucfirst(str_replace('_', ' ', $kodeJalur)),
+                };
+
+                if (count($rekapJalur) === 1 && $jumlahUnit === 1) {
+                    $ringkasanParts[] = $kodeJalur === 'dilelang'
+                        ? "{$label} (Harga Lelang: Rp " . number_format($totalHargaLelang, 0, ',', '.') . ')'
+                        : $label;
+                } else {
+                    $ringkasanParts[] = $kodeJalur === 'dilelang'
+                        ? "{$jumlahUnit} unit {$label} (Total Harga Lelang: Rp " . number_format($totalHargaLelang, 0, ',', '.') . ')'
+                        : "{$jumlahUnit} unit {$label}";
+                }
+            }
+            $jalurLabel = implode(', ', $ringkasanParts);
+
+            $catatanSelesai = "Tindak lanjut pengembalian aset ditetapkan Fakultas: {$jalurLabel}.";
+            if ($request->filled('catatan_tindak_lanjut')) {
+                $catatanSelesai .= ' Catatan: ' . trim((string) $request->catatan_tindak_lanjut) . '.';
+            }
+
+            $this->statusService->ubahStatus(
+                $pengajuan,
+                'selesai',
+                $user->id_pengguna,
+                $catatanSelesai
+            );
+
+            ActivityLogger::record(
+                'tindak_lanjut_pengembalian',
+                'pengajuan',
+                $pengajuan->id_pengajuan,
+                "Tindak lanjut pengembalian aset {$pengajuan->nomor_pengajuan} ({$jalurLabel}) berhasil dieksekusi",
+                $user->id_pengguna
+            );
+        });
 
         return redirect()
             ->route('penghapusan.index')
-            ->with('status', "Tindak lanjut ({$labelTindakLanjut}) untuk pengajuan {$pengajuan->nomor_pengajuan} berhasil dieksekusi dan status aset telah diperbarui.");
+            ->with('status', "Tindak lanjut pengembalian aset ({$pengajuan->nomor_pengajuan}) berhasil dieksekusi dan status aset telah diperbarui.");
     }
 
     /**
-     * Generate nomor pengajuan unik dengan format HPS-YYYY-XXXX.
+     * Generate nomor pengajuan unik dengan format PKB-YYYY-XXXX.
      */
     protected function generateNomorPengajuan(): string
     {
         $tahun = date('Y');
-        $prefix = "HPS-{$tahun}-";
+        $prefix = "PKB-{$tahun}-";
 
         $terakhir = Pengajuan::query()
             ->where('nomor_pengajuan', 'like', "{$prefix}%")

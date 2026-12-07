@@ -6,7 +6,6 @@ use App\Models\Aset;
 use App\Models\ItemMutasi;
 use App\Models\ItemPenghapusan;
 use App\Models\Pengajuan;
-use App\Services\DisposisiPengajuanService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -27,7 +26,7 @@ class UpdatePenghapusanRequest extends FormRequest
             return false;
         }
 
-        if ($pengajuan->status !== 'draft' || $pengajuan->jenis_pengajuan !== 'penghapusan') {
+        if ($pengajuan->status !== 'draft' || ! in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true)) {
             return false;
         }
 
@@ -79,7 +78,21 @@ class UpdatePenghapusanRequest extends FormRequest
                 $pengajuan = Pengajuan::find($pengajuan);
             }
 
-            // Lampiran bersifat opsional karena sistem disposisi sudah dianggap sah
+            // Validasi berkas lampiran saat status diajukan
+            if ($this->input('aksi') === 'diajukan' && $pengajuan) {
+                $hapusIds = $this->input('hapus_dokumen', []);
+                $sisaDokumenLama = $pengajuan->dokumen()
+                    ->whereNotIn('id_dokumen', $hapusIds)
+                    ->count();
+                $dokumenBaru = count($this->file('lampiran', []));
+
+                if (($sisaDokumenLama + $dokumenBaru) < 1) {
+                    $validator->errors()->add(
+                        'lampiran',
+                        'Minimal satu berkas foto fisik atau surat usulan penghapusan wajib dilampirkan sebelum mengirim pengajuan.'
+                    );
+                }
+            }
 
             $items = $this->input('items', []);
             if (! is_array($items) || empty($items)) {
@@ -119,7 +132,7 @@ class UpdatePenghapusanRequest extends FormRequest
 
                 $sedangDimutasi = ItemMutasi::where('id_aset', $idAset)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF);
+                        $q->whereNotIn('status', ['selesai', 'ditolak']);
                     })
                     ->exists();
 
@@ -131,7 +144,7 @@ class UpdatePenghapusanRequest extends FormRequest
                 $sedangDihapus = ItemPenghapusan::where('id_aset', $idAset)
                     ->where('id_pengajuan', '!=', $pengajuan?->id_pengajuan)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF);
+                        $q->whereNotIn('status', ['selesai', 'ditolak']);
                     })
                     ->exists();
 

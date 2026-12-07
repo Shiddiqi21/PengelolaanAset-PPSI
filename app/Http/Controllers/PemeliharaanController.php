@@ -106,6 +106,7 @@ class PemeliharaanController extends Controller
             'daftarAset' => $daftarAset,
             'daftarTeknisi' => $daftarTeknisi,
             'tabAktif' => $tab,
+            'tanggalHariIni' => now()->toDateString(),
             'filters' => [
                 'q' => $request->q ?? '',
                 'tab' => $tab,
@@ -118,35 +119,7 @@ class PemeliharaanController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
-            'jenis_pemeliharaan' => ['required', 'string', 'max:150'],
-            'tanggal_jadwal' => ['required', 'date'],
-            'id_pelaksana' => [
-                'required',
-                'integer',
-                'exists:pengguna,id_pengguna',
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    $isTeknisiAktif = User::query()
-                        ->where('id_pengguna', $value)
-                        ->where('is_aktif', true)
-                        ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::TEKNISI))
-                        ->exists();
-
-                    if (! $isTeknisiAktif) {
-                        $fail('Teknisi yang dipilih tidak valid atau tidak berstatus aktif.');
-                    }
-                },
-            ],
-            'uraian' => ['nullable', 'string', 'max:1000'],
-            'biaya' => ['nullable', 'numeric', 'min:0'],
-        ], [
-            'id_aset.required' => 'Pilih aset yang akan dijadwalkan pemeliharaannya.',
-            'jenis_pemeliharaan.required' => 'Jenis pemeliharaan wajib diisi.',
-            'tanggal_jadwal.required' => 'Tanggal jadwal wajib ditentukan.',
-            'id_pelaksana.required' => 'Pilih teknisi fakultas yang ditugaskan.',
-            'id_pelaksana.exists' => 'Teknisi yang dipilih tidak ditemukan dalam sistem.',
-        ]);
+        $validated = $this->validasiJadwal($request);
 
         $pemeliharaan = PemeliharaanAset::query()->create([
             'id_aset' => $validated['id_aset'],
@@ -177,35 +150,7 @@ class PemeliharaanController extends Controller
     {
         // Jika request berasal dari form Edit Jadwal Operator (mengubah jadwal/teknisi/aset)
         if ($request->has('tanggal_jadwal') || $request->has('id_pelaksana') || $request->has('jenis_pemeliharaan')) {
-            $validated = $request->validate([
-                'id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
-                'jenis_pemeliharaan' => ['required', 'string', 'max:150'],
-                'tanggal_jadwal' => ['required', 'date'],
-                'id_pelaksana' => [
-                    'required',
-                    'integer',
-                    'exists:pengguna,id_pengguna',
-                    function (string $attribute, mixed $value, \Closure $fail) {
-                        $isTeknisiAktif = User::query()
-                            ->where('id_pengguna', $value)
-                            ->where('is_aktif', true)
-                            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::TEKNISI))
-                            ->exists();
-
-                        if (! $isTeknisiAktif) {
-                            $fail('Teknisi yang dipilih tidak valid atau tidak berstatus aktif.');
-                        }
-                    },
-                ],
-                'uraian' => ['nullable', 'string', 'max:1500'],
-                'biaya' => ['nullable', 'numeric', 'min:0'],
-            ], [
-                'id_aset.required' => 'Pilih aset yang akan dijadwalkan pemeliharaannya.',
-                'jenis_pemeliharaan.required' => 'Jenis pemeliharaan wajib diisi.',
-                'tanggal_jadwal.required' => 'Tanggal jadwal wajib ditentukan.',
-                'id_pelaksana.required' => 'Pilih teknisi fakultas yang ditugaskan.',
-                'id_pelaksana.exists' => 'Teknisi yang dipilih tidak ditemukan dalam sistem.',
-            ]);
+            $validated = $this->validasiJadwal($request, $pemeliharaan);
 
             $pemeliharaan->update([
                 'id_aset' => $validated['id_aset'],
@@ -250,5 +195,80 @@ class PemeliharaanController extends Controller
         );
 
         return redirect()->route('pemeliharaan.index')->with('status', 'Status pemeliharaan berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus jadwal pemeliharaan (hanya diizinkan jika belum dikerjakan / belum selesai).
+     */
+    public function destroy(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
+    {
+        if (in_array($pemeliharaan->status, ['dalam_proses', 'selesai'], true)) {
+            return redirect()
+                ->route('pemeliharaan.index')
+                ->with('error', 'Jadwal pemeliharaan yang sedang berjalan atau sudah selesai tidak dapat dihapus demi menjaga riwayat aset.');
+        }
+
+        $id = $pemeliharaan->id_pemeliharaan;
+        $jenis = $pemeliharaan->jenis_pemeliharaan;
+        $pemeliharaan->delete();
+
+        ActivityLogger::record(
+            'hapus_jadwal_pemeliharaan',
+            'pemeliharaan_aset',
+            $id,
+            "Menghapus jadwal pemeliharaan: {$jenis}",
+            $request->user()->id_pengguna
+        );
+
+        return redirect()
+            ->route('pemeliharaan.index')
+            ->with('status', "Jadwal pemeliharaan \"{$jenis}\" berhasil dihapus.");
+    }
+
+    /**
+     * Validasi input pembuatan dan pembaruan jadwal pemeliharaan oleh Operator.
+     *
+     * @return array<string, mixed>
+     */
+    private function validasiJadwal(Request $request, ?PemeliharaanAset $pemeliharaan = null): array
+    {
+        $tanggalTetap = $pemeliharaan !== null
+            && $request->input('tanggal_jadwal') === $pemeliharaan->tanggal_jadwal?->format('Y-m-d');
+
+        $aturanTanggal = ['required', 'date'];
+        if (! $tanggalTetap) {
+            $aturanTanggal[] = 'after_or_equal:today';
+        }
+
+        return $request->validate([
+            'id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
+            'jenis_pemeliharaan' => ['required', 'string', 'max:150'],
+            'tanggal_jadwal' => $aturanTanggal,
+            'id_pelaksana' => [
+                'required',
+                'integer',
+                'exists:pengguna,id_pengguna',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $isTeknisiAktif = User::query()
+                        ->where('id_pengguna', $value)
+                        ->where('is_aktif', true)
+                        ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::TEKNISI))
+                        ->exists();
+
+                    if (! $isTeknisiAktif) {
+                        $fail('Teknisi yang dipilih tidak valid atau tidak berstatus aktif.');
+                    }
+                },
+            ],
+            'uraian' => ['nullable', 'string', $pemeliharaan ? 'max:1500' : 'max:1000'],
+            'biaya' => ['nullable', 'numeric', 'min:0'],
+        ], [
+            'id_aset.required' => 'Pilih aset yang akan dijadwalkan pemeliharaannya.',
+            'jenis_pemeliharaan.required' => 'Jenis pemeliharaan wajib diisi.',
+            'tanggal_jadwal.required' => 'Tanggal jadwal wajib ditentukan.',
+            'tanggal_jadwal.after_or_equal' => 'Tanggal jadwal pemeliharaan tidak boleh mundur dari tanggal hari ini.',
+            'id_pelaksana.required' => 'Pilih teknisi fakultas yang ditugaskan.',
+            'id_pelaksana.exists' => 'Teknisi yang dipilih tidak ditemukan dalam sistem.',
+        ]);
     }
 }

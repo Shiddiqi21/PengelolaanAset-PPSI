@@ -11,9 +11,11 @@ use App\Models\SubUnit;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\ExcelXlsxExporter;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -290,24 +292,61 @@ class LokasiController extends Controller
         $ruangan = Ruangan::query()->findOrFail((int) $data['id_ruangan']);
         $pj = User::query()->findOrFail((int) $data['id_pengguna_pj']);
 
-        ActivityLogger::record(
-            'penetapan_pj_ruangan',
-            'ruangan',
-            $ruangan->id_ruangan,
-            json_encode([
-                'id_pengguna_pj' => $pj->id_pengguna,
-                'nama_pj' => $pj->nama_lengkap,
-                'kode_ruangan' => $ruangan->kodeRuangan(),
-                'nama_ruangan' => $ruangan->nama_ruangan,
-            ], JSON_UNESCAPED_UNICODE)
-        );
+        $adalahAsetBergerak = strtoupper(trim((string) $ruangan->nomor_ruangan)) === 'MOV-01'
+            || str_contains(mb_strtolower((string) $ruangan->nama_ruangan), 'aset bergerak');
+
+        $jumlahDisinkronkan = 0;
+
+        DB::transaction(function () use ($ruangan, $pj, $adalahAsetBergerak, &$jumlahDisinkronkan) {
+            if (! $adalahAsetBergerak) {
+                $penempatanAktifRuangan = PenempatanAset::query()
+                    ->where('id_ruangan', $ruangan->id_ruangan)
+                    ->whereNull('tanggal_selesai')
+                    ->where('id_pengguna_pj', '!=', $pj->id_pengguna)
+                    ->get();
+
+                $sekarang = now();
+                foreach ($penempatanAktifRuangan as $lama) {
+                    $lama->update(['tanggal_selesai' => $sekarang]);
+
+                    PenempatanAset::query()->create([
+                        'id_aset' => $lama->id_aset,
+                        'id_ruangan' => $ruangan->id_ruangan,
+                        'id_pengguna_pj' => $pj->id_pengguna,
+                        'id_item_mutasi' => null,
+                        'tanggal_mulai' => $sekarang,
+                        'tanggal_selesai' => null,
+                        'keterangan' => "Pergantian penanggung jawab ruangan {$ruangan->kodeRuangan()} ({$ruangan->nama_ruangan})",
+                    ]);
+
+                    $jumlahDisinkronkan++;
+                }
+            }
+
+            ActivityLogger::record(
+                'penetapan_pj_ruangan',
+                'ruangan',
+                $ruangan->id_ruangan,
+                json_encode([
+                    'id_pengguna_pj' => $pj->id_pengguna,
+                    'nama_pj' => $pj->nama_lengkap,
+                    'kode_ruangan' => $ruangan->kodeRuangan(),
+                    'nama_ruangan' => $ruangan->nama_ruangan,
+                    'aset_disinkronkan' => $jumlahDisinkronkan,
+                ], JSON_UNESCAPED_UNICODE)
+            );
+        });
+
+        $infoSinkron = $jumlahDisinkronkan > 0
+            ? " Sebanyak {$jumlahDisinkronkan} aset tetap di ruangan tersebut otomatis beralih tanggung jawab."
+            : '';
 
         return redirect()
             ->route('lokasi.index', [
                 ...$request->only(['q', 'gedung', 'unit', 'page']),
                 'terpilih' => $ruangan->id_ruangan,
             ])
-            ->with('status', "Penanggung jawab ruangan {$ruangan->kodeRuangan()} ({$ruangan->nama_ruangan}) ditetapkan kepada {$pj->nama_lengkap}.");
+            ->with('status', "Penanggung jawab ruangan {$ruangan->kodeRuangan()} ({$ruangan->nama_ruangan}) ditetapkan kepada {$pj->nama_lengkap}.{$infoSinkron}");
     }
 
     public function export(Request $request): StreamedResponse
@@ -330,44 +369,90 @@ class LokasiController extends Controller
             })
             ->values();
 
-        ActivityLogger::record('ekspor_lokasi', 'ruangan', null, 'Ekspor daftar referensi lokasi dan penanggung jawab ('.$baris->count().' ruangan)');
+        ActivityLogger::record('ekspor_lokasi', 'ruangan', null, 'Ekspor Excel daftar referensi lokasi dan penanggung jawab ('.$baris->count().' ruangan)');
 
-        $namaBerkas = 'referensi-lokasi-fti-'.now()->format('Y-m-d').'.csv';
+        if ($request->query('format') === 'csv') {
+            $namaBerkas = 'referensi-lokasi-fti-'.now()->format('Y-m-d').'.csv';
 
-        return response()->streamDownload(function () use ($baris) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
+            return response()->streamDownload(function () use ($baris) {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
 
-            fputcsv($out, [
-                'Kode Ruangan',
-                'Nama Ruangan',
-                'Gedung',
-                'Lantai',
-                'Unit Kerja',
-                'Sub Unit',
-                'Penanggung Jawab',
-                'Jumlah Aset Aktif',
-                'Status',
-            ]);
-
-            foreach ($baris as $item) {
                 fputcsv($out, [
-                    $item['kode_ruangan'],
-                    $item['nama_ruangan'],
-                    $item['gedung'] ?? '-',
-                    $item['lantai'],
-                    $item['unit'] ?? '-',
-                    $item['sub_unit'] ?? '-',
-                    $item['penanggung_jawab'] ?? 'Belum ditetapkan',
-                    $item['jumlah_aset'],
-                    $item['status_label'],
+                    'Kode Ruangan',
+                    'Nama Ruangan',
+                    'Gedung',
+                    'Lantai',
+                    'Unit Kerja',
+                    'Sub Unit',
+                    'Penanggung Jawab',
+                    'Jumlah Aset Aktif',
+                    'Status',
                 ]);
-            }
 
-            fclose($out);
-        }, $namaBerkas, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+                foreach ($baris as $item) {
+                    fputcsv($out, [
+                        $item['kode_ruangan'],
+                        $item['nama_ruangan'],
+                        $item['gedung'] ?? '-',
+                        $item['lantai'],
+                        $item['unit'] ?? '-',
+                        $item['sub_unit'] ?? '-',
+                        $item['penanggung_jawab'] ?? 'Belum ditetapkan',
+                        $item['jumlah_aset'],
+                        $item['status_label'],
+                    ]);
+                }
+
+                fclose($out);
+            }, $namaBerkas, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
+        }
+
+        $kolom = [
+            ['label' => 'No', 'tipe' => 'int', 'width' => 6],
+            ['label' => 'Kode Ruangan', 'tipe' => 'text', 'width' => 16],
+            ['label' => 'Nama Ruangan', 'tipe' => 'text', 'width' => 28],
+            ['label' => 'Gedung', 'tipe' => 'text', 'width' => 20],
+            ['label' => 'Lantai', 'tipe' => 'int', 'width' => 10],
+            ['label' => 'Unit Kerja', 'tipe' => 'text', 'width' => 24],
+            ['label' => 'Sub Unit', 'tipe' => 'text', 'width' => 22],
+            ['label' => 'Penanggung Jawab', 'tipe' => 'text', 'width' => 24],
+            ['label' => 'Jumlah Aset Aktif', 'tipe' => 'int', 'width' => 18, 'sum' => true],
+            ['label' => 'Status', 'tipe' => 'text', 'width' => 16],
+        ];
+
+        $dataExcel = [];
+        foreach ($baris as $idx => $item) {
+            $dataExcel[] = [
+                $idx + 1,
+                $item['kode_ruangan'],
+                $item['nama_ruangan'],
+                $item['gedung'] ?? '-',
+                (int) $item['lantai'],
+                $item['unit'] ?? '-',
+                $item['sub_unit'] ?? '-',
+                $item['penanggung_jawab'] ?? 'Belum ditetapkan',
+                (int) $item['jumlah_aset'],
+                $item['status_label'],
+            ];
+        }
+
+        $subjudul = sprintf(
+            'Diekspor pada %s WIB  |  Total: %d ruangan terdaftar',
+            now()->format('d/m/Y H:i'),
+            count($dataExcel)
+        );
+
+        return ExcelXlsxExporter::download(
+            'DAFTAR REFERENSI LOKASI & RUANGAN — FAKULTAS TEKNOLOGI INFORMASI UNAND',
+            $subjudul,
+            'Referensi Lokasi FTI',
+            $kolom,
+            $dataExcel,
+            'referensi-lokasi-fti-'.now()->format('Y-m-d').'.xlsx'
+        );
     }
 
     /**

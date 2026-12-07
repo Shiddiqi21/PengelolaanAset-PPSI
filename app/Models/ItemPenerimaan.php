@@ -17,19 +17,13 @@ class ItemPenerimaan extends Model
         'id_item_pengadaan',
         'id_kategori',
         'nama_barang',
+        'merek_tipe',
         'harga_satuan',
         'jumlah_diterima',
         'spesifikasi_diterima',
         'hasil_verifikasi',
         'catatan_kekurangan',
     ];
-
-    protected function casts(): array
-    {
-        return [
-            'harga_satuan' => 'decimal:2',
-        ];
-    }
 
     public function penerimaan()
     {

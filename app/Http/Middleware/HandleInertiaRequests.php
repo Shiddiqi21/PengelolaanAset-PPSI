@@ -29,9 +29,20 @@ class HandleInertiaRequests extends Middleware
             'app' => [
                 'nama' => config('app.name'),
             ],
-            'flash' => [
-                'status' => fn () => $request->session()->get('status'),
-            ],
+            'flash' => function () use ($request) {
+                $status = $request->session()->get('status') ?? $request->session()->get('success');
+                $error = $request->session()->get('error');
+                $warning = $request->session()->get('warning');
+                $info = $request->session()->get('info');
+
+                return [
+                    'status' => $status,
+                    'error' => $error,
+                    'warning' => $warning,
+                    'info' => $info,
+                    'id' => ($status || $error || $warning || $info) ? uniqid('fl_', true) : null,
+                ];
+            },
             'auth' => [
                 'user' => $user ? [
                     'id_pengguna' => $user->id_pengguna,

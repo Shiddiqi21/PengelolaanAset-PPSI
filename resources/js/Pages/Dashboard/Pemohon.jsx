@@ -1,7 +1,7 @@
 import Alert from '@/Components/ui/Alert';
 import Card, { IsiKartu } from '@/Components/ui/Card';
-import CatatanDataContoh from '@/Components/ui/CatatanDataContoh';
 import DataTable from '@/Components/ui/DataTable';
+import EmptyState from '@/Components/ui/EmptyState';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
 import QuickActions from '@/Components/ui/QuickActions';
@@ -44,15 +44,27 @@ export default function Pemohon({ judul, deskripsi, banner, kpi, pengajuan, perk
                 className="mt-6"
             >
                 <div className="pt-3">
-                    <DataTable kolom={kolom} baris={pengajuan.baris} kunciBaris="nomor" />
+                    <DataTable
+                        kolom={kolom}
+                        baris={pengajuan.baris}
+                        kunciBaris="nomor"
+                        kosong={
+                            <EmptyState
+                                judul="Belum ada pengajuan unit"
+                                deskripsi="Gunakan tombol buat pengajuan atau layanan di bawah untuk mengajukan kebutuhan aset unit."
+                            />
+                        }
+                    />
                 </div>
-                <Pagination from={1} to={pengajuan.baris.length} total={pengajuan.total} />
+                {pengajuan.baris.length > 0 && (
+                    <Pagination from={1} to={pengajuan.baris.length} total={pengajuan.total} />
+                )}
             </Card>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <Card judul="Perkembangan terbaru">
                     <IsiKartu>
-                        <Timeline item={perkembangan} />
+                        <Timeline item={perkembangan} kosong="Belum ada perkembangan status pengajuan." />
                     </IsiKartu>
                 </Card>
                 <Card judul="Ajukan kebutuhan unit" deskripsi="Pilih layanan sesuai kebutuhan dan kewenangan Anda" className="self-start">
@@ -61,8 +73,6 @@ export default function Pemohon({ judul, deskripsi, banner, kpi, pengajuan, perk
                     </IsiKartu>
                 </Card>
             </div>
-
-            <CatatanDataContoh />
         </AuthenticatedLayout>
     );
 }

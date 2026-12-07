@@ -1,7 +1,7 @@
 import Alert from '@/Components/ui/Alert';
 import Card, { IsiKartu } from '@/Components/ui/Card';
-import CatatanDataContoh from '@/Components/ui/CatatanDataContoh';
 import DataTable from '@/Components/ui/DataTable';
+import EmptyState from '@/Components/ui/EmptyState';
 import InfoList from '@/Components/ui/InfoList';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
@@ -14,7 +14,9 @@ import { Head, usePage } from '@inertiajs/react';
 
 export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas, layanan }) {
     const { auth } = usePage().props;
-    const isKepalaUnit = (auth?.user?.semua_peran ?? []).includes('Kepala Unit');
+    const semuaPeran = auth?.user?.semua_peran ?? [];
+    const isKepalaUnit = semuaPeran.includes('Kepala Unit');
+    const bisaUsulanPegawai = semuaPeran.includes('Pegawai/Dosen') && !isKepalaUnit;
     const kolom = [
         { kunci: 'kode', judul: 'Kode aset', className: 'font-semibold' },
         { kunci: 'nama', judul: 'Nama aset' },
@@ -25,10 +27,10 @@ export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas
 
     return (
         <AuthenticatedLayout>
-            <Head title="Dashboard pegawai / dosen" />
+            <Head title="Dashboard Pribadi" />
 
-            <PageHeader breadcrumb={['FTI', 'Dashboard']} judul={judul} deskripsi={deskripsi}>
-                {!isKepalaUnit && <TautanAksi href={route('pegawai.usulan')}>+ Usulkan aset ke Kepala Unit</TautanAksi>}
+            <PageHeader breadcrumb={['FTI', 'Dashboard Pribadi']} judul={judul} deskripsi={deskripsi}>
+                {bisaUsulanPegawai && <TautanAksi href={route('pegawai.usulan')}>+ Usulkan aset ke Kepala Unit</TautanAksi>}
             </PageHeader>
 
             {banner && <Alert nada={banner.nada} className="mb-6">{banner.teks}</Alert>}
@@ -45,15 +47,25 @@ export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas
                 className="mt-6"
             >
                 <div className="pt-3">
-                    <DataTable kolom={kolom} baris={aset.baris} kunciBaris="kode" />
+                    <DataTable
+                        kolom={kolom}
+                        baris={aset.baris}
+                        kunciBaris="kode"
+                        kosong={
+                            <EmptyState
+                                judul="Belum ada aset atas nama Anda"
+                                deskripsi="Aset yang ditetapkan sebagai tanggung jawab pribadi Anda oleh Operator akan tampil di sini."
+                            />
+                        }
+                    />
                 </div>
-                <Pagination from={1} to={aset.baris.length} total={aset.total} />
+                {aset.baris.length > 0 && <Pagination from={1} to={aset.baris.length} total={aset.total} />}
             </Card>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <Card judul="Aktivitas inventaris">
                     <IsiKartu>
-                        <Timeline item={aktivitas} />
+                        <Timeline item={aktivitas} kosong="Belum ada aktivitas inventaris tercatat." />
                     </IsiKartu>
                 </Card>
                 <Card judul="Informasi layanan aset" className="self-start">
@@ -62,8 +74,6 @@ export default function Pegawai({ judul, deskripsi, banner, kpi, aset, aktivitas
                     </IsiKartu>
                 </Card>
             </div>
-
-            <CatatanDataContoh />
         </AuthenticatedLayout>
     );
 }

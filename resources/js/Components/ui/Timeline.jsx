@@ -2,7 +2,11 @@
  * Daftar kegiatan atau jadwal. ikon: 'selesai' (centang) | 'jadwal' (jam).
  * item: [{ ikon, judul, detail, waktu }]
  */
-export default function Timeline({ item = [] }) {
+export default function Timeline({ item = [], kosong = 'Belum ada data tercatat.' }) {
+    if (!item || item.length === 0) {
+        return <p className="text-sm text-ink-500">{kosong}</p>;
+    }
+
     return (
         <ul className="space-y-5">
             {item.map((i, index) => (
@@ -19,9 +23,9 @@ export default function Timeline({ item = [] }) {
                             </svg>
                         )}
                     </span>
-                    <div className="min-w-0 text-sm">
-                        <p className="font-medium text-ink-900">{i.judul}</p>
-                        {i.detail && <p className="mt-0.5 text-ink-600">{i.detail}</p>}
+                    <div className="min-w-0 flex-1 text-sm">
+                        <p className="break-words font-medium text-ink-900">{i.judul}</p>
+                        {i.detail && <p className="mt-0.5 break-words text-ink-600">{i.detail}</p>}
                         {i.waktu && <p className="mt-0.5 text-ink-600">{i.waktu}</p>}
                     </div>
                 </li>

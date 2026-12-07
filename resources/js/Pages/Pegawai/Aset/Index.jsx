@@ -112,7 +112,22 @@ export default function Index({ pj, jumlahAktif, aset, riwayat = [], dokumen = [
                     <InfoList
                         item={[
                             { label: 'Nama / unit', nilai: `${pj.nama} / ${pj.unit}` },
-                            { label: 'Lokasi penggunaan', nilai: pj.lokasi },
+                            {
+                                label: 'Bertanggung jawab atas ruangan',
+                                nilai:
+                                    Array.isArray(pj.lokasi_list) && pj.lokasi_list.length > 0 ? (
+                                        <ul className="space-y-1">
+                                            {pj.lokasi_list.map((lok) => (
+                                                <li key={lok} className="flex items-start gap-2">
+                                                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-600" />
+                                                    <span>{lok}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        pj.lokasi
+                                    ),
+                            },
                             { label: 'Dasar penetapan', nilai: pj.dasar },
                         ]}
                     />

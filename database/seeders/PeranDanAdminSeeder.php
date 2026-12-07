@@ -13,26 +13,25 @@ class PeranDanAdminSeeder extends Seeder
 {
     public function run(): void
     {
-        // Sinkronkan nama peran lama 'Pemohon' jika sudah ada di database menjadi 'Kepala Unit'
+        // Sinkronkan nama peran lama jika sudah ada di database
         Peran::query()->where('nama_peran', 'Pemohon')->update([
             'nama_peran' => PeranNama::PEMOHON,
-            'deskripsi' => 'Menampung usulan anggota unit serta mengajukan pengadaan, perbaikan, mutasi, dan penghapusan aset unit ke tingkat fakultas.',
+            'deskripsi' => 'Menampung usulan anggota unit serta mengajukan pengadaan, perbaikan, mutasi, dan pengembalian aset unit ke tingkat fakultas.',
         ]);
 
-        // Sinkronkan nama peran lama 'Pimpinan' jika sudah ada di database menjadi 'Wakil Dekan II'
         Peran::query()->where('nama_peran', 'Pimpinan')->update([
-            'nama_peran' => PeranNama::PIMPINAN,
-            'deskripsi' => 'Wakil Dekan II: memverifikasi, memfilter kelayakan/anggaran pengajuan, dan memantau laporan aset fakultas.',
+            'nama_peran' => PeranNama::PIMPINAN_1,
+            'deskripsi' => 'Menyetujui atau menolak pengajuan dari Ketua Departemen sebelum diverifikasi Wakil Dekan II.',
         ]);
 
         $peranData = [
-            [PeranNama::OPERATOR, 'Fokus pada input data penerimaan aset, distribusi barang, mutasi, perbaikan, penghapusan, dan pengelolaan master inventaris.'],
-            [PeranNama::DEKAN, 'Mengetahui dan memberikan persetujuan umum tingkat pimpinan tertinggi fakultas pada awal alur disposisi pengajuan.'],
-            [PeranNama::PIMPINAN, 'Wakil Dekan II: memverifikasi, memfilter kelayakan/anggaran pengajuan, dan memantau laporan aset fakultas.'],
-            [PeranNama::KEPALA_KANTOR, 'Meneruskan disposisi dari Wakil Dekan II, mengonfirmasi revisi pengajuan, serta menampung titipan pengajuan pimpinan.'],
-            [PeranNama::KASI_ASET, 'Fokus pada monitoring hasil inputan penerimaan aset, eksekusi pengadaan lapangan, dan mendisposisikan pekerjaan ke Operator Aset.'],
-            [PeranNama::PEMOHON, 'Menampung usulan anggota unit serta mengajukan pengadaan, perbaikan, mutasi, dan penghapusan aset unit ke tingkat fakultas.'],
-            [PeranNama::PEGAWAI, 'Melihat aset yang menjadi tanggung jawabnya dan menyampaikan usulan kebutuhan/perbaikan aset ke Kepala Unit.'],
+            [PeranNama::OPERATOR, 'Mengelola data aset, akun pengguna, dan eksekusi teknis administrasi aset.'],
+            [PeranNama::KASI_ASET, 'Mendisposisikan pengajuan ke Operator, memiliki akses eksekusi, dan memonitor hasil input penerimaan barang.'],
+            [PeranNama::PIMPINAN_1, 'Menyetujui atau menolak pengajuan dari Ketua Departemen sebelum diverifikasi Wakil Dekan II.'],
+            [PeranNama::PIMPINAN_2, 'Memverifikasi diterima atau ditolaknya pengajuan dari Dekan sebelum diteruskan ke Kepala Kantor.'],
+            [PeranNama::KEPALA_KANTOR, 'Mengonfirmasi hasil verifikasi pimpinan untuk diteruskan ke Kasi Aset atau dikembalikan ke Ketua Departemen.'],
+            [PeranNama::PEMOHON, 'Menampung usulan anggota unit serta mengajukan pengadaan, perbaikan, mutasi, dan pengembalian aset unit ke tingkat fakultas.'],
+            [PeranNama::PEGAWAI, 'Melihat aset yang menjadi tanggung jawabnya dan menyampaikan usulan kebutuhan/perbaikan/mutasi/pengembalian aset ke Kepala Unit.'],
             [PeranNama::TEKNISI, 'Mengerjakan tugas perbaikan dan pemeliharaan aset.'],
         ];
 
@@ -105,30 +104,25 @@ class PeranDanAdminSeeder extends Seeder
         // [username, email, nip, nama_lengkap, peran_utama, unit, sub_unit, peran_tambahan]
         // Data riil Tenaga Kependidikan & Tenaga Pendidik FTI Universitas Andalas
         $akun = [
-            // 1. OPERATOR ASET FAKULTAS (Input Penerimaan & Distribusi Aset)
+            // 1. KASI ASET (Kepala Seksi Keuangan & Aset) & OPERATOR ASET FAKULTAS
+            ['kasiaset', 'widyaastuti@fti.unand.ac.id', '198404202010122004', 'Widya Astuti, SE., M.Si', PeranNama::KASI_ASET, $fakultas, $tataUsaha, []],
             ['admin', 'rikibasra@fti.unand.ac.id', null, 'Riki Basra, A.Md', PeranNama::OPERATOR, $fakultas, $tataUsaha, []],
 
-            // 1B. DEKAN FAKULTAS (Mengetahui / Approval Umum Awal)
-            ['dekan', 'dekan@fti.unand.ac.id', '197608152006042041', 'Prof. Dr. Lusi Susanti', PeranNama::DEKAN, $fakultas, $tataUsaha, []],
-
-            // 1C. KASI ASET & KEUANGAN (Monitoring Penerimaan & Eksekusi Pengadaan Lapangan)
-            ['kasiaset', 'kasiaset@fti.unand.ac.id', '198305142009122001', 'Yuliana Fitri, S.E.', PeranNama::KASI_ASET, $fakultas, $tataUsaha, []],
-
-            // 2. PIMPINAN FAKULTAS / WAKIL DEKAN II (Verifikasi & Filter Pengajuan)
-            ['pimpinan', 'lusisusanti@fti.unand.ac.id', '197608152006042040', 'Lusi Susanti', PeranNama::PIMPINAN, $fakultas, $tataUsaha, []],
-            ['rianferdian', 'rianferdian@fti.unand.ac.id', '198609162014041001', 'Rian Ferdian', PeranNama::PIMPINAN, $deptTK, $subTk, [PeranNama::PEGAWAI]],
-            ['husnilkamil', 'husnilkamil@fti.unand.ac.id', '198201182008121002', 'Husnil Kamil', PeranNama::PIMPINAN, $deptSI, $subSiEnterprise, [PeranNama::PEGAWAI]],
+            // 2. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
+            ['pimpinan', 'lusisusanti@fti.unand.ac.id', '197608152006042040', 'Prof. Dr. Lusi Susanti, S.T., M.Eng.', PeranNama::PIMPINAN_1, $fakultas, $tataUsaha, []],
+            ['rianferdian', 'rianferdian@fti.unand.ac.id', '198609162014041001', 'Rian Ferdian', PeranNama::PEGAWAI, $deptTK, $subTk, []],
+            ['husnilkamil', 'husnilkamil@fti.unand.ac.id', '198201182008121002', 'Husnil Kamil, M.T.', PeranNama::PIMPINAN_2, $deptSI, $subSiEnterprise, []],
 
             // 3. KEPALA KANTOR SEKRETARIAT
             ['kepala', 'khairismanfedra@fti.unand.ac.id', null, 'Khairisman Fedra, S.Pt', PeranNama::KEPALA_KANTOR, $fakultas, $tataUsaha, []],
 
             // 4. KEPALA UNIT / KETUA DEPARTEMEN (3 Jurusan FTI Unand)
             // - Kepala Unit Departemen Sistem Informasi: Ricky Akbar
-            ['pemohon', 'rickyakbar@fti.unand.ac.id', '198410062012121001', 'Ricky Akbar', PeranNama::PEMOHON, $deptSI, $subSiEnterprise, [PeranNama::PEGAWAI]],
+            ['pemohon', 'rickyakbar@fti.unand.ac.id', '198410062012121001', 'Ricky Akbar', PeranNama::PEMOHON, $deptSI, $subSiEnterprise, []],
             // - Kepala Unit Departemen Teknik Komputer: Dr. Eng. Tati Erlina
-            ['tatierlina', 'tatierlina@fti.unand.ac.id', '197804142002122003', 'Dr. Eng. Tati Erlina', PeranNama::PEMOHON, $deptTK, $subTk, [PeranNama::PEGAWAI]],
+            ['tatierlina', 'tatierlina@fti.unand.ac.id', '197804142002122003', 'Dr. Eng. Tati Erlina', PeranNama::PEMOHON, $deptTK, $subTk, []],
             // - Kepala Unit Departemen Informatika: Dr. Wahyudi, S.T., M.T.
-            ['wahyudi', 'wahyudi@fti.unand.ac.id', '198105052014041001', 'Dr. Wahyudi, S.T., M.T.', PeranNama::PEMOHON, $deptIF, $subIf, [PeranNama::PEGAWAI]],
+            ['wahyudi', 'wahyudi@fti.unand.ac.id', '198105052014041001', 'Dr. Wahyudi, S.T., M.T.', PeranNama::PEMOHON, $deptIF, $subIf, []],
 
             // 5. TEKNISI FAKULTAS
             ['teknisi', 'khalifatulamin@fti.unand.ac.id', null, 'Khalifatul Amin, A.Md', PeranNama::TEKNISI, $fakultas, $tataUsaha, []],

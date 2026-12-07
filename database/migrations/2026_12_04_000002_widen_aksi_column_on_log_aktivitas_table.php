@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('log_aktivitas', function (Blueprint $table) {
-            $table->string('aksi', 120)->change();
+            $table->string('aksi', 100)->change();
         });
     }
 

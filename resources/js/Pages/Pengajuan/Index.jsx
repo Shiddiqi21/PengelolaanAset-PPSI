@@ -25,10 +25,11 @@ function formatRupiah(angka) {
 
 // Peta ikon dan warna untuk jenis pengajuan
 const JENIS_META = {
-    pengadaan:  { label: 'Pengadaan',  nada: 'info' },
-    perbaikan:  { label: 'Perbaikan',  nada: 'peringatan' },
-    mutasi:     { label: 'Mutasi',     nada: 'netral' },
-    penghapusan:{ label: 'Pengembalian Aset',nada: 'bahaya' },
+    pengadaan:    { label: 'Pengadaan',         nada: 'info' },
+    perbaikan:    { label: 'Perbaikan',         nada: 'peringatan' },
+    mutasi:       { label: 'Mutasi',            nada: 'netral' },
+    pengembalian: { label: 'Pengembalian Aset', nada: 'bahaya' },
+    penghapusan:  { label: 'Pengembalian Aset', nada: 'bahaya' },
 };
 
 export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, filters }) {
@@ -37,6 +38,8 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
     const [status, setStatus] = useState(filters.status || '');
     const [memprosesId, setMemprosesId] = useState(null);
     const [targetAjukan, setTargetAjukan] = useState(null);
+    const [targetHapus, setTargetHapus] = useState(null);
+    const [sedangMenghapus, setSedangMenghapus] = useState(false);
     const isFirstRender = useRef(true);
 
     const handleAjukanKeFakultas = (baris) => {
@@ -104,6 +107,18 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
         setStatus(val);
     };
 
+    const eksekusiHapusDraft = () => {
+        if (!targetHapus) return;
+        router.delete(route('pemohon.pengajuan.destroy', targetHapus.id_pengajuan), {
+            preserveScroll: true,
+            onStart: () => setSedangMenghapus(true),
+            onFinish: () => {
+                setSedangMenghapus(false);
+                setTargetHapus(null);
+            },
+        });
+    };
+
     const kolom = [
         {
             judul: 'Nomor & Jenis',
@@ -127,24 +142,38 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
         {
             kunci: 'keterangan_singkat',
             judul: 'Perihal & Pengusul',
-            render: (b) => (
-                <div className="max-w-xs">
-                    <p className="truncate text-sm font-medium text-ink-800">{b.keterangan_singkat}</p>
-                    {b.is_tampungan_pegawai && (
-                        <p className="mt-0.5 text-[11px] font-semibold text-brand-700">
-                            Usulan dari: {b.pengusul_nama} (Pegawai/Dosen)
+            render: (b) => {
+                const jumlahItem = Array.isArray(b.items) ? b.items.length : 0;
+                return (
+                    <div className="max-w-xs space-y-0.5">
+                        <p className="truncate text-sm font-medium text-ink-900" title={b.keterangan_singkat}>
+                            {b.keterangan_singkat}
                         </p>
-                    )}
-                </div>
-            ),
+                        {jumlahItem > 0 && (
+                            <p className="text-[11px] text-ink-500">
+                                {jumlahItem} item aset/barang
+                            </p>
+                        )}
+                        {b.is_tampungan_pegawai && (
+                            <p className="text-[11px] font-semibold text-brand-700">
+                                Usulan dari: {b.pengusul_nama} (Pegawai/Dosen)
+                            </p>
+                        )}
+                    </div>
+                );
+            },
         },
         {
             judul: 'Estimasi Nilai',
             render: (b) => (
-                <span className="font-medium text-ink-900 text-sm">
-                    {['mutasi', 'penghapusan', 'perbaikan'].includes(b.jenis_pengajuan) ? (
+                <span className="font-medium text-ink-900 text-sm whitespace-nowrap">
+                    {['mutasi', 'penghapusan', 'pengembalian'].includes(b.jenis_pengajuan) ? (
                         <span className="text-xs italic text-ink-400">-</span>
-                    ) : formatRupiah(b.total_estimasi)}
+                    ) : b.jenis_pengajuan === 'perbaikan' && (!b.total_estimasi || b.total_estimasi === 0) ? (
+                        <span className="text-xs italic text-ink-400">-</span>
+                    ) : (
+                        formatRupiah(b.total_estimasi)
+                    )}
                 </span>
             ),
         },
@@ -167,35 +196,42 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             className: 'text-right whitespace-nowrap',
             render: (b) => {
                 const isDraft = b.status === 'draft';
+                const perluDokumen = ['pengadaan', 'mutasi', 'penghapusan', 'pengembalian'].includes(b.jenis_pengajuan);
+                const punyaDokumen = (b.jumlah_dokumen ?? 0) > 0;
 
                 return (
                     <div className="flex flex-wrap items-center justify-end gap-2">
                         {isDraft && b.jenis_pengajuan !== 'perbaikan' && (
                             <TombolLink
-                                href={
-                                    b.jenis_pengajuan === 'mutasi'
-                                        ? route('pemohon.mutasi.edit', b.id_pengajuan)
-                                        : b.jenis_pengajuan === 'penghapusan'
-                                          ? route('pemohon.penghapusan.edit', b.id_pengajuan)
-                                          : route('pemohon.pengajuan.edit', b.id_pengajuan)
-                                }
+                                href={route('pemohon.pengajuan.edit', b.id_pengajuan)}
                                 varian="sekunder"
                             >
                                 {b.is_tampungan_pegawai ? 'Tindak Lanjuti / Edit' : 'Edit Draf'}
                             </TombolLink>
                         )}
-                        {isDraft && (
+                        {isDraft && (!perluDokumen || punyaDokumen) && (
                             <button
                                 type="button"
                                 disabled={memprosesId === b.id_pengajuan}
                                 onClick={() => handleAjukanKeFakultas(b)}
                                 className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-50"
                             >
-                                {memprosesId === b.id_pengajuan ? 'Mengirim...' : 'Ajukan ke Dekan'}
+                                {memprosesId === b.id_pengajuan ? 'Mengirim...' : 'Ajukan ke Fakultas'}
+                            </button>
+                        )}
+                        {isDraft && !b.is_revisi && (
+                            <button
+                                type="button"
+                                onClick={() => setTargetHapus(b)}
+                                className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                            >
+                                Hapus
                             </button>
                         )}
                         <TautanAksi href={route('pemohon.pengajuan.show', b.id_pengajuan)}>
-                            Detail &rarr;
+                            {isDraft && b.is_tampungan_pegawai && perluDokumen && !punyaDokumen
+                                ? 'Buka & Ajukan \u2192'
+                                : 'Detail \u2192'}
                         </TautanAksi>
                     </div>
                 );
@@ -210,9 +246,15 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             <PageHeader
                 breadcrumb={['FTI', 'Daftar pengajuan']}
                 judul="Daftar & status pengajuan"
-                deskripsi="Lacak progres dan status usulan pengadaan, perbaikan, mutasi, dan pengembalian aset unit kerja."
+                deskripsi="Lacak progres dan status usulan pengadaan, perbaikan, mutasi, dan pengembalian aset unit kerja ke Fakultas."
             >
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <TombolLink href={route('pemohon.penghapusan')} varian="sekunder">
+                        + Pengembalian
+                    </TombolLink>
+                    <TombolLink href={route('pemohon.mutasi')} varian="sekunder">
+                        + Mutasi
+                    </TombolLink>
                     <TombolLink href={route('pemohon.perbaikan')} varian="sekunder">
                         + Perbaikan
                     </TombolLink>
@@ -226,12 +268,12 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                 {/* Banner Usulan Anggota Unit yang Menunggu Tindak Lanjut Kepala Unit */}
                 {jumlahTampunganMenunggu > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-kartu border border-brand-300 bg-brand-50 px-4 py-3.5">
-                        <div>
+                        <div className="max-w-3xl">
                             <p className="text-sm font-bold text-brand-900">
                                 Terdapat {jumlahTampunganMenunggu} Usulan Anggota Unit (Pegawai/Dosen) yang Menunggu Tindak Lanjut Anda
                             </p>
-                            <p className="mt-0.5 text-xs text-brand-800">
-                                Sebagai Kepala Unit, silakan klik tombol <strong>Tindak Lanjuti / Edit</strong> (untuk memeriksa spesifikasi & melampirkan berkas RAB/surat pengantar unit) atau klik <strong>Ajukan ke Fakultas</strong> untuk meneruskan usulan ke Operator Aset Fakultas.
+                            <p className="mt-0.5 text-xs leading-relaxed text-brand-800">
+                                Sebagai Kepala Unit, silakan klik tombol <strong>Tindak Lanjuti / Edit</strong> (untuk memeriksa spesifikasi & melampirkan berkas unit) atau klik <strong>Ajukan ke Fakultas</strong> untuk meneruskan usulan langsung ke Dekan.
                             </p>
                         </div>
                         <button
@@ -244,15 +286,17 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                     </div>
                 )}
 
-                {/* Legenda Status */}
-                <div className="flex flex-wrap gap-2 rounded-lg border border-line bg-surface/50 px-4 py-3">
-                    <span className="text-xs font-semibold text-ink-500 mr-1">Keterangan status:</span>
+                {/* Legenda Status Alur Terbaru */}
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-4 py-3">
+                    <span className="mr-1 text-xs font-semibold text-ink-500">Alur status:</span>
                     {[
-                        { label: 'Draf', nada: 'netral' },
-                        { label: 'Diajukan', nada: 'peringatan' },
-                        { label: 'Direkomendasikan', nada: 'info' },
-                        { label: 'Disetujui', nada: 'sukses' },
-                        { label: 'Sedang Diproses', nada: 'info' },
+                        { label: 'Draf / Tampungan', nada: 'netral' },
+                        { label: 'Menunggu Dekan', nada: 'peringatan' },
+                        { label: 'Verifikasi Wadek II', nada: 'info' },
+                        { label: 'Konfirmasi Kepala Kantor', nada: 'info' },
+                        { label: 'Disposisi Kasi Aset', nada: 'info' },
+                        { label: 'Didisposisikan ke Operator', nada: 'sukses' },
+                        { label: 'Sedang Dieksekusi', nada: 'info' },
                         { label: 'Selesai', nada: 'sukses' },
                         { label: 'Ditolak', nada: 'bahaya' },
                     ].map((s) => (
@@ -280,7 +324,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                             <option value="pengadaan">Pengadaan</option>
                             <option value="perbaikan">Perbaikan</option>
                             <option value="mutasi">Mutasi</option>
-                            <option value="penghapusan">Pengembalian Aset</option>
+                            <option value="pengembalian">Pengembalian Aset</option>
                         </SelectInput>
 
                         <SelectInput
@@ -289,13 +333,15 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                             className="text-xs"
                         >
                             <option value="">Semua status</option>
-                            <option value="draft">Draf / Revisi</option>
-                            <option value="diajukan">Menunggu Dekan</option>
-                            <option value="disetujui_dekan">Disetujui Dekan (Menunggu WD II)</option>
-                            <option value="disetujui_wd2">Diverifikasi WD II (Menunggu Kakan)</option>
-                            <option value="disetujui_kakan">Diteruskan Kakan (Menunggu Kasi Aset)</option>
-                            <option value="disetujui_kasi_aset">Disposisi ke Operator Aset</option>
-                            <option value="diproses">Sedang Diproses</option>
+                            <option value="draft">Draf / Perlu Revisi</option>
+                            <option value="diajukan">Menunggu Persetujuan Dekan</option>
+                            <option value="disetujui_dekan">Disetujui Dekan (Verifikasi Wadek II)</option>
+                            <option value="ditolak_dekan">Ditolak Dekan (Verifikasi Wadek II)</option>
+                            <option value="disetujui_wadek2">Diterima Wadek II (Konfirmasi Kakan)</option>
+                            <option value="ditolak_wadek2">Ditolak / Revisi (Konfirmasi Kakan)</option>
+                            <option value="diteruskan_kasi">Menunggu Disposisi Kasi Aset</option>
+                            <option value="disetujui_pimpinan">Didisposisikan ke Operator</option>
+                            <option value="diproses">Dalam Perbaikan</option>
                             <option value="selesai">Selesai</option>
                             <option value="ditolak">Ditolak</option>
                         </SelectInput>
@@ -345,8 +391,8 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
 
             <ConfirmDialog
                 show={targetAjukan !== null}
-                judul="Ajukan resmi usulan ini ke tingkat Fakultas?"
-                pesan="Setelah diajukan, usulan akan masuk ke antrean pemeriksaan Operator Aset Fakultas untuk diverifikasi dan diteruskan ke Kepala Kantor serta Pimpinan Fakultas."
+                judul="Ajukan resmi usulan ini ke Dekan?"
+                pesan="Setelah diajukan, usulan dari Ketua Departemen langsung masuk ke Dekan, lalu diverifikasi Wakil Dekan II, dikonfirmasi Kepala Kantor, didisposisikan Kasi Aset, dan dieksekusi Operator."
                 rincian={
                     targetAjukan ? (
                         <div className="space-y-1">
@@ -368,6 +414,29 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                 memproses={memprosesId !== null}
                 onKonfirmasi={eksekusiAjukanKeFakultas}
                 onTutup={() => setTargetAjukan(null)}
+            />
+
+            <ConfirmDialog
+                show={targetHapus !== null}
+                judul="Hapus draf pengajuan ini?"
+                pesan="Draf pengajuan beserta seluruh daftar item dan berkas lampirannya akan dihapus permanen. Aksi ini tidak dapat dibatalkan."
+                rincian={
+                    targetHapus ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Nomor & Jenis:</strong> {targetHapus.nomor_pengajuan} ({targetHapus.jenis_label})
+                            </p>
+                            <p>
+                                <strong>Perihal:</strong> {targetHapus.keterangan_singkat}
+                            </p>
+                        </div>
+                    ) : null
+                }
+                varian="bahaya"
+                labelKonfirmasi="Ya, Hapus Draf"
+                memproses={sedangMenghapus}
+                onKonfirmasi={eksekusiHapusDraft}
+                onTutup={() => setTargetHapus(null)}
             />
         </AuthenticatedLayout>
     );

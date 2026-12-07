@@ -7,7 +7,7 @@ import { Link } from '@inertiajs/react';
  */
 export default function Card({ judul, deskripsi, tautan, className = '', children }) {
     return (
-        <section className={`rounded-kartu border border-line bg-white ${className}`}>
+        <section className={`min-w-0 rounded-kartu border border-line bg-white ${className}`}>
             {(judul || deskripsi) && (
                 <header className="px-6 pb-2 pt-6">
                     {judul && (

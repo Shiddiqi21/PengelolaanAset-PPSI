@@ -92,5 +92,24 @@ class ReferensiSeeder extends Seeder
                 );
             }
         }
+
+        // Opsi lokasi khusus untuk aset bergerak / portabel (laptop, kamera, perangkat pinjam pakai pribadi)
+        $fakultas = Unit::query()->where('nama_unit', 'Fakultas Teknologi Informasi')->first();
+        if ($fakultas) {
+            $subTu = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $fakultas->id_unit, 'nama_sub_unit' => 'Tata Usaha Fakultas'],
+                ['jenis_sub_unit' => 'tata_usaha']
+            );
+
+            Ruangan::query()->updateOrCreate(
+                ['id_gedung' => $gedung->id_gedung, 'nomor_ruangan' => 'MOV-01'],
+                [
+                    'id_unit' => $fakultas->id_unit,
+                    'id_sub_unit' => $subTu->id_sub_unit,
+                    'lantai' => 1,
+                    'nama_ruangan' => 'Aset Bergerak (Perangkat Portabel)',
+                ]
+            );
+        }
     }
 }

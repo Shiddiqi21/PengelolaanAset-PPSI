@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Models\Aset;
 use App\Models\ItemMutasi;
 use App\Models\ItemPenghapusan;
-use App\Services\DisposisiPengajuanService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -26,17 +25,22 @@ class StorePenghapusanRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        $rules = [
             'aksi' => ['required', 'in:draft,diajukan'],
             'perihal' => ['required', 'string', 'max:255'],
             'dasar_usulan' => ['required', 'string', 'max:150'],
             'alasan_penghapusan' => ['required', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
-            // Lampiran bersifat opsional karena sistem disposisi sudah dianggap sah
             'lampiran' => ['nullable', 'array'],
             'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
         ];
+
+        if ($this->input('aksi') === 'diajukan') {
+            $rules['lampiran'] = ['required', 'array', 'min:1'];
+        }
+
+        return $rules;
     }
 
     /**
@@ -87,7 +91,7 @@ class StorePenghapusanRequest extends FormRequest
                 // 4. Cek bentrok pengajuan mutasi lain yang aktif
                 $sedangDimutasi = ItemMutasi::where('id_aset', $idAset)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF);
+                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
                     })
                     ->exists();
 
@@ -99,7 +103,7 @@ class StorePenghapusanRequest extends FormRequest
                 // 5. Cek bentrok pengajuan penghapusan lain yang aktif
                 $sedangDihapus = ItemPenghapusan::where('id_aset', $idAset)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF);
+                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
                     })
                     ->exists();
 

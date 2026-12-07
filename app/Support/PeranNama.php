@@ -6,13 +6,18 @@ final class PeranNama
 {
     public const OPERATOR = 'Operator Aset Fakultas';
 
-    public const DEKAN = 'Dekan';
+    public const KASI_ASET = 'Kasi Aset';
 
-    public const PIMPINAN = 'Wakil Dekan II';
+    public const PIMPINAN_1 = 'Pimpinan 1 (Dekan)';
+
+    public const PIMPINAN_2 = 'Pimpinan 2 (Wakil Dekan II)';
+
+    /**
+     * Alias kompatibilitas peran Pimpinan utama (Dekan).
+     */
+    public const PIMPINAN = self::PIMPINAN_1;
 
     public const KEPALA_KANTOR = 'Kepala Kantor';
-
-    public const KASI_ASET = 'Kasi Aset & Keuangan';
 
     public const PEMOHON = 'Kepala Unit';
 
@@ -22,10 +27,10 @@ final class PeranNama
 
     public const SLUG = [
         'operator' => self::OPERATOR,
-        'dekan' => self::DEKAN,
-        'pimpinan' => self::PIMPINAN,
-        'kepala-kantor' => self::KEPALA_KANTOR,
         'kasi-aset' => self::KASI_ASET,
+        'pimpinan1' => self::PIMPINAN_1,
+        'pimpinan2' => self::PIMPINAN_2,
+        'kepala-kantor' => self::KEPALA_KANTOR,
         'pemohon' => self::PEMOHON,
         'pegawai' => self::PEGAWAI,
         'teknisi' => self::TEKNISI,

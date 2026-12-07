@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Models\Aset;
 use App\Models\ItemMutasi;
 use App\Models\Pengajuan;
-use App\Services\DisposisiPengajuanService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -81,7 +80,21 @@ class UpdateMutasiRequest extends FormRequest
                 $pengajuan = Pengajuan::find($pengajuan);
             }
 
-            // Lampiran bersifat opsional karena sistem disposisi sudah dianggap sah
+            // Validasi wajib dokumen saat diajukan
+            if ($this->input('aksi') === 'diajukan' && $pengajuan) {
+                $hapusIds = $this->input('hapus_dokumen', []);
+                $sisaDokumenLama = $pengajuan->dokumen()
+                    ->whereNotIn('id_dokumen', $hapusIds)
+                    ->count();
+                $dokumenBaru = count($this->file('lampiran', []));
+
+                if (($sisaDokumenLama + $dokumenBaru) < 1) {
+                    $validator->errors()->add(
+                        'lampiran',
+                        'Minimal satu berkas dokumen persetujuan/pendukung wajib dilampirkan sebelum mengirim pengajuan.'
+                    );
+                }
+            }
 
             $items = $this->input('items', []);
             if (! is_array($items) || empty($items)) {
@@ -131,7 +144,7 @@ class UpdateMutasiRequest extends FormRequest
                 $sedangDiajukan = ItemMutasi::where('id_aset', $idAset)
                     ->where('id_pengajuan', '!=', $pengajuan?->id_pengajuan)
                     ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', DisposisiPengajuanService::STATUS_AKTIF);
+                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
                     })
                     ->exists();
 

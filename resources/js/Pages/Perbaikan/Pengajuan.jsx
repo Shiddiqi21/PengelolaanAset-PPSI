@@ -9,7 +9,6 @@ import EmptyState from '@/Components/ui/EmptyState';
 import Field from '@/Components/ui/Field';
 import PageHeader from '@/Components/ui/PageHeader';
 import SelectInput from '@/Components/ui/SelectInput';
-import StatusText from '@/Components/ui/StatusText';
 import TautanAksi from '@/Components/ui/TautanAksi';
 import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
@@ -34,6 +33,30 @@ const itemTemplate = {
     lokasi_fisik: '',
     foto_kerusakan: null,
 };
+
+/**
+ * Normalisasi label dan nada badge status dari controller pengajuanPemohon.
+ */
+function formatStatusPengajuanPerbaikan(rawStatus = '', fallbackNada = 'peringatan') {
+    const key = String(rawStatus).trim().toLowerCase().replace(/\s+/g, '_');
+
+    const map = {
+        draft: { label: 'Draf / Perlu Revisi', nada: 'netral' },
+        diajukan: { label: 'Menunggu Persetujuan Dekan', nada: 'peringatan' },
+        disetujui_dekan: { label: 'Disetujui Dekan (Verifikasi Wadek II)', nada: 'info' },
+        ditolak_dekan: { label: 'Ditolak Dekan (Verifikasi Wadek II)', nada: 'bahaya' },
+        disetujui_wadek2: { label: 'Diterima Wadek II (Konfirmasi Kakan)', nada: 'info' },
+        ditolak_wadek2: { label: 'Ditolak / Revisi (Konfirmasi Kakan)', nada: 'peringatan' },
+        diteruskan_kasi: { label: 'Menunggu Disposisi Kasi Aset', nada: 'info' },
+        disetujui_kadep: { label: 'Direkomendasikan Kepala Kantor', nada: 'info' },
+        disetujui_pimpinan: { label: 'Didisposisikan ke Operator', nada: 'sukses' },
+        diproses: { label: 'Dalam Perbaikan', nada: 'info' },
+        selesai: { label: 'Selesai', nada: 'sukses' },
+        ditolak: { label: 'Ditolak', nada: 'bahaya' },
+    };
+
+    return map[key] ?? { label: rawStatus || '-', nada: fallbackNada || 'peringatan' };
+}
 
 export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan = [] }) {
     const [previews, setPreviews] = useState({});
@@ -165,7 +188,12 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
             render: (b) => (
                 <div>
                     <div className="font-medium text-ink-900">{b.nama_barang}</div>
-                    <div className="text-xs text-ink-500">{b.kode_aset}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-500">
+                        <span className="font-mono">{b.kode_aset}</span>
+                        {(b.jumlah_barang ?? 1) > 1 && (
+                            <Badge nada="info">{b.jumlah_barang} barang</Badge>
+                        )}
+                    </div>
                 </div>
             ),
         },
@@ -179,7 +207,10 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
         },
         {
             judul: 'Status',
-            render: (b) => <StatusText nada={b.nada}>{b.status}</StatusText>,
+            render: (b) => {
+                const statusMeta = formatStatusPengajuanPerbaikan(b.status, b.nada);
+                return <Badge nada={statusMeta.nada}>{statusMeta.label}</Badge>;
+            },
         },
         {
             judul: 'Aksi',
@@ -206,22 +237,33 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                 judul="Pengajuan perbaikan aset"
                 deskripsi="Formulir pengajuan perbaikan untuk aset tetap unit yang mengalami kendala teknis atau kerusakan fisik."
             >
-                <TombolLink href={route('pemohon.dashboard')} varian="sekunder">
-                    Kembali ke dashboard
-                </TombolLink>
+                <div className="flex flex-wrap items-center gap-2">
+                    <TombolLink href={route('pemohon.pengajuan')} varian="sekunder">
+                        Daftar semua pengajuan
+                    </TombolLink>
+                    <TombolLink href={route('pemohon.dashboard')} varian="sekunder">
+                        Kembali ke dashboard
+                    </TombolLink>
+                </div>
             </PageHeader>
 
             <div className="space-y-6">
                 {/* Banner Alur Pengajuan */}
                 <Alert nada="info">
-                    <span className="font-medium">Alur Pengajuan Perbaikan:</span> Pengajuan akan diverifikasi oleh
-                    Operator Aset Fakultas dan Kepala Kantor. Setelah disetujui, perbaikan akan ditugaskan ke Teknisi
-                    Fakultas. Anda dapat memasukkan satu atau beberapa barang sekaligus dalam satu kali pengajuan.
+                    <span className="font-semibold">Alur Pengajuan Perbaikan:</span> Pengajuan dari Ketua Departemen diteruskan kepada{' '}
+                    <strong>Dekan</strong>, diverifikasi oleh <strong>Wakil Dekan II</strong>, dikonfirmasi oleh{' '}
+                    <strong>Kepala Kantor</strong>, didisposisikan oleh <strong>Kasi Aset</strong>, dan ditindaklanjuti oleh{' '}
+                    <strong>Operator Aset & Teknisi Fakultas</strong>. Anda dapat mengajukan satu atau beberapa barang sekaligus dalam satu tiket.
                 </Alert>
 
                 {adaError && (
                     <Alert nada="bahaya">
-                        Terdapat kesalahan pada isian formulir. Mohon periksa kembali kolom isian yang bertanda merah.
+                        <p className="font-semibold">Terdapat kesalahan pada isian formulir:</p>
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs">
+                            {Object.values(errors).map((err, i) => (
+                                <li key={i}>{err}</li>
+                            ))}
+                        </ul>
                     </Alert>
                 )}
 
@@ -320,7 +362,7 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                     <button
                                                         type="button"
                                                         onClick={() => hapusItem(idx)}
-                                                        className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-bahaya-600 hover:bg-bahaya-50 hover:text-bahaya-700 transition"
+                                                        className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition"
                                                     >
                                                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -382,8 +424,8 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                                         asetItem.kondisi === 'baik'
                                                                             ? 'sukses'
                                                                             : asetItem.kondisi === 'kurang_baik'
-                                                                              ? 'peringatan'
-                                                                              : 'bahaya'
+                                                                                ? 'peringatan'
+                                                                                : 'bahaya'
                                                                     }
                                                                 >
                                                                     {asetItem.kondisi?.replace('_', ' ').toUpperCase()}
@@ -432,16 +474,17 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                     label="Deskripsi Gejala / Kerusakan"
                                                     htmlFor={`deskripsi_kerusakan_${idx}`}
                                                     error={getError(idx, 'deskripsi_kerusakan')}
-                                                    petunjuk="Contoh: Lampu indikator berkedip merah dan mati setelah 5 menit dinyalakan."
+                                                    petunjuk="Maksimal 1500 karakter. Contoh: Lampu indikator berkedip merah dan mati setelah 5 menit dinyalakan."
                                                     className="sm:col-span-2"
                                                 >
                                                     <textarea
                                                         id={`deskripsi_kerusakan_${idx}`}
                                                         rows={3}
+                                                        maxLength={1500}
                                                         value={item.deskripsi_kerusakan}
                                                         onChange={(e) => updateItem(idx, 'deskripsi_kerusakan', e.target.value)}
                                                         placeholder="Tuliskan secara lengkap gejala kerusakan, komponen yang rusak, dll..."
-                                                        className="block w-full rounded-lg border-line text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
+                                                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
                                                         required
                                                     />
                                                 </Field>
@@ -450,11 +493,12 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                     label="Lokasi Fisik Aset Saat Ini (Opsional)"
                                                     htmlFor={`lokasi_fisik_${idx}`}
                                                     error={getError(idx, 'lokasi_fisik')}
-                                                    petunjuk="Isi jika barang telah dipindahkan dari lokasi ruangan aslinya."
+                                                    petunjuk="Isi jika barang telah dipindahkan dari lokasi ruangan aslinya (maks. 255 karakter)."
                                                     className="sm:col-span-2"
                                                 >
                                                     <TextInput
                                                         id={`lokasi_fisik_${idx}`}
+                                                        maxLength={255}
                                                         className="block w-full"
                                                         value={item.lokasi_fisik}
                                                         onChange={(e) => updateItem(idx, 'lokasi_fisik', e.target.value)}
@@ -568,10 +612,11 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                 label="Catatan Tambahan Pengajuan (Opsional)"
                                 htmlFor="keterangan"
                                 error={errors.keterangan}
-                                petunjuk="Cantumkan informasi tambahan seperti nomor telepon penanggung jawab ruangan atau kebutuhan mendesak."
+                                petunjuk="Cantumkan informasi tambahan seperti nomor telepon penanggung jawab ruangan atau kebutuhan mendesak (maks. 500 karakter)."
                             >
                                 <TextInput
                                     id="keterangan"
+                                    maxLength={500}
                                     className="block w-full"
                                     value={data.keterangan}
                                     onChange={(e) => setData('keterangan', e.target.value)}

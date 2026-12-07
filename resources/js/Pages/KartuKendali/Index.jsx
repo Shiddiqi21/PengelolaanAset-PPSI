@@ -1,169 +1,245 @@
 import PrimaryButton from '@/Components/PrimaryButton';
+import SecondaryButton from '@/Components/SecondaryButton';
+import TextInput from '@/Components/TextInput';
+import Alert from '@/Components/ui/Alert';
 import Card from '@/Components/ui/Card';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
-export default function Index({
+export default function KartuKendaliIndex({
     daftarRuangan = [],
     ruanganAktif = null,
-    penanggungJawab = 'Dr. Andi Pratama',
+    penandatangan = {},
     daftarAset = [],
-    tanggalPosisi = '21 Oktober 2026',
-    nomorDokumen = 'KKR/FTI-201/X/2026',
-    operatorNama = 'Nadia Putri',
+    daftarAsetDir = [],
+    tanggalPosisi = '1 Januari 2026',
+    tahunDir = 2026,
+    modeArsip = false,
     filter = {},
 }) {
-    const listRuangan = Array.isArray(daftarRuangan) ? daftarRuangan : [];
-    const listAset = Array.isArray(daftarAset) ? daftarAset : [];
-
-    // State custom dropdown pilihan ruangan (agar tidak memakai select bawaan browser)
+    const { flash } = usePage().props;
     const [bukaDropdown, setBukaDropdown] = useState(false);
+    const [modeTabel, setModeTabel] = useState('dir'); // 'dir' (agregat resmi) | 'rinci' (per kode aset)
+    const [editIdentitas, setEditIdentitas] = useState(false);
     const dropdownRef = useRef(null);
 
-    // Menutup dropdown saat klik di luar
+    const formIdentitas = useForm({
+        kode_upb: ruanganAktif?.kode_upb || '018',
+        unit_pemakai: ruanganAktif?.unit_pemakai || ruanganAktif?.unit || '',
+        tanggal: filter?.tanggal || '',
+    });
+
     useEffect(() => {
-        function handleClickOutside(event) {
-            if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        formIdentitas.setData({
+            kode_upb: ruanganAktif?.kode_upb || '018',
+            unit_pemakai: ruanganAktif?.unit_pemakai || ruanganAktif?.unit || '',
+            tanggal: filter?.tanggal || '',
+        });
+    }, [ruanganAktif?.id_ruangan, ruanganAktif?.kode_upb, ruanganAktif?.unit_pemakai]);
+
+    useEffect(() => {
+        const tanganiKlikLuar = (e) => {
+            if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
                 setBukaDropdown(false);
             }
-        }
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        };
+        document.addEventListener('mousedown', tanganiKlikLuar);
+        return () => document.removeEventListener('mousedown', tanganiKlikLuar);
     }, []);
 
     const pilihRuangan = (idRuangan) => {
         setBukaDropdown(false);
         router.get(
             route('kartu-kendali.index'),
-            { ruangan: idRuangan },
+            {
+                ruangan: idRuangan,
+                tanggal: filter?.tanggal || undefined,
+            },
             { preserveState: true, preserveScroll: true }
         );
+    };
+
+    const ubahTanggal = (tanggalBaru) => {
+        router.get(
+            route('kartu-kendali.index'),
+            {
+                ruangan: ruanganAktif?.id_ruangan || undefined,
+                tanggal: tanggalBaru || undefined,
+            },
+            { preserveState: true, preserveScroll: true }
+        );
+    };
+
+    const simpanIdentitas = (e) => {
+        e.preventDefault();
+        if (!ruanganAktif?.id_ruangan) return;
+        formIdentitas.patch(route('kartu-kendali.identitas.update', ruanganAktif.id_ruangan), {
+            preserveScroll: true,
+            onSuccess: () => setEditIdentitas(false),
+        });
     };
 
     const handleCetak = () => {
         window.print();
     };
 
-    const renderKondisi = (kondisi) => {
-        const k = String(kondisi || '').toLowerCase();
-        if (k === 'rusak_ringan' || k === 'kurang_baik') {
-            return (
-                <span className="inline-flex items-center rounded-md bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-300/80">
-                    Rusak ringan
-                </span>
-            );
-        }
-        if (k === 'rusak_berat') {
-            return (
-                <span className="inline-flex items-center rounded-md bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-inset ring-rose-300/80">
-                    Rusak berat
-                </span>
-            );
-        }
-        return (
-            <span className="inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-300/80">
-                Baik
-            </span>
-        );
+    const urlPdf = (() => {
+        const params = new URLSearchParams();
+        if (ruanganAktif?.id_ruangan) params.set('ruangan', String(ruanganAktif.id_ruangan));
+        if (filter?.tanggal) params.set('tanggal', filter.tanggal);
+        params.set('mode_tabel', modeTabel);
+        params.set('mode', 'unduh');
+        return `${route('kartu-kendali.pdf')}?${params.toString()}`;
+    })();
+
+    const listRuangan = Array.isArray(daftarRuangan) ? daftarRuangan : [];
+    const barisTabel = modeTabel === 'rinci' ? (daftarAset || []) : (daftarAsetDir || []);
+    const jumlahKosong = Math.max(0, 19 - barisTabel.length);
+
+    const uakpb = penandatangan.uakpb || {
+        judul: 'Penanggung Jawab UAKPB,',
+        jabatan: 'Wakil Dekan II',
+        nama: 'Husnil Kamil, M.T.',
+        nip: '198201182008121002',
+    };
+
+    const pjRuangan = penandatangan.pj_ruangan || {
+        judul: 'Penanggung Jawab Ruangan',
+        jabatan: 'Kepala Seksi Keuangan & Aset',
+        nama: 'Widya Astuti, SE., M.Si',
+        nip: '198404202010122004',
     };
 
     return (
         <AuthenticatedLayout>
-            <Head title="Kartu kendali ruangan" />
+            <Head title="Daftar Inventaris Ruangan (DIR)" />
 
-            {/* CSS Cetak Khusus Lembar Kartu Kendali Ruangan (A4 Portrait) */}
             <style>{`
-                @page {
-                    size: A4 portrait;
-                    margin: 12mm 15mm;
-                }
                 @media print {
-                    /* Sembunyikan semua elemen layout default saat cetak */
-                    body * {
-                        visibility: hidden !important;
+                    @page {
+                        size: A4 portrait;
+                        margin: 15mm 16mm;
                     }
-                    /* Tampilkan HANYA dokumen resmi lembar kartu kendali */
-                    #lembar-kartu-kendali-wrapper,
-                    #lembar-kartu-kendali-wrapper * {
-                        visibility: visible !important;
+                    body {
+                        background: white !important;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
                     }
-                    #lembar-kartu-kendali-wrapper {
-                        position: absolute !important;
-                        left: 0 !important;
-                        top: 0 !important;
-                        width: 100% !important;
-                        margin: 0 !important;
+                    header, aside, nav, footer, .no-print {
+                        display: none !important;
+                    }
+                    main {
                         padding: 0 !important;
-                        background: #ffffff !important;
-                        border: none !important;
-                        box-shadow: none !important;
+                        margin: 0 !important;
                     }
-                    .hindari-potong {
-                        break-inside: avoid !important;
-                        page-break-inside: avoid !important;
+                    #lembar-dir-wrapper {
+                        box-shadow: none !important;
+                        border: none !important;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                        max-width: 100% !important;
                     }
                 }
             `}</style>
 
-            {/* Container utama dengan lebar seimbang agar tidak terlalu mepet ke tepi layar */}
-            <div className="mx-auto max-w-5xl space-y-6 pb-12">
-                {/* Header Sesuai Desain Figma */}
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="space-y-6">
+                {/* Header Halaman */}
+                <div className="no-print flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                        <p className="text-xs font-medium text-ink-500">FTI / Kartu kendali ruangan</p>
+                        <p className="text-xs font-medium text-ink-500">
+                            FTI / Daftar Inventaris Ruangan (DIR)
+                        </p>
                         <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-900">
-                            Kartu kendali ruangan
+                            Daftar Inventaris Ruangan (DIR)
                         </h1>
-                        <p className="mt-1 text-sm text-ink-600">
-                            Dokumen inventaris ruangan berdasarkan posisi aset terkini.
+                        <p className="mt-1 text-sm text-ink-500">
+                            Lembar resmi Daftar Inventaris Ruangan (Kartu Kendali Ruangan) FTI Universitas Andalas siap cetak dan tempel di ruangan.
                         </p>
                     </div>
 
-                    <PrimaryButton
-                        onClick={handleCetak}
-                        className="flex items-center gap-2 bg-brand-700 hover:bg-brand-800 shadow-sm px-4 py-2.5 text-sm"
-                    >
-                        <svg
-                            className="h-4 w-4"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                            strokeWidth="2"
+                    <div className="flex flex-wrap items-center gap-2">
+                        <a
+                            href={urlPdf}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink-800 shadow-xs transition hover:bg-surface"
                         >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
-                            />
-                        </svg>
-                        Cetak kartu ruangan
-                    </PrimaryButton>
+                            <span>📄</span>
+                            <span>Unduh PDF DIR</span>
+                        </a>
+                        <PrimaryButton
+                            onClick={handleCetak}
+                            className="flex items-center gap-2 bg-brand-700 px-4 py-2.5 text-sm shadow-sm hover:bg-brand-800"
+                        >
+                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+                                />
+                            </svg>
+                            Cetak DIR
+                        </PrimaryButton>
+                    </div>
                 </div>
 
-                {/* Card 1: Pilih Ruangan (Dua kotak terpisah berdampingan dengan Custom Dropdown Modern) */}
-                <Card className="p-6">
-                    <h2 className="text-base font-bold text-ink-900">Pilih ruangan</h2>
+                {flash?.status && (
+                    <div className="no-print">
+                        <Alert nada="sukses">{flash.status}</Alert>
+                    </div>
+                )}
 
-                    <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {/* Box 1 (Kiri): Custom Dropdown Ruangan (1 Panah & Menu Custom Modern) */}
+                {/* Panel Kontrol Filter & Identitas UPB */}
+                <Card className="no-print p-5 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="text-sm font-bold text-ink-900">Pengaturan Lembar DIR</h2>
+
+                        {/* Toggle Mode Tabel */}
+                        <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs">
+                            <button
+                                type="button"
+                                onClick={() => setModeTabel('dir')}
+                                className={`rounded-md px-3 py-1.5 font-semibold transition ${
+                                    modeTabel === 'dir'
+                                        ? 'bg-white text-brand-700 shadow-xs'
+                                        : 'text-ink-600 hover:text-ink-900'
+                                }`}
+                            >
+                                Format DIR Resmi (Agregat)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setModeTabel('rinci')}
+                                className={`rounded-md px-3 py-1.5 font-semibold transition ${
+                                    modeTabel === 'rinci'
+                                        ? 'bg-white text-brand-700 shadow-xs'
+                                        : 'text-ink-600 hover:text-ink-900'
+                                }`}
+                            >
+                                Rincian per Kode Aset
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        {/* Pilih Ruangan */}
                         <div ref={dropdownRef} className="relative">
                             <div
                                 onClick={() => setBukaDropdown(!bukaDropdown)}
-                                className={`cursor-pointer rounded-xl border bg-white p-3.5 transition-all ${
+                                className={`cursor-pointer rounded-xl border bg-white p-3 transition-all ${
                                     bukaDropdown
-                                        ? 'border-brand-600 ring-2 ring-brand-500/20 shadow-xs'
+                                        ? 'border-brand-600 ring-2 ring-brand-500/20'
                                         : 'border-line hover:border-brand-500'
                                 }`}
                             >
-                                <p className="text-xs font-medium text-ink-500 mb-1">Ruangan</p>
+                                <p className="mb-0.5 text-[11px] font-medium text-ink-500">Ruangan</p>
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm font-semibold text-ink-900 truncate">
-                                        {ruanganAktif?.label || `${ruanganAktif?.kode_ruangan || 'FTI-201'} • ${ruanganAktif?.nama_ruangan || 'Lab. Sistem Informasi'}`}
+                                    <span className="truncate text-sm font-semibold text-ink-900">
+                                        {ruanganAktif?.label || 'Pilih ruangan'}
                                     </span>
-                                    {/* HANYA 1 PANAH RAPI */}
                                     <svg
-                                        className={`ml-2 h-4 w-4 text-ink-500 transition-transform duration-200 flex-shrink-0 ${
+                                        className={`ml-2 h-4 w-4 shrink-0 text-ink-500 transition-transform ${
                                             bukaDropdown ? 'rotate-180 text-brand-700' : ''
                                         }`}
                                         fill="none"
@@ -176,16 +252,15 @@ export default function Index({
                                 </div>
                             </div>
 
-                            {/* Menu Pilihan Ruangan Kustom (Bukan select bawaan browser) */}
                             {bukaDropdown && (
-                                <div className="absolute left-0 top-full z-50 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-white py-1.5 shadow-xl transition-all">
+                                <div className="absolute left-0 top-full z-50 mt-2 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-white py-1.5 shadow-xl">
                                     {listRuangan.map((r) => {
                                         const terpilih = String(r.id_ruangan) === String(ruanganAktif?.id_ruangan);
                                         return (
                                             <div
                                                 key={r.id_ruangan}
                                                 onClick={() => pilihRuangan(r.id_ruangan)}
-                                                className={`flex cursor-pointer items-center justify-between px-4 py-2.5 text-xs transition ${
+                                                className={`flex cursor-pointer items-center justify-between px-4 py-2 text-xs transition ${
                                                     terpilih
                                                         ? 'bg-brand-50/80 font-bold text-brand-900'
                                                         : 'text-ink-800 hover:bg-surface'
@@ -193,18 +268,16 @@ export default function Index({
                                             >
                                                 <div className="min-w-0 pr-2">
                                                     <div className="flex items-center gap-1.5">
-                                                        <span className="font-mono font-bold text-ink-900">
-                                                            {r.kode_ruangan}
-                                                        </span>
+                                                        <span className="font-mono font-bold text-ink-900">{r.kode_ruangan}</span>
                                                         <span className="text-ink-400">•</span>
                                                         <span className="truncate">{r.nama_ruangan}</span>
                                                     </div>
-                                                    <p className="text-[11px] text-ink-400 mt-0.5">
-                                                        {r.gedung || 'Gedung FTI'}
+                                                    <p className="mt-0.5 text-[11px] text-ink-400">
+                                                        UPB: {r.kode_upb || '018'} • {r.unit_pemakai || r.unit}
                                                     </p>
                                                 </div>
                                                 {terpilih && (
-                                                    <svg className="h-4 w-4 text-brand-700 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                                                    <svg className="h-4 w-4 shrink-0 text-brand-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                                                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                                     </svg>
                                                 )}
@@ -215,169 +288,246 @@ export default function Index({
                             )}
                         </div>
 
-                        {/* Box 2 (Kanan): Tanggal Posisi Aset */}
-                        <div className="rounded-xl border border-line bg-white p-3.5">
-                            <p className="text-xs font-medium text-ink-500 mb-1">Tanggal posisi aset</p>
-                            <p className="text-sm font-semibold text-ink-900">
-                                {tanggalPosisi}
-                            </p>
+                        {/* Tanggal Pengesahan / Riwayat DIR */}
+                        <div className="rounded-xl border border-line bg-white p-3">
+                            <div className="mb-0.5 flex items-center justify-between gap-2">
+                                <label htmlFor="tanggal_dir" className="block text-[11px] font-medium text-ink-500">
+                                    Tanggal Posisi / Riwayat DIR
+                                </label>
+                                {filter?.tanggal && (
+                                    <button
+                                        type="button"
+                                        onClick={() => ubahTanggal('')}
+                                        className="text-[11px] font-semibold text-brand-700 hover:underline"
+                                    >
+                                        Posisi terkini
+                                    </button>
+                                )}
+                            </div>
+                            <input
+                                id="tanggal_dir"
+                                type="date"
+                                value={filter?.tanggal || ''}
+                                onChange={(e) => ubahTanggal(e.target.value)}
+                                className="w-full border-0 p-0 text-sm font-semibold text-ink-900 focus:ring-0"
+                            />
+                        </div>
+
+                        {/* Identitas UPB Ruangan */}
+                        <div className="flex items-center justify-between rounded-xl border border-line bg-white p-3">
+                            <div className="min-w-0">
+                                <p className="text-[11px] font-medium text-ink-500">Kode UPB &amp; Unit Pemakai</p>
+                                <p className="truncate text-sm font-semibold text-ink-900">
+                                    {ruanganAktif?.kode_upb || '018'} • {ruanganAktif?.unit_pemakai || ruanganAktif?.unit || '-'}
+                                </p>
+                            </div>
+                            {ruanganAktif && (
+                                <button
+                                    type="button"
+                                    onClick={() => setEditIdentitas(!editIdentitas)}
+                                    className="ml-2 shrink-0 rounded-md border border-line px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50"
+                                >
+                                    {editIdentitas ? 'Tutup' : 'Ubah'}
+                                </button>
+                            )}
                         </div>
                     </div>
-                </Card>
 
-                {/* Card 2: Lembar Dokumen Resmi DBR (Kartu Kendali Ruangan) */}
-                <div id="lembar-kartu-kendali-wrapper">
-                    <div className="rounded-2xl border border-line bg-white p-8 sm:p-12 md:p-14 shadow-xs">
-                        {/* Kop Dokumen Resmi */}
-                        <div className="flex items-start gap-4 pb-3">
-                            <div className="flex-shrink-0 pt-1">
-                                <img
-                                    src="/images/logo-fti-ikon.png"
-                                    alt="Logo FTI Universitas Andalas"
-                                    className="h-12 w-12 object-contain"
+                    {/* Form Edit Cepat Kode UPB & Unit Pemakai Barang */}
+                    {editIdentitas && ruanganAktif && (
+                        <form
+                            onSubmit={simpanIdentitas}
+                            className="grid grid-cols-1 items-end gap-3 rounded-xl border border-brand-200 bg-brand-50/40 p-4 sm:grid-cols-3"
+                        >
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-ink-700">Kode UPB</label>
+                                <TextInput
+                                    value={formIdentitas.data.kode_upb}
+                                    onChange={(e) => formIdentitas.setData('kode_upb', e.target.value)}
+                                    placeholder="Contoh: 018"
+                                    className="w-full text-xs"
                                 />
                             </div>
-                            <div className="min-w-0 flex-1">
-                                <p className="text-sm font-bold tracking-wide text-ink-900 uppercase">
-                                    UNIVERSITAS ANDALAS
-                                </p>
-                                <p className="text-lg font-extrabold tracking-tight text-ink-900 uppercase">
-                                    FAKULTAS TEKNOLOGI INFORMASI
-                                </p>
-                                <p className="text-xs text-ink-500">
-                                    Kampus Limau Manis, Padang 25163 • fti.unand.ac.id
-                                </p>
+                            <div>
+                                <label className="mb-1 block text-xs font-semibold text-ink-700">
+                                    Unit Pemakai Barang (UPB)
+                                </label>
+                                <TextInput
+                                    value={formIdentitas.data.unit_pemakai}
+                                    onChange={(e) => formIdentitas.setData('unit_pemakai', e.target.value)}
+                                    placeholder="Contoh: Wakil Dekan 2 / Departemen SI"
+                                    className="w-full text-xs"
+                                />
+                            </div>
+                            <div className="flex gap-2">
+                                <PrimaryButton type="submit" disabled={formIdentitas.processing} className="text-xs">
+                                    {formIdentitas.processing ? 'Menyimpan...' : 'Simpan Identitas'}
+                                </PrimaryButton>
+                                <SecondaryButton type="button" onClick={() => setEditIdentitas(false)} className="text-xs">
+                                    Batal
+                                </SecondaryButton>
+                            </div>
+                        </form>
+                    )}
+                </Card>
+
+                {modeArsip && (
+                    <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+                        <div>
+                            <strong className="font-semibold">Mode Riwayat Arsip DIR:</strong>{' '}
+                            Menampilkan posisi barang yang berada di ruangan ini per tanggal{' '}
+                            <strong>{tanggalPosisi}</strong> (barang yang baru masuk setelah tanggal tersebut tidak ikut ditampilkan, sedangkan barang yang sudah dipindah keluar setelah tanggal tersebut tetap ditampilkan).
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => ubahTanggal('')}
+                            className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition"
+                        >
+                            Kembali ke Posisi Terkini
+                        </button>
+                    </div>
+                )}
+
+                {/* Lembar Dokumen Resmi DIR (Persis Struktur Foto Resmi FTI UNAND) */}
+                <div id="lembar-dir-wrapper" className="mx-auto max-w-4xl">
+                    <div className="rounded-2xl border border-line bg-white p-8 font-serif text-ink-900 shadow-xs sm:p-12">
+                        {/* Kop Instansi dengan Logo FTI di Sebelah Kiri */}
+                        <div className="relative flex items-center justify-center border-b-2 border-ink-900 pb-3">
+                            <img
+                                src="/images/logo-fti-ikon.png"
+                                alt="Logo FTI Universitas Andalas"
+                                className="h-14 w-14 shrink-0 object-contain sm:absolute sm:left-0"
+                            />
+                            <div className="text-center text-sm font-bold uppercase leading-snug tracking-wide">
+                                <p>KEMENTERIAN PENDIDIKAN TINGGI,</p>
+                                <p>SAINS, DAN TEKNOLOGI</p>
+                                <p>FAKULTAS TEKNOLOGI INFORMASI</p>
+                                <p>UNIVERSITAS ANDALAS</p>
                             </div>
                         </div>
 
-                        {/* Garis Pemisah Kop Tebal */}
-                        <div className="border-b-[2px] border-ink-900 mt-3 mb-6"></div>
+                        {/* Judul DIR */}
+                        <h2 className="my-4 text-center text-sm font-bold uppercase tracking-wide">
+                            DAFTAR INVENTARIS RUANGAN (DIR) TAHUN {tahunDir}
+                        </h2>
 
-                        {/* Judul Dokumen & Nomor */}
-                        <div className="text-center my-6">
-                            <h2 className="text-base font-extrabold tracking-wider text-ink-900 uppercase">
-                                KARTU KENDALI RUANGAN
-                            </h2>
-                            <p className="text-xs text-ink-600 mt-1 font-medium">
-                                {nomorDokumen} • Posisi {tanggalPosisi}
-                            </p>
-                            <div className="mt-2.5">
-                                <span className="inline-block rounded-full bg-surface px-3 py-0.5 text-[10px] font-semibold tracking-wider text-ink-500 uppercase border border-line">
-                                    CONTOH DOKUMEN • BUKAN DOKUMEN RESMI
+                        {/* 4 Baris Identitas Ruangan */}
+                        <div className="mb-3 space-y-0.5 text-xs">
+                            <div className="grid grid-cols-12">
+                                <span className="col-span-4 uppercase sm:col-span-3">NAMA RUANGAN</span>
+                                <span className="col-span-8 sm:col-span-9">: {ruanganAktif?.nama_ruangan || '-'}</span>
+                            </div>
+                            <div className="grid grid-cols-12">
+                                <span className="col-span-4 uppercase sm:col-span-3">KODE UPB</span>
+                                <span className="col-span-8 sm:col-span-9">: {ruanganAktif?.kode_upb || '018'}</span>
+                            </div>
+                            <div className="grid grid-cols-12">
+                                <span className="col-span-4 uppercase sm:col-span-3">NOMOR RUANGAN</span>
+                                <span className="col-span-8 sm:col-span-9">: {ruanganAktif?.nomor_ruangan || '-'}</span>
+                            </div>
+                            <div className="grid grid-cols-12">
+                                <span className="col-span-4 uppercase sm:col-span-3">UNIT PEMAKAI BARANG (UPB)</span>
+                                <span className="col-span-8 sm:col-span-9">
+                                    : {ruanganAktif?.unit_pemakai || ruanganAktif?.unit || '-'}
                                 </span>
                             </div>
                         </div>
 
-                        {/* Metadata Ruangan, Penanggung Jawab, Unit Kerja */}
-                        <div className="my-6 space-y-1.5 text-xs text-ink-800">
-                            <div className="flex items-start">
-                                <span className="w-36 flex-shrink-0 font-medium text-ink-600">Ruangan / gedung</span>
-                                <span className="font-semibold text-ink-900">
-                                    : {ruanganAktif?.kode_ruangan || 'FTI-201'} • {ruanganAktif?.nama_ruangan || 'Lab. Sistem Informasi'} / {ruanganAktif?.gedung || 'Gedung FTI'}
-                                </span>
-                            </div>
-                            <div className="flex items-start">
-                                <span className="w-36 flex-shrink-0 font-medium text-ink-600">Penanggung jawab</span>
-                                <span className="font-semibold text-ink-900">
-                                    : {penanggungJawab}
-                                </span>
-                            </div>
-                            <div className="flex items-start">
-                                <span className="w-36 flex-shrink-0 font-medium text-ink-600">Unit kerja</span>
-                                <span className="font-semibold text-ink-900">
-                                    : {ruanganAktif?.unit || 'Program Studi Sistem Informasi'}
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Tabel Daftar Aset Inventaris Ruangan (Garis & Grid Jelas Kelihatan) */}
-                        <div className="mt-6 overflow-x-auto rounded-lg border-2 border-line bg-white shadow-2xs">
-                            <table className="w-full text-left text-xs border-collapse">
+                        {/* Tabel DIR dengan Header 2 Tingkat */}
+                        <div className="overflow-x-auto">
+                            <table className="w-full border-collapse border border-ink-900 text-xs">
                                 <thead>
-                                    <tr className="border-b-2 border-line bg-surface/80 text-[11px] font-bold text-ink-800 uppercase tracking-wider">
-                                        <th className="py-3 px-4 border-r border-line">KODE ASET</th>
-                                        <th className="py-3 px-4 border-r border-line">NAMA BARANG</th>
-                                        <th className="py-3 px-4 text-center border-r border-line">TAHUN</th>
-                                        <th className="py-3 px-4 text-center border-r border-line">JUMLAH</th>
-                                        <th className="py-3 px-4 border-r border-line">KONDISI</th>
-                                        <th className="py-3 px-4">KETERANGAN</th>
+                                    <tr>
+                                        <th rowSpan={2} className="w-10 border border-ink-900 px-2 py-1.5 text-center font-normal">
+                                            NO
+                                        </th>
+                                        <th rowSpan={2} className="border border-ink-900 px-2.5 py-1.5 text-center font-normal">
+                                            Nama Barang
+                                        </th>
+                                        <th colSpan={2} className="border border-ink-900 px-2 py-1 text-center font-normal">
+                                            Identitas Barang
+                                        </th>
+                                        <th rowSpan={2} className="w-24 border border-ink-900 px-2 py-1.5 text-center font-normal">
+                                            Jumlah Barang
+                                        </th>
+                                        <th rowSpan={2} className="w-28 border border-ink-900 px-2 py-1.5 text-center font-normal">
+                                            Keterangan
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th className="w-32 border border-ink-900 px-2 py-1 text-center font-normal">
+                                            Merk/Type
+                                        </th>
+                                        <th className="w-24 border border-ink-900 px-2 py-1 text-center font-normal">
+                                            Tahun Perolehan
+                                        </th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-line text-ink-900">
-                                    {listAset.length === 0 ? (
-                                        <tr>
-                                            <td colSpan="6" className="py-10 text-center text-ink-500 italic">
-                                                Belum ada aset inventaris yang ditempatkan pada ruangan ini.
+                                <tbody>
+                                    {barisTabel.map((item, idx) => (
+                                        <tr key={item.id_penempatan || `${item.nama_barang}-${idx}`}>
+                                            <td className="border border-ink-900 px-2 py-1 text-center">{idx + 1}</td>
+                                            <td className="border border-ink-900 px-2.5 py-1">
+                                                {item.nama_barang}
+                                                {modeTabel === 'rinci' && item.kode_aset && (
+                                                    <span className="ml-1.5 font-mono text-[10px] text-ink-500">
+                                                        ({item.kode_aset})
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="border border-ink-900 px-2 py-1">{item.merek_tipe || ''}</td>
+                                            <td className="border border-ink-900 px-2 py-1 text-center">
+                                                {modeTabel === 'rinci' ? item.tahun || '' : item.tahun_perolehan || ''}
+                                            </td>
+                                            <td className="border border-ink-900 px-2 py-1 text-center">
+                                                {modeTabel === 'rinci' ? 1 : item.jumlah}
+                                            </td>
+                                            <td className="border border-ink-900 px-2 py-1 text-center">
+                                                {item.keterangan || 'Baik'}
                                             </td>
                                         </tr>
-                                    ) : (
-                                        listAset.map((item, index) => (
-                                            <tr key={item.id_aset || index} className="hover:bg-brand-50/20 transition-colors">
-                                                <td className="py-3 px-4 font-mono font-bold text-ink-900 whitespace-nowrap border-r border-line">
-                                                    {item.kode_aset}
-                                                </td>
-                                                <td className="py-3 px-4 font-medium text-ink-900 border-r border-line">
-                                                    {item.nama_barang}
-                                                </td>
-                                                <td className="py-3 px-4 text-center text-ink-700 whitespace-nowrap border-r border-line">
-                                                    {item.tahun}
-                                                </td>
-                                                <td className="py-3 px-4 text-center text-ink-700 whitespace-nowrap border-r border-line">
-                                                    {item.jumlah || '1 unit'}
-                                                </td>
-                                                <td className="py-3 px-4 whitespace-nowrap border-r border-line">
-                                                    {renderKondisi(item.kondisi)}
-                                                </td>
-                                                <td className="py-3 px-4 font-medium text-ink-800 whitespace-nowrap">
-                                                    {item.keterangan || 'Digunakan'}
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
+                                    ))}
+
+                                    {Array.from({ length: jumlahKosong }).map((_, i) => (
+                                        <tr key={`kosong-${i}`}>
+                                            <td className="border border-ink-900 px-2 py-1 text-center">
+                                                {barisTabel.length + i + 1}
+                                            </td>
+                                            <td className="border border-ink-900 px-2 py-1">&nbsp;</td>
+                                            <td className="border border-ink-900 px-2 py-1">&nbsp;</td>
+                                            <td className="border border-ink-900 px-2 py-1">&nbsp;</td>
+                                            <td className="border border-ink-900 px-2 py-1">&nbsp;</td>
+                                            <td className="border border-ink-900 px-2 py-1">&nbsp;</td>
+                                        </tr>
+                                    ))}
                                 </tbody>
                             </table>
-                        </div>
 
-                        {/* Catatan / Keterangan Kaki Tabel */}
-                        <div className="mt-4 text-[11px] text-ink-500">
-                            <p>
-                                Halaman 1 dari 1 • {listAset.length} dari {listAset.length} unit inventaris. Mutasi MTS-2026-0014 belum mengubah lokasi sampai serah terima selesai.
-                            </p>
-                        </div>
-
-                        {/* Blok Tanda Tangan: SEJAJAR (Side by Side) & ADA TEMPAT UNTUK TTD */}
-                        <div className="hindari-potong mt-14 flex flex-row items-start justify-between gap-8 text-xs text-ink-900">
-                            {/* Kolom Kiri: Penanggung Jawab Ruangan */}
-                            <div className="w-1/2 max-w-[260px]">
-                                <p className="font-semibold text-ink-700">Penanggung Jawab Ruangan,</p>
-                                {/* Tempat untuk Tanda Tangan */}
-                                <div className="my-3 flex h-24 w-full items-center justify-center rounded-lg border border-dashed border-ink-300 bg-surface/30 text-[10px] text-ink-400 italic">
-                                    ( Tanda tangan & stempel )
-                                </div>
-                                <p className="font-bold text-ink-900 border-b border-ink-800 pb-0.5 inline-block min-w-[200px]">
-                                    {penanggungJawab}
-                                </p>
-                            </div>
-
-                            {/* Kolom Kanan: Operator Aset */}
-                            <div className="w-1/2 max-w-[260px]">
-                                <p className="font-semibold text-ink-700">
-                                    Padang, {tanggalPosisi}
-                                </p>
-                                <p className="font-semibold text-ink-700">Operator Aset Fakultas,</p>
-                                {/* Tempat untuk Tanda Tangan */}
-                                <div className="my-3 flex h-24 w-full items-center justify-center rounded-lg border border-dashed border-ink-300 bg-surface/30 text-[10px] text-ink-400 italic">
-                                    ( Tanda tangan & cap )
-                                </div>
-                                <p className="font-bold text-ink-900 border-b border-ink-800 pb-0.5 inline-block min-w-[200px]">
-                                    {operatorNama}
-                                </p>
+                            {/* Kotak Peringatan Resmi UAKPB */}
+                            <div className="border border-t-0 border-ink-900 px-3 py-2.5 text-xs leading-relaxed">
+                                Tidak dibenarkan memindahkan barang-barang yang ada pada daftar ini tanpa sepengetahuan penanggung jawab Unit Akuntansi Kuasa Pengguna Barang (UAKPB) dan penanggung jawab ruangan ini
                             </div>
                         </div>
 
-                        {/* Footer Dokumen Resmi */}
-                        <div className="mt-12 border-t border-line/60 pt-3 text-[10px] tracking-wider text-ink-400 uppercase">
-                            CONTOH DOKUMEN • Bukan dokumen resmi • Halaman 1 / 1
+                        {/* Blok Pengesahan / Tanda Tangan Resmi */}
+                        <div className="mt-8 grid grid-cols-2 gap-8 text-xs">
+                            <div>
+                                <p>Padang, {tanggalPosisi}</p>
+                                <p>{uakpb.judul}</p>
+                                <p>{uakpb.jabatan}</p>
+                                <div className="h-16"></div>
+                                <p className="font-bold">{uakpb.nama}</p>
+                                <p>NIP. {uakpb.nip}</p>
+                            </div>
+
+                            <div className="pl-6 sm:pl-12">
+                                <p>&nbsp;</p>
+                                <p>{pjRuangan.judul}</p>
+                                <p>{pjRuangan.jabatan}</p>
+                                <div className="h-16"></div>
+                                <p className="font-bold">{pjRuangan.nama}</p>
+                                <p>NIP. {pjRuangan.nip}</p>
+                            </div>
                         </div>
                     </div>
                 </div>

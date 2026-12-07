@@ -41,7 +41,7 @@ class PengajuanStatusService
     }
 
     /**
-     * Kirim draf pengajuan oleh pemohon (draft -> diajukan).
+     * Kirim draf pengajuan oleh Ketua Departemen langsung ke Dekan (draft -> diajukan).
      */
     public function kirimDraft(
         Pengajuan $pengajuan,
@@ -55,7 +55,7 @@ class PengajuanStatusService
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_pengguna' => $idPengguna,
                 'status_baru' => 'diajukan',
-                'catatan' => $catatan ?: 'Pengajuan dikirim oleh pemohon',
+                'catatan' => $catatan ?: 'Pengajuan dikirim oleh Ketua Departemen langsung kepada Dekan',
                 'waktu' => now(),
             ]);
 
@@ -63,7 +63,7 @@ class PengajuanStatusService
                 'kirim',
                 'pengajuan',
                 $pengajuan->id_pengajuan,
-                'Pengajuan draf dikirim oleh pemohon',
+                'Pengajuan dikirim oleh Ketua Departemen ke Dekan',
                 $idPengguna
             );
         });
@@ -96,56 +96,57 @@ class PengajuanStatusService
     }
 
     /**
-     * Catat hasil pemeriksaan oleh Operator Aset Fakultas.
+     * Tahap 1 Fakultas: Keputusan Dekan (Pimpinan 1).
+     * Baik disetujui maupun ditolak tetap diarahkan ke Wakil Dekan II.
      *
-     * @param  string  $keputusan  'teruskan'|'kembalikan'
+     * @param  string  $keputusan  'setujui'|'tolak'
      */
-    public function catatPemeriksaanOperator(
+    public function catatKeputusanDekan(
         Pengajuan $pengajuan,
         int $idPengguna,
         string $keputusan,
         string $catatan
     ): void {
         DB::transaction(function () use ($pengajuan, $idPengguna, $keputusan, $catatan) {
-            if ($keputusan === 'teruskan') {
-                // Status tetap 'diajukan', dicatat pemeriksaan operator untuk diteruskan ke Kepala Kantor
-                $riwayatCatatan = 'Pemeriksaan Operator: Berkas lengkap dan sesuai spesifikasi. '
-                    . ($catatan ? "Catatan: {$catatan}" : 'Diteruskan ke Kepala Kantor.');
+            if ($keputusan === 'setujui') {
+                $pengajuan->update(['status' => 'disetujui_dekan']);
+
+                $riwayatCatatan = 'Disetujui oleh Dekan: '
+                    . ($catatan ?: 'Pengajuan disetujui Dekan dan diarahkan ke Wakil Dekan II untuk verifikasi.');
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_pengguna' => $idPengguna,
-                    'status_baru' => 'diajukan',
+                    'status_baru' => 'disetujui_dekan',
                     'catatan' => $riwayatCatatan,
                     'waktu' => now(),
                 ]);
 
                 ActivityLogger::record(
-                    'verifikasi',
+                    'persetujuan_dekan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Pemeriksaan operator: diteruskan. Catatan: {$catatan}",
+                    "Disetujui Dekan, diteruskan ke Wakil Dekan II. Catatan: {$catatan}",
                     $idPengguna
                 );
             } else {
-                // Dikembalikan ke draf untuk diperbaiki oleh pemohon
-                $pengajuan->update(['status' => 'draft']);
+                $pengajuan->update(['status' => 'ditolak_dekan']);
 
-                $riwayatCatatan = "Dikembalikan oleh Operator: {$catatan}";
+                $riwayatCatatan = "Ditolak oleh Dekan (Diteruskan ke Wakil Dekan II): {$catatan}";
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_pengguna' => $idPengguna,
-                    'status_baru' => 'draft',
+                    'status_baru' => 'ditolak_dekan',
                     'catatan' => $riwayatCatatan,
                     'waktu' => now(),
                 ]);
 
                 ActivityLogger::record(
-                    'kembalikan',
+                    'penolakan_dekan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Pengajuan dikembalikan ke draf oleh operator. Alasan: {$catatan}",
+                    "Ditolak Dekan, diteruskan ke Wakil Dekan II. Alasan: {$catatan}",
                     $idPengguna
                 );
             }
@@ -153,9 +154,71 @@ class PengajuanStatusService
     }
 
     /**
-     * Catat hasil verifikasi dan rekomendasi oleh Kepala Kantor.
+     * Tahap 2 Fakultas: Verifikasi Wakil Dekan II (Pimpinan 2).
+     * Baik diterima maupun ditolak tetap diteruskan ke Kepala Kantor (Kakan)
+     * karena Kakan yang melakukan konfirmasi ke Kasi Aset atau pengembalian ke Ketua Departemen.
      *
-     * @param  string  $keputusan  'rekomendasikan'|'kembalikan'
+     * @param  string  $keputusan  'setujui'|'tolak'
+     */
+    public function catatVerifikasiWadek2(
+        Pengajuan $pengajuan,
+        int $idPengguna,
+        string $keputusan,
+        string $catatan
+    ): void {
+        DB::transaction(function () use ($pengajuan, $idPengguna, $keputusan, $catatan) {
+            if ($keputusan === 'setujui') {
+                $pengajuan->update(['status' => 'disetujui_wadek2']);
+
+                $riwayatCatatan = 'Diverifikasi & Diterima oleh Wakil Dekan II: '
+                    . ($catatan ?: 'Pengajuan diterima dan diteruskan ke Kepala Kantor untuk konfirmasi pelaksanaan.');
+
+                RiwayatStatusPengajuan::query()->create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'id_pengguna' => $idPengguna,
+                    'status_baru' => 'disetujui_wadek2',
+                    'catatan' => $riwayatCatatan,
+                    'waktu' => now(),
+                ]);
+
+                ActivityLogger::record(
+                    'verifikasi_wadek2',
+                    'pengajuan',
+                    $pengajuan->id_pengajuan,
+                    "Diterima Wakil Dekan II, diteruskan ke Kepala Kantor. Catatan: {$catatan}",
+                    $idPengguna
+                );
+            } else {
+                $pengajuan->update(['status' => 'ditolak_wadek2']);
+
+                $riwayatCatatan = 'Diverifikasi Ditolak / Perlu Revisi oleh Wakil Dekan II (Menunggu Konfirmasi Kepala Kantor): '
+                    . ($catatan ?: 'Diteruskan ke Kepala Kantor untuk dikembalikan ke Ketua Departemen.');
+
+                RiwayatStatusPengajuan::query()->create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'id_pengguna' => $idPengguna,
+                    'status_baru' => 'ditolak_wadek2',
+                    'catatan' => $riwayatCatatan,
+                    'waktu' => now(),
+                ]);
+
+                ActivityLogger::record(
+                    'penolakan_wadek2',
+                    'pengajuan',
+                    $pengajuan->id_pengajuan,
+                    "Ditolak/revisi Wakil Dekan II, diteruskan ke Kepala Kantor. Catatan: {$catatan}",
+                    $idPengguna
+                );
+            }
+        });
+    }
+
+    /**
+     * Tahap 3 Fakultas: Konfirmasi Kepala Kantor (Kakan).
+     * - Jika diterima: diteruskan ke Kasi Aset ('diteruskan_kasi').
+     * - Jika ditolak/revisi: Kakan mengonfirmasi pengembalian revisi ('draft') atau penolakan ('ditolak') ke Ketua Departemen.
+     *
+     * @param  string  $keputusan  'teruskan_kasi'|'rekomendasikan'|'kembalikan'|'konfirmasi_tolak'
      */
     public function catatPemeriksaanKepalaKantor(
         Pengajuan $pengajuan,
@@ -164,94 +227,35 @@ class PengajuanStatusService
         string $catatan
     ): void {
         DB::transaction(function () use ($pengajuan, $idPengguna, $keputusan, $catatan) {
-            if ($keputusan === 'rekomendasikan') {
-                $pengajuan->update(['status' => 'disetujui_kadep']);
+            if (in_array($keputusan, ['teruskan_kasi', 'rekomendasikan'], true)) {
+                $pengajuan->update(['status' => 'diteruskan_kasi']);
 
-                $riwayatCatatan = "Rekomendasi Kepala Kantor: {$catatan}";
+                $riwayatCatatan = 'Konfirmasi Kepala Kantor (Diteruskan ke Kasi Aset): '
+                    . ($catatan ?: 'Telah dikonfirmasi Kepala Kantor dan diteruskan ke Kasi Aset.');
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_pengguna' => $idPengguna,
-                    'status_baru' => 'disetujui_kadep',
+                    'status_baru' => 'diteruskan_kasi',
                     'catatan' => $riwayatCatatan,
                     'waktu' => now(),
                 ]);
 
                 ActivityLogger::record(
-                    'rekomendasi',
+                    'konfirmasi_kakan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Rekomendasi disetujui_kadep oleh Kepala Kantor. Catatan: {$catatan}",
+                    "Dikonfirmasi Kepala Kantor, diteruskan ke Kasi Aset. Catatan: {$catatan}",
                     $idPengguna
                 );
-            } else {
-                $pengajuan->update(['status' => 'draft']);
-
-                $riwayatCatatan = "Dikembalikan untuk revisi oleh Kepala Kantor: {$catatan}";
-
-                RiwayatStatusPengajuan::query()->create([
-                    'id_pengajuan' => $pengajuan->id_pengajuan,
-                    'id_pengguna' => $idPengguna,
-                    'status_baru' => 'draft',
-                    'catatan' => $riwayatCatatan,
-                    'waktu' => now(),
-                ]);
-
-                ActivityLogger::record(
-                    'kembalikan',
-                    'pengajuan',
-                    $pengajuan->id_pengajuan,
-                    "Pengajuan dikembalikan ke draf oleh Kepala Kantor. Alasan: {$catatan}",
-                    $idPengguna
-                );
-            }
-        });
-    }
-
-    /**
-     * Catat keputusan akhir oleh Pimpinan (setujui / tolak / kembalikan).
-     *
-     * @param  string  $keputusan  'setujui'|'tolak'|'kembalikan'
-     */
-    public function catatKeputusanPimpinan(
-        Pengajuan $pengajuan,
-        int $idPengguna,
-        string $keputusan,
-        string $catatan
-    ): void {
-        DB::transaction(function () use ($pengajuan, $idPengguna, $keputusan, $catatan) {
-            if ($keputusan === 'setujui') {
-                $pengajuan->update(['status' => 'disetujui_pimpinan']);
-
-                if ($pengajuan->jenis_pengajuan === 'perbaikan') {
-                    $pengajuan->itemPerbaikan()->update(['status_perbaikan' => 'disetujui']);
-                }
-
-                $riwayatCatatan = 'Disetujui oleh Wakil Dekan II. ' . ($catatan ?: 'Pengajuan disetujui untuk diproses.');
-
-                RiwayatStatusPengajuan::query()->create([
-                    'id_pengajuan' => $pengajuan->id_pengajuan,
-                    'id_pengguna' => $idPengguna,
-                    'status_baru' => 'disetujui_pimpinan',
-                    'catatan' => $riwayatCatatan,
-                    'waktu' => now(),
-                ]);
-
-                ActivityLogger::record(
-                    'persetujuan',
-                    'pengajuan',
-                    $pengajuan->id_pengajuan,
-                    "Disetujui Wakil Dekan II. Catatan: {$catatan}",
-                    $idPengguna
-                );
-            } elseif ($keputusan === 'tolak') {
+            } elseif ($keputusan === 'konfirmasi_tolak') {
                 $pengajuan->update(['status' => 'ditolak']);
 
                 if ($pengajuan->jenis_pengajuan === 'perbaikan') {
                     $pengajuan->itemPerbaikan()->update(['status_perbaikan' => 'ditolak']);
                 }
 
-                $riwayatCatatan = "Ditolak oleh Wakil Dekan II: {$catatan}";
+                $riwayatCatatan = "Konfirmasi Penolakan oleh Kepala Kantor kepada Ketua Departemen: {$catatan}";
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -262,16 +266,16 @@ class PengajuanStatusService
                 ]);
 
                 ActivityLogger::record(
-                    'penolakan',
+                    'konfirmasi_tolak_kakan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Ditolak Wakil Dekan II. Alasan: {$catatan}",
+                    "Penolakan dikonfirmasi Kepala Kantor ke Ketua Departemen. Catatan: {$catatan}",
                     $idPengguna
                 );
             } else {
                 $pengajuan->update(['status' => 'draft']);
 
-                $riwayatCatatan = "Dikembalikan oleh Wakil Dekan II: {$catatan}";
+                $riwayatCatatan = "Dikembalikan untuk revisi oleh Kepala Kantor kepada Ketua Departemen: {$catatan}";
 
                 RiwayatStatusPengajuan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -285,10 +289,72 @@ class PengajuanStatusService
                     'kembalikan',
                     'pengajuan',
                     $pengajuan->id_pengajuan,
-                    "Dikembalikan Wakil Dekan II ke draf. Catatan: {$catatan}",
+                    "Pengajuan dikembalikan ke Ketua Departemen oleh Kepala Kantor. Alasan: {$catatan}",
                     $idPengguna
                 );
             }
         });
+    }
+
+    /**
+     * Tahap 4 Fakultas: Disposisi Kasi Aset ke Operator ('disetujui_pimpinan').
+     */
+    public function catatDisposisiKasiAset(
+        Pengajuan $pengajuan,
+        int $idPengguna,
+        string $catatan = ''
+    ): void {
+        DB::transaction(function () use ($pengajuan, $idPengguna, $catatan) {
+            $pengajuan->update(['status' => 'disetujui_pimpinan']);
+
+            if ($pengajuan->jenis_pengajuan === 'perbaikan') {
+                $pengajuan->itemPerbaikan()->update(['status_perbaikan' => 'disetujui']);
+            }
+
+            $riwayatCatatan = 'Disposisi Kasi Aset ke Operator: '
+                . ($catatan ?: 'Pengajuan diteruskan ke Operator Aset Fakultas untuk dieksekusi.');
+
+            RiwayatStatusPengajuan::query()->create([
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_pengguna' => $idPengguna,
+                'status_baru' => 'disetujui_pimpinan',
+                'catatan' => $riwayatCatatan,
+                'waktu' => now(),
+            ]);
+
+            ActivityLogger::record(
+                'disposisi_kasi_aset',
+                'pengajuan',
+                $pengajuan->id_pengajuan,
+                "Didisposisikan oleh Kasi Aset ke Operator. Catatan: {$catatan}",
+                $idPengguna
+            );
+        });
+    }
+
+    /**
+     * Kompatibilitas metode lama jika dipanggil dari modul lain.
+     */
+    public function catatPemeriksaanOperator(
+        Pengajuan $pengajuan,
+        int $idPengguna,
+        string $keputusan,
+        string $catatan
+    ): void {
+        if ($keputusan === 'teruskan' && $pengajuan->status === 'diteruskan_kasi') {
+            $this->catatDisposisiKasiAset($pengajuan, $idPengguna, $catatan);
+        }
+    }
+
+    /**
+     * Kompatibilitas metode lama keputusan pimpinan.
+     */
+    public function catatKeputusanPimpinan(
+        Pengajuan $pengajuan,
+        int $idPengguna,
+        string $keputusan,
+        string $catatan
+    ): void {
+        $this->catatKeputusanDekan($pengajuan, $idPengguna, $keputusan === 'setujui' ? 'setujui' : 'tolak', $catatan);
     }
 }

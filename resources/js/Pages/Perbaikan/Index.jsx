@@ -208,7 +208,7 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                             aktif: tabAktif === 'antrean',
                         },
                         {
-                            label: 'Sedang dikerjakan',
+                            label: 'Dalam Perbaikan',
                             href: route('perbaikan.index', { tab: 'proses', ...(q ? { q } : {}) }),
                             aktif: tabAktif === 'proses',
                         },
@@ -271,8 +271,8 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
             {/* Modal Penugasan / Rincian Perbaikan */}
             <Modal show={modalBuka} onClose={tutupModal} maxWidth="2xl">
                 {targetItem && (
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                        <div className="shrink-0 flex items-start justify-between border-b border-slate-100 px-6 py-4">
+                    <div className="p-6">
+                        <div className="flex items-start justify-between border-b border-line pb-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                                     {targetItem.bisa_ditugaskan
@@ -289,7 +289,7 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                             <Badge nada={targetItem.status_nada}>{targetItem.status_label}</Badge>
                         </div>
 
-                        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+                        <div className="my-5 space-y-4">
                             {/* Rincian Aset & Kerusakan */}
                             <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-2">
                                 <div className="flex items-center justify-between">
@@ -555,7 +555,7 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                             )}
                         </div>
 
-                        <div className="shrink-0 flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-4">
+                        <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
                             {targetItem.bisa_ditugaskan ? (
                                 <>
                                     <SecondaryButton onClick={tutupModal} disabled={formTugaskan.processing}>

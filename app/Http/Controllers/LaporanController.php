@@ -3,16 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Aset;
-use App\Models\ItemPenghapusan;
 use App\Models\KategoriAset;
-use App\Models\PenerimaanAset;
+use App\Models\LogAktivitas;
+use App\Models\User;
+use App\Support\PeranNama;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class LaporanController extends Controller
 {
+    private const AKSI_TUTUP_PERIODE = 'tutup_periode';
+
+    private const TABEL_REKONSILIASI = 'laporan_rekonsiliasi';
     /**
      * Tampilkan halaman Laporan dan Rekonsiliasi Aset untuk Operator (/laporan).
      */
@@ -48,24 +53,71 @@ class LaporanController extends Controller
     }
 
     /**
-     * Tampilkan halaman Laporan Aset untuk Dekan (/dekan/laporan).
+     * Tampilkan halaman Pratinjau Laporan Aset untuk Kepala Kantor (/kepala-kantor/laporan/pratinjau).
      */
-    public function dekan(Request $request): Response
+    public function pratinjauKepalaKantor(Request $request): Response
     {
-        return $this->renderLaporan($request, 'dekan');
+        $payload = $this->susunDataLaporan($request, 'kepala-kantor');
+
+        return Inertia::render('Laporan/Pratinjau', $payload);
     }
 
     /**
-     * Tampilkan halaman Laporan Aset untuk Kasi Aset & Keuangan (/kasi-aset/laporan).
+     * Tutup periode rekonsiliasi aktif apabila seluruh selisih data telah diselesaikan.
      */
-    public function kasiAset(Request $request): Response
+    public function tutupPeriode(Request $request): RedirectResponse
     {
-        return $this->renderLaporan($request, 'kasi-aset');
+        $sumberPembanding = (string) $request->input('sumber', 'Semua Data (Fisik & Dokumen BAST)');
+        $request->query->set('sumber', $sumberPembanding);
+        $request->query->remove('periode');
+
+        $data = $this->susunDataLaporan($request, 'operator');
+        $jumlahSelisih = count($data['daftarSelisih']);
+
+        if ($jumlahSelisih > 0) {
+            return back()->withErrors([
+                'periode' => "Periode {$data['periodeAktif']} belum dapat ditutup karena masih terdapat {$jumlahSelisih} selisih data yang belum diselesaikan.",
+            ]);
+        }
+
+        $periodeAktif = $this->hitungPeriodeAktif();
+        $user = $request->user();
+        $kodeBulan = ($periodeAktif['tahun'] * 100) + $periodeAktif['bulan'];
+
+        LogAktivitas::create([
+            'id_pengguna' => $user?->id_pengguna,
+            'waktu' => Carbon::now(),
+            'aksi' => self::AKSI_TUTUP_PERIODE,
+            'nama_tabel' => self::TABEL_REKONSILIASI,
+            'id_data' => $kodeBulan,
+            'detail' => json_encode([
+                'tahun' => $periodeAktif['tahun'],
+                'bulan' => $periodeAktif['bulan'],
+                'nama_periode' => $periodeAktif['nama'],
+                'sumber_pembanding' => $sumberPembanding,
+                'status' => 'ditutup',
+                'total_aset' => (int) ($data['metaTutup']['total_aset'] ?? 0),
+                'total_sesuai' => (int) ($data['metaTutup']['total_sesuai'] ?? 0),
+                'total_selisih' => 0,
+                'total_nilai_perolehan' => (float) ($data['totalRekap']['harga_perolehan'] ?? 0),
+                'total_nilai_buku' => (float) ($data['totalRekap']['nilai_buku'] ?? 0),
+                'nama_operator' => $user?->nama_lengkap ?? 'Operator Aset',
+            ], JSON_UNESCAPED_UNICODE),
+        ]);
+
+        $periodeBerikutnya = $this->hitungPeriodeAktif();
+
+        return redirect()
+            ->route('laporan.index', ['sumber' => $sumberPembanding])
+            ->with('status', "Periode {$periodeAktif['nama']} resmi ditutup dan masuk ke Riwayat Periode. Periode aktif kini berpindah ke {$periodeBerikutnya['nama']}.");
     }
 
     private function renderLaporan(Request $request, string $peranKonteks): Response
     {
-        return Inertia::render('Laporan/Index', $this->susunDataLaporan($request, $peranKonteks));
+        $data = $this->susunDataLaporan($request, $peranKonteks);
+        unset($data['metaTutup']);
+
+        return Inertia::render('Laporan/Index', $data);
     }
 
     /**
@@ -75,13 +127,24 @@ class LaporanController extends Controller
      */
     private function susunDataLaporan(Request $request, string $peranKonteks): array
     {
-        $periode = (string) $request->query('periode', 'Oktober 2026');
-        $sumberPembanding = (string) $request->query('sumber', 'Inventaris fisik & dokumen perolehan');
-        $filterMetode = (string) $request->query('metode_perolehan', 'semua');
+        $riwayatCollection = $this->ambilRiwayatTutupPeriode();
+        $periodeAktifInfo = $this->hitungPeriodeAktif($riwayatCollection);
+
+        $periodeDiminta = trim((string) $request->query('periode', ''));
+        $arsipDipilih = $periodeDiminta !== ''
+            ? $riwayatCollection->firstWhere('nama_periode', $periodeDiminta)
+            : null;
+
+        // Pengguna hanya bisa melihat Periode Aktif atau arsip periode yang sudah ditutup (tidak bisa lompat ke bulan depan)
+        $modeArsipPeriode = $arsipDipilih !== null;
+        $periode = $modeArsipPeriode ? $arsipDipilih['nama_periode'] : $periodeAktifInfo['nama'];
+        $sumberPembanding = (string) $request->query(
+            'sumber',
+            $modeArsipPeriode ? $arsipDipilih['sumber_pembanding'] : 'Semua Data (Fisik & Dokumen BAST)'
+        );
 
         $asetList = Aset::with([
             'kategori',
-            'itemPenerimaan.penerimaan.vendor',
             'penempatanAktif.ruangan.gedung',
             'penempatanAktif.penanggungJawab',
             'dokumen',
@@ -220,7 +283,7 @@ class LaporanController extends Controller
 
             // 4. Cek sinkronisasi laporan perbaikan aktif vs status Master Aset
             $perbaikanAktif = $aset->perbaikan
-                ->whereIn('status_perbaikan', ['menunggu', 'dalam_perbaikan'])
+                ->whereIn('status_perbaikan', ['menunggu', 'disetujui', 'dalam_perbaikan'])
                 ->first();
 
             if ($perbaikanAktif && $aset->status_aset === 'aktif') {
@@ -241,7 +304,26 @@ class LaporanController extends Controller
                     'label_tautan' => 'Sesuaikan Status di Edit Aset →',
                     'href_alternatif' => route('perbaikan.index', ['q' => $aset->kode_aset], false),
                     'label_alternatif' => 'Buka Modul Perbaikan Aset →',
-                    'keterangan_detail' => "Terdapat pekerjaan perbaikan aktif ({$noPrb}: {$perbaikanAktif->deskripsi_kerusakan}), namun status pada Master Aset masih tercatat Aktif. Anda dapat mengubah status aset menjadi Dalam Pemeliharaan atau menyelesaikan tiket perbaikannya.",
+                    'keterangan_detail' => "Terdapat pekerjaan perbaikan aktif ({$noPrb}: {$perbaikanAktif->deskripsi_kerusakan}), namun status pada Master Aset masih tercatat Aktif. Anda dapat mengubah status aset menjadi Dalam Perbaikan atau menyelesaikan tiket perbaikannya.",
+                ];
+            } elseif (! $perbaikanAktif && $aset->status_aset === 'dalam_perbaikan') {
+                $temuanAsetIni[] = [
+                    'id' => $nomorUrutSelisih++,
+                    'id_aset' => $aset->id_aset,
+                    'kode_aset' => $aset->kode_aset,
+                    'nama_barang' => $aset->nama_barang,
+                    'kategori_sumber' => 'sensus',
+                    'elemen_data' => 'Status operasional aset',
+                    'master_aset' => "{$kondisiLabel} (Status: Dalam perbaikan)",
+                    'data_pembanding' => 'Tidak ada tiket perbaikan aktif',
+                    'status' => 'Perlu sinkronisasi',
+                    'status_tipe' => 'peringatan',
+                    'aksi' => 'Sesuaikan',
+                    'href' => route('aset.edit', ['aset' => $aset->id_aset, 'fokus' => 'status_aset'], false),
+                    'label_tautan' => 'Sesuaikan Status di Edit Aset →',
+                    'href_alternatif' => route('perbaikan.index', ['q' => $aset->kode_aset], false),
+                    'label_alternatif' => 'Buka Modul Perbaikan Aset →',
+                    'keterangan_detail' => "Aset {$aset->nama_barang} ({$aset->kode_aset}) berstatus Dalam perbaikan pada Master Aset, namun tidak memiliki tiket perbaikan aktif pada modul Pemrosesan Perbaikan. Kembalikan status aset menjadi Aktif jika perbaikan sudah selesai.",
                 ];
             }
 
@@ -294,21 +376,27 @@ class LaporanController extends Controller
             }
 
             // Filter berdasarkan sumber pembanding bila dipilih spesifik
-            if ($sumberPembanding === 'Hasil sensus barang milik negara') {
+            if ($sumberPembanding === 'Data Fisik, Kondisi & Lokasi Aset') {
                 $temuanAsetIni = array_values(array_filter($temuanAsetIni, fn ($t) => $t['kategori_sumber'] === 'sensus'));
-            } elseif ($sumberPembanding === 'Catatan BAST mutasi & penerimaan') {
+            } elseif ($sumberPembanding === 'Kelengkapan Dokumen BAST & Mutasi') {
                 $temuanAsetIni = array_values(array_filter($temuanAsetIni, fn ($t) => $t['kategori_sumber'] === 'bast'));
             }
 
             if (! empty($temuanAsetIni)) {
                 $idAsetBermasalah[$aset->id_aset] = true;
                 foreach ($temuanAsetIni as $temuan) {
+                    if ($peranKonteks !== 'operator') {
+                        $temuan['href'] = null;
+                        $temuan['href_alternatif'] = null;
+                        $temuan['keterangan_detail'] = preg_replace(
+                            '/Klik tombol di bawah untuk[^.]*\./i',
+                            'Tindak lanjut pembaruan data dilakukan oleh Operator Aset Fakultas.',
+                            (string) ($temuan['keterangan_detail'] ?? '')
+                        );
+                    }
                     $daftarSelisih[] = $temuan;
                 }
             }
-
-            $penerimaanAset = $aset->itemPenerimaan?->penerimaan;
-            $metodePerolehan = $penerimaanAset?->metode_perolehan ?? null;
 
             $daftarSesuai[] = [
                 'id_aset' => $aset->id_aset,
@@ -316,9 +404,6 @@ class LaporanController extends Controller
                 'nama_barang' => $aset->nama_barang,
                 'kategori' => $aset->kategori?->nama_kategori ?? 'Peralatan',
                 'kode_kategori' => $aset->kategori?->kode_kategori ?? '-',
-                'metode_perolehan' => $metodePerolehan,
-                'metode_label' => $metodePerolehan ? PenerimaanAset::labelMetode($metodePerolehan) : 'Inventaris Lama / Umum',
-                'asal_hibah' => $penerimaanAset?->asal_hibah,
                 'tahun_perolehan' => $aset->tahun_perolehan ?? $tahunBerjalan,
                 'masa_manfaat' => $hitung['masa_manfaat_tahun'],
                 'umur_pemakaian' => $hitung['umur_pemakaian'],
@@ -327,7 +412,7 @@ class LaporanController extends Controller
                 'akumulasi_penyusutan' => $akumulasiPenyusutan,
                 'nilai_buku' => $nilaiBuku,
                 'lokasi' => $lokasi,
-                'penanggung_jawab' => $penempatan?->penanggungJawab?->nama_lengkap ?? 'Ricky Akbar',
+                'penanggung_jawab' => $penempatan?->penanggungJawab?->nama_lengkap ?? 'Belum ditetapkan',
                 'kondisi' => $kondisiLabel,
                 'punya_selisih' => isset($idAsetBermasalah[$aset->id_aset]),
                 'status' => isset($idAsetBermasalah[$aset->id_aset]) ? 'Ada catatan' : 'Cocok',
@@ -346,95 +431,64 @@ class LaporanController extends Controller
         $nilaiPerolehanFormatted = $this->formatRingkasRupiah($totalHargaPerolehan);
         $nilaiBukuFormatted = $this->formatRingkasRupiah($totalNilaiBuku);
 
-        $namaBulanIndo = [
-            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
-        ];
         $now = Carbon::now();
-        $tanggalFormatted = $now->day.' '.($namaBulanIndo[$now->month] ?? $now->format('F')).' '.$now->year;
+        $tanggalFormatted = $this->formatTanggalIndo($now);
 
-        // Data Laporan Penerimaan & Metode Perolehan (termasuk Hibah)
-        $queryPenerimaan = PenerimaanAset::query()
-            ->with(['pengajuan.pemohon.unit', 'vendor', 'verifikator', 'dokumenBukti', 'itemPenerimaan'])
-            ->orderByDesc('tanggal_terima')
-            ->orderByDesc('id_penerimaan');
+        $riwayatPeriode = $riwayatCollection->map(fn (array $r) => [
+            'id' => $r['id'],
+            'periode' => $r['nama_periode'],
+            'tanggal_tutup' => $this->formatTanggalIndo($r['ditutup_pada']),
+            'operator' => $r['nama_operator'],
+            'sumber_pembanding' => $r['sumber_pembanding'],
+            'total_aset' => $r['total_aset'],
+            'total_sesuai' => $r['total_sesuai'],
+            'nilai_perolehan' => $this->formatRingkasRupiah($r['total_nilai_perolehan']),
+            'nilai_buku' => $this->formatRingkasRupiah($r['total_nilai_buku']),
+            'status' => 'Ditutup',
+        ])->values()->all();
 
-        if ($filterMetode !== 'semua' && array_key_exists($filterMetode, PenerimaanAset::DAFTAR_METODE_PEROLEHAN)) {
-            $queryPenerimaan->where('metode_perolehan', $filterMetode);
-        }
-
-        $laporanPenerimaan = $queryPenerimaan->get()->map(function (PenerimaanAset $p) {
-            $isHibah = $p->metode_perolehan === PenerimaanAset::METODE_HIBAH;
-
-            return [
-                'id_penerimaan' => $p->id_penerimaan,
-                'nomor_nota' => $p->nomor_nota,
-                'tanggal_terima' => $p->tanggal_terima?->format('d M Y') ?? '-',
-                'metode_perolehan' => $p->metode_perolehan ?? PenerimaanAset::METODE_KUITANSI,
-                'metode_label' => PenerimaanAset::labelMetode($p->metode_perolehan),
-                'asal_hibah' => $p->asal_hibah,
-                'sumber_pengadaan' => $isHibah
-                    ? ('Hibah: ' . ($p->asal_hibah ?: '-'))
-                    : ($p->vendor?->nama_vendor ?? '-'),
-                'nomor_pengajuan' => $p->pengajuan?->nomor_pengajuan ?? ($isHibah ? 'Hibah Langsung' : '-'),
-                'total_unit' => (int) $p->itemPenerimaan->sum('jumlah_diterima'),
-                'verifikator' => $p->verifikator?->nama_lengkap ?? '-',
-                'dokumen_bukti_url' => $p->dokumenBukti ? route('dokumen.unduh', $p->dokumenBukti->id_dokumen) : null,
-                'dokumen_bukti_nama' => $p->dokumenBukti?->nama_file,
-            ];
-        })->values();
-
-        // Data Laporan Penghapusan, Tindak Lanjut Fakultas, & Harga Lelang
-        $laporanPenghapusan = ItemPenghapusan::query()
-            ->whereHas('pengajuan', fn ($q) => $q->where('status', 'selesai'))
-            ->with(['pengajuan.pemohon.unit', 'aset.kategori'])
-            ->orderByDesc('id_item_penghapusan')
-            ->get()
-            ->map(function (ItemPenghapusan $it) {
-                $tindak = $it->tindak_lanjut_fakultas ?: (
-                    in_array($it->jalur_penghapusan, ['penjualan_lelang', 'penjualan', 'dilelang'], true)
-                        ? ItemPenghapusan::TINDAK_LANJUT_DILELANG
-                        : ItemPenghapusan::TINDAK_LANJUT_DIHAPUS
-                );
-                $hargaLelang = $it->harga_lelang ?? ($tindak === ItemPenghapusan::TINDAK_LANJUT_DILELANG ? $it->nilai_penjualan : null);
-
-                return [
-                    'id_item_penghapusan' => $it->id_item_penghapusan,
-                    'nomor_pengajuan' => $it->pengajuan?->nomor_pengajuan ?? '-',
-                    'unit_nama' => $it->pengajuan?->pemohon?->unit?->nama_unit ?? '-',
-                    'kode_aset' => $it->aset?->kode_aset ?? '-',
-                    'nama_barang' => $it->aset?->nama_barang ?? '-',
-                    'kategori' => $it->aset?->kategori?->nama_kategori ?? '-',
-                    'nilai_perolehan' => (float) ($it->aset?->harga_perolehan ?? 0),
-                    'tindak_lanjut_fakultas' => $tindak,
-                    'tindak_lanjut_label' => ItemPenghapusan::DAFTAR_TINDAK_LANJUT[$tindak] ?? ucfirst($tindak),
-                    'jalur_penghapusan' => $it->jalur_penghapusan,
-                    'pihak_penerima' => $it->pihak_penerima,
-                    'harga_lelang' => $hargaLelang !== null ? (float) $hargaLelang : null,
-                    'tanggal_penghapusan' => $it->tanggal_penghapusan?->format('d M Y') ?? '-',
-                ];
-            })->values();
+        $infoArsipPeriode = $arsipDipilih ? [
+            'periode' => $arsipDipilih['nama_periode'],
+            'tanggal_tutup' => $this->formatTanggalIndo($arsipDipilih['ditutup_pada']),
+            'operator' => $arsipDipilih['nama_operator'],
+            'sumber_pembanding' => $arsipDipilih['sumber_pembanding'],
+            'total_aset' => number_format($arsipDipilih['total_aset'], 0, ',', '.'),
+            'total_sesuai' => number_format($arsipDipilih['total_sesuai'], 0, ',', '.'),
+            'nilai_perolehan' => $this->formatRingkasRupiah($arsipDipilih['total_nilai_perolehan']),
+            'nilai_buku' => $this->formatRingkasRupiah($arsipDipilih['total_nilai_buku']),
+        ] : null;
 
         return [
             'peranKonteks' => $peranKonteks,
             'kpi' => [
-                'totalAset' => number_format($totalAsetCount, 0, ',', '.'),
-                'sudahDicocokkan' => number_format($jumlahAsetCocok, 0, ',', '.'),
-                'persentaseCocok' => $persentaseCocok,
-                'selisihData' => $jumlahTemuanSelisih,
-                'nilaiPerolehan' => $nilaiPerolehanFormatted,
-                'nilaiBuku' => $nilaiBukuFormatted,
-                'tanggalPosisi' => $tanggalFormatted,
+                'totalAset' => $modeArsipPeriode
+                    ? number_format($arsipDipilih['total_aset'], 0, ',', '.')
+                    : number_format($totalAsetCount, 0, ',', '.'),
+                'sudahDicocokkan' => $modeArsipPeriode
+                    ? number_format($arsipDipilih['total_sesuai'], 0, ',', '.')
+                    : number_format($jumlahAsetCocok, 0, ',', '.'),
+                'persentaseCocok' => $modeArsipPeriode ? '100,0%' : $persentaseCocok,
+                'selisihData' => $modeArsipPeriode ? 0 : $jumlahTemuanSelisih,
+                'nilaiPerolehan' => $modeArsipPeriode
+                    ? $this->formatRingkasRupiah($arsipDipilih['total_nilai_perolehan'])
+                    : $nilaiPerolehanFormatted,
+                'nilaiBuku' => $modeArsipPeriode
+                    ? $this->formatRingkasRupiah($arsipDipilih['total_nilai_buku'])
+                    : $nilaiBukuFormatted,
+                'tanggalPosisi' => $modeArsipPeriode
+                    ? $this->formatTanggalIndo($arsipDipilih['ditutup_pada'])
+                    : $tanggalFormatted,
             ],
             'periode' => $periode,
+            'periodeAktif' => $periodeAktifInfo['nama'],
+            'modeArsipPeriode' => $modeArsipPeriode,
+            'infoArsipPeriode' => $infoArsipPeriode,
+            'riwayatPeriode' => $riwayatPeriode,
+            'bisaTutupPeriode' => $peranKonteks === 'operator' && ! $modeArsipPeriode && $jumlahTemuanSelisih === 0,
             'sumberPembanding' => $sumberPembanding,
-            'filterMetode' => $filterMetode,
-            'daftarSelisih' => array_values($daftarSelisih),
+            'daftarSelisih' => $modeArsipPeriode ? [] : array_values($daftarSelisih),
             'daftarSesuai' => array_values(array_filter($daftarSesuai, fn ($item) => ! $item['punya_selisih'])),
             'daftarInventarisSemua' => $daftarSesuai,
-            'laporanPenerimaan' => $laporanPenerimaan,
-            'laporanPenghapusan' => $laporanPenghapusan,
             'rekapPerKategori' => array_values($rekapPerKategori),
             'totalRekap' => [
                 'harga_perolehan' => $totalHargaPerolehan,
@@ -442,10 +496,115 @@ class LaporanController extends Controller
                 'nilai_buku' => $totalNilaiBuku,
             ],
             'penandatangan' => [
-                'operator' => auth()->user()?->nama_lengkap ?? 'Riki Basra, A.Md',
-                'pimpinan' => 'Lusi Susanti',
+                'kasi_aset' => User::query()
+                    ->where('is_aktif', true)
+                    ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::KASI_ASET))
+                    ->orderBy('id_pengguna')
+                    ->value('nama_lengkap') ?? 'Widya Astuti, SE., M.Si',
+                'operator' => User::query()
+                    ->where('is_aktif', true)
+                    ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::KASI_ASET))
+                    ->orderBy('id_pengguna')
+                    ->value('nama_lengkap') ?? 'Widya Astuti, SE., M.Si',
+                'pimpinan' => User::query()
+                    ->where('is_aktif', true)
+                    ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_1))
+                    ->orderBy('id_pengguna')
+                    ->value('nama_lengkap') ?? 'Prof. Dr. Lusi Susanti, S.T., M.Eng.',
+            ],
+            'metaTutup' => [
+                'total_aset' => $totalAsetCount,
+                'total_sesuai' => $jumlahAsetCocok,
             ],
         ];
+    }
+
+    /**
+     * Ambil riwayat penutupan periode rekonsiliasi dari tabel log_aktivitas yang sudah ada (tanpa tabel baru).
+     *
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    private function ambilRiwayatTutupPeriode(): \Illuminate\Support\Collection
+    {
+        return LogAktivitas::query()
+            ->with('pengguna:id_pengguna,nama_lengkap')
+            ->where('aksi', self::AKSI_TUTUP_PERIODE)
+            ->where('nama_tabel', self::TABEL_REKONSILIASI)
+            ->orderByDesc('id_data')
+            ->orderByDesc('id_log')
+            ->get()
+            ->map(function (LogAktivitas $log) {
+                $detail = json_decode((string) $log->detail, true);
+                if (! is_array($detail)) {
+                    $detail = [];
+                }
+
+                $kodeBulan = (int) ($log->id_data ?? 0);
+                $tahun = (int) ($detail['tahun'] ?? intdiv($kodeBulan, 100));
+                $bulan = (int) ($detail['bulan'] ?? ($kodeBulan % 100));
+                if ($tahun < 2000 || $bulan < 1 || $bulan > 12) {
+                    return null;
+                }
+
+                return [
+                    'id' => $log->id_log,
+                    'tahun' => $tahun,
+                    'bulan' => $bulan,
+                    'nama_periode' => (string) ($detail['nama_periode'] ?? ($this->namaBulanIndo($bulan).' '.$tahun)),
+                    'sumber_pembanding' => (string) ($detail['sumber_pembanding'] ?? 'Semua Data (Fisik & Dokumen BAST)'),
+                    'total_aset' => (int) ($detail['total_aset'] ?? 0),
+                    'total_sesuai' => (int) ($detail['total_sesuai'] ?? 0),
+                    'total_nilai_perolehan' => (float) ($detail['total_nilai_perolehan'] ?? 0),
+                    'total_nilai_buku' => (float) ($detail['total_nilai_buku'] ?? 0),
+                    'nama_operator' => (string) ($detail['nama_operator'] ?? $log->pengguna?->nama_lengkap ?? 'Operator Aset'),
+                    'ditutup_pada' => $log->waktu,
+                ];
+            })
+            ->filter()
+            ->unique('nama_periode')
+            ->values();
+    }
+
+    /**
+     * Tentukan periode rekonsiliasi aktif secara berurutan per bulan.
+     * Jika sudah ada periode ditutup, periode aktif otomatis maju 1 bulan setelahnya.
+     *
+     * @return array{tahun: int, bulan: int, nama: string}
+     */
+    private function hitungPeriodeAktif(?\Illuminate\Support\Collection $riwayat = null): array
+    {
+        $riwayat = $riwayat ?? $this->ambilRiwayatTutupPeriode();
+        $terakhir = $riwayat->first();
+
+        $tanggal = $terakhir
+            ? Carbon::create($terakhir['tahun'], $terakhir['bulan'], 1)->addMonth()
+            : Carbon::now()->startOfMonth();
+
+        return [
+            'tahun' => (int) $tanggal->year,
+            'bulan' => (int) $tanggal->month,
+            'nama' => $this->namaBulanIndo((int) $tanggal->month).' '.$tanggal->year,
+        ];
+    }
+
+    private function namaBulanIndo(int $bulan): string
+    {
+        $nama = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        return $nama[$bulan] ?? 'Januari';
+    }
+
+    private function formatTanggalIndo(?Carbon $tanggal): string
+    {
+        if (! $tanggal) {
+            return '-';
+        }
+
+        return $tanggal->day.' '.$this->namaBulanIndo((int) $tanggal->month).' '.$tanggal->year;
     }
 
     /**

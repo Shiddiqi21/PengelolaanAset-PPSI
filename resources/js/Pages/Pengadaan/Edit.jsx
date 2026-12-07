@@ -1,5 +1,4 @@
 import Modal from '@/Components/Modal';
-import { KartuAlurDisposisiPengadaan, KartuLampiranPengadaan, ModalValidasiPengadaan } from '@/Components/Pengadaan/PanelKananPengadaan';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -116,6 +115,13 @@ export default function Edit({
                     listError.push(`Item #${no}: Estimasi harga satuan wajib diisi berupa angka positif.`);
                 }
             });
+        }
+
+        if (tipeAksi === 'diajukan') {
+            const jumlahLampiranBaru = dataForm.lampiran && Array.isArray(dataForm.lampiran) ? dataForm.lampiran.length : 0;
+            if ((sisaDokumenLamaCount + jumlahLampiranBaru) < 1) {
+                listError.push('Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.');
+            }
         }
 
         return listError;
@@ -288,10 +294,10 @@ export default function Edit({
                 <div ref={bannerErrorRef} className="mb-6 scroll-mt-6">
                     <Alert nada="bahaya">
                         <div className="space-y-1.5">
-                            <p className="font-bold text-bahaya-900">
+                            <p className="font-bold text-rose-900">
                                 Data pengajuan belum lengkap. Mohon periksa kembali isian berikut:
                             </p>
-                            <ul className="list-disc space-y-1 pl-4 text-xs font-medium text-bahaya-800">
+                            <ul className="list-disc space-y-1 pl-4 text-xs font-medium text-rose-800">
                                 {daftarError.map((err, idx) => (
                                     <li key={idx}>{err}</li>
                                 ))}
@@ -308,13 +314,13 @@ export default function Edit({
                         nada="peringatan"
                         judul="Catatan Perbaikan dari Pemeriksa"
                     >
-                        <p className="mt-1 text-sm text-ink-800">
-                            Pengajuan ini dikembalikan untuk dilengkapi atau diperbaiki. Mohon periksa catatan di bawah ini sebelum mengirim ulang usulan:
+                        <p className="mt-1 text-sm text-ink-900">
+                            Pengajuan ini dikembalikan untuk dilengkapi atau diperbaiki. Mohon periksa catatan di bawah ini sebelum mengirim ulang usulan ke Dekan:
                         </p>
                         {pengajuan.catatan_revisi_terakhir ? (
-                            <div className="mt-2 rounded-lg border border-warn-300 bg-white p-3 text-xs text-ink-900 shadow-sm">
-                                <span className="font-semibold text-warn-800">Catatan Pemeriksa:</span>
-                                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-800">
+                            <div className="mt-2 rounded-lg border border-amber-300 bg-white p-3 text-xs text-ink-900 shadow-sm">
+                                <span className="font-semibold text-amber-900">Catatan Pemeriksa:</span>
+                                <p className="mt-1 whitespace-pre-wrap leading-relaxed text-ink-600">
                                     {pengajuan.catatan_revisi_terakhir}
                                 </p>
                             </div>
@@ -689,16 +695,110 @@ export default function Edit({
                         </IsiKartu>
                     </Card>
 
-                    {/* 4. Dokumen Pendukung (Opsional) */}
-                    <KartuLampiranPengadaan
-                        berkasInputRef={berkasInputRef}
-                        lampiranBaru={data.lampiran}
-                        dokumenTersimpan={dokumenTersimpan}
-                        onPilihBerkas={handlePilihBerkas}
-                        onHapusBerkasBaru={hapusBerkasBaru}
-                        onHapusDokumenLama={hapusDokumenLama}
-                        errors={errors}
-                    />
+                    {/* 4. Berkas Pendukung / Lampiran */}
+                    <Card
+                        judul="Berkas pendukung / lampiran"
+                        deskripsi="Proposal, penawaran harga vendor (RAB), kajian teknis, atau dokumen justifikasi."
+                    >
+                        <IsiKartu className="space-y-4">
+                            {/* Dokumen Lama Tersimpan */}
+                            {dokumenTersimpan.length > 0 && (
+                                <div>
+                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">
+                                        Dokumen Tersimpan Saat Ini ({dokumenTersimpan.length})
+                                    </p>
+                                    <ul className="divide-y divide-line rounded-lg border border-line bg-white text-xs">
+                                        {dokumenTersimpan.map((doc) => (
+                                            <li
+                                                key={doc.id_dokumen}
+                                                className="flex flex-wrap items-center justify-between gap-2 p-3"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <Badge nada="info" className="uppercase">
+                                                        {doc.nama_file.split('.').pop()}
+                                                    </Badge>
+                                                    <span className="font-medium text-ink-900">
+                                                        {doc.nama_file}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center gap-3">
+                                                    <a
+                                                        href={doc.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="font-semibold text-brand-600 hover:underline"
+                                                    >
+                                                        Lihat berkas ↗
+                                                    </a>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => hapusDokumenLama(doc.id_dokumen)}
+                                                        className="font-semibold text-bahaya-600 hover:text-bahaya-700 hover:underline"
+                                                    >
+                                                        Hapus berkas
+                                                    </button>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            {/* Dokumen Baru Dipilih */}
+                            {data.lampiran.length > 0 && (
+                                <div>
+                                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-brand-700">
+                                        Berkas Baru Siap Diunggah ({data.lampiran.length})
+                                    </p>
+                                    <ul className="divide-y divide-line rounded-lg border border-brand-200 bg-brand-50/30 text-xs">
+                                        {data.lampiran.map((berkas, idx) => (
+                                            <li
+                                                key={idx}
+                                                className="flex flex-wrap items-center justify-between gap-2 p-3"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-medium text-ink-900">
+                                                        {berkas.name}
+                                                    </span>
+                                                    <span className="text-ink-400">
+                                                        ({formatUkuranBerkas(berkas.size)})
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => hapusBerkasBaru(idx)}
+                                                    className="font-semibold text-bahaya-600 hover:underline"
+                                                >
+                                                    Batal
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
+                            <div className="rounded-lg border-2 border-dashed border-line p-6 text-center transition hover:border-brand-500">
+                                <input
+                                    ref={berkasInputRef}
+                                    type="file"
+                                    multiple
+                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    onChange={handlePilihBerkas}
+                                    className="hidden"
+                                    id="input-lampiran-berkas"
+                                />
+                                <label
+                                    htmlFor="input-lampiran-berkas"
+                                    className="cursor-pointer text-sm font-semibold text-brand-600 hover:underline"
+                                >
+                                    + Pilih berkas dokumen baru
+                                </label>
+                                <p className="mt-1 text-xs text-ink-500">
+                                    Format berkas: PDF, JPG, JPEG, PNG • Ukuran maks: 10 MB per berkas
+                                </p>
+                            </div>
+                        </IsiKartu>
+                    </Card>
                 </div>
 
                 {/* Kolom Kanan: Ringkasan & Tombol Aksi (4 Kolom) */}
@@ -775,20 +875,53 @@ export default function Edit({
 
                             <p className="text-center text-xs text-ink-500">
                                 {pengajuan.is_revisi
-                                    ? 'Mengirim ulang akan mengembalikan status ke diajukan agar diperiksa kembali oleh Operator.'
-                                    : 'Pengajuan draf dapat diperbarui sewaktu-waktu sebelum dikirim.'}
+                                    ? 'Mengirim ulang akan mengembalikan status ke diajukan untuk persetujuan Dekan dan verifikasi berjenjang Fakultas.'
+                                    : 'Pengajuan draf dapat diperbarui sewaktu-waktu sebelum dikirim ke Dekan.'}
                             </p>
                         </IsiKartu>
                     </Card>
-                    <KartuAlurDisposisiPengadaan />
                 </div>
             </div>
 
-            <ModalValidasiPengadaan
-                show={modalErrorBuka}
-                onClose={tutupModalError}
-                daftarError={daftarError}
-            />
+            {/* Modal Pop-up Validasi Belum Lengkap */}
+            <Modal show={modalErrorBuka} onClose={tutupModalError} maxWidth="md">
+                <div className="p-6">
+                    <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                            <svg
+                                className="h-6 w-6 stroke-[2]"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 7.5h.008v.008H12v-.008z"
+                                />
+                            </svg>
+                        </div>
+                        <div className="flex-1">
+                            <h3 className="text-lg font-bold text-ink-900">
+                                Data pengajuan belum lengkap
+                            </h3>
+                            <p className="mt-1 text-xs text-ink-600">
+                                Mohon lengkapi seluruh isian wajib berikut sebelum mengirimkan pengajuan:
+                            </p>
+                            <ul className="mt-3 max-h-48 list-disc space-y-1 overflow-y-auto pl-4 text-xs font-medium text-rose-700">
+                                {daftarError.map((err, idx) => (
+                                    <li key={idx}>{err}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                    <div className="mt-6 flex justify-end">
+                        <PrimaryButton type="button" onClick={tutupModalError}>
+                            Perbaiki isian
+                        </PrimaryButton>
+                    </div>
+                </div>
+            </Modal>
         </AuthenticatedLayout>
     );
 }

@@ -1,7 +1,7 @@
 import Alert from '@/Components/ui/Alert';
 import Card, { IsiKartu } from '@/Components/ui/Card';
-import CatatanDataContoh from '@/Components/ui/CatatanDataContoh';
 import DataTable from '@/Components/ui/DataTable';
+import EmptyState from '@/Components/ui/EmptyState';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
 import StatCard, { StatGrid } from '@/Components/ui/StatCard';
@@ -41,25 +41,33 @@ export default function Teknisi({ judul, deskripsi, kpi, banner, tugas, aktivita
                 className="mt-6"
             >
                 <div className="pt-3">
-                    <DataTable kolom={kolom} baris={tugas.baris} kunciBaris="nomor" />
+                    <DataTable
+                        kolom={kolom}
+                        baris={tugas.baris}
+                        kunciBaris="nomor"
+                        kosong={
+                            <EmptyState
+                                judul="Belum ada tugas perbaikan aktif"
+                                deskripsi="Tugas perbaikan yang ditugaskan Operator kepada Anda akan muncul di sini."
+                            />
+                        }
+                    />
                 </div>
-                <Pagination from={1} to={tugas.baris.length} total={tugas.total} />
+                {tugas.baris.length > 0 && <Pagination from={1} to={tugas.baris.length} total={tugas.total} />}
             </Card>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-2">
                 <Card judul="Aktivitas terakhir">
                     <IsiKartu>
-                        <Timeline item={aktivitas} />
+                        <Timeline item={aktivitas} kosong="Belum ada riwayat perbaikan selesai." />
                     </IsiKartu>
                 </Card>
-                <Card judul="Agenda teknis">
+                <Card judul="Agenda pemeliharaan">
                     <IsiKartu>
-                        <Timeline item={agenda} />
+                        <Timeline item={agenda} kosong="Belum ada jadwal pemeliharaan yang ditugaskan." />
                     </IsiKartu>
                 </Card>
             </div>
-
-            <CatatanDataContoh />
         </AuthenticatedLayout>
     );
 }

@@ -11,7 +11,7 @@ class Ruangan extends Model
     protected $table = 'ruangan';
     protected $primaryKey = 'id_ruangan';
 
-    protected $fillable = ['id_gedung', 'id_unit', 'id_sub_unit', 'lantai', 'nomor_ruangan', 'nama_ruangan'];
+    protected $fillable = ['id_gedung', 'id_unit', 'id_sub_unit', 'lantai', 'nomor_ruangan', 'kode_upb', 'unit_pemakai', 'nama_ruangan'];
 
     public function gedung()
     {

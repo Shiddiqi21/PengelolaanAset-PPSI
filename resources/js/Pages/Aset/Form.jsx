@@ -204,14 +204,29 @@ export default function Form({
             return payload;
         });
 
+        const opsiKirim = {
+            forceFormData: true,
+            onError: (errs) => {
+                const pesanPertama =
+                    Object.values(errs ?? {}).flat().find(Boolean) ||
+                    'Mohon lengkapi seluruh kolom wajib yang masih kosong atau tidak sesuai.';
+
+                window.dispatchEvent(
+                    new CustomEvent('sim-aset:toast', {
+                        detail: {
+                            tipe: 'bahaya',
+                            judul: 'Validasi Input Gagal',
+                            isi: pesanPertama,
+                        },
+                    }),
+                );
+            },
+        };
+
         if (edit) {
-            post(route('aset.update', aset.id_aset), {
-                forceFormData: true,
-            });
+            post(route('aset.update', aset.id_aset), opsiKirim);
         } else {
-            post(route('aset.store'), {
-                forceFormData: true,
-            });
+            post(route('aset.store'), opsiKirim);
         }
     };
 
@@ -224,10 +239,14 @@ export default function Form({
                     breadcrumb={['FTI', 'Master aset']}
                     judul="Edit aset"
                     deskripsi={`Perbarui data ${aset.kode_aset} tanpa mengubah riwayat inventaris.`}
-                />
+                >
+                    <TombolLink href={route('aset.show', aset.id_aset)} varian="sekunder">
+                        ← Kembali
+                    </TombolLink>
+                </PageHeader>
 
                 <div className="grid gap-6 lg:grid-cols-3">
-                    <form onSubmit={kirim} className="space-y-6 lg:col-span-2">
+                    <form onSubmit={kirim} noValidate className="space-y-6 lg:col-span-2">
                         <Card judul="Aset yang diperbarui">
                             <IsiKartu>
                                 <div className="flex flex-wrap items-center gap-5">
@@ -368,6 +387,8 @@ export default function Form({
                                     >
                                         <option value="aktif">Aktif</option>
                                         <option value="dalam_perbaikan">Dalam pemeliharaan / perbaikan</option>
+                                        <option value="disimpan_gudang">Disimpan di Gudang Fakultas</option>
+                                        <option value="dilelang">Dilelang</option>
                                         <option value="dimutasi">Dimutasi</option>
                                         <option value="dihapus">Dihapus</option>
                                     </KotakSelect>
@@ -551,10 +572,14 @@ export default function Form({
                 breadcrumb={['FTI', 'Master aset']}
                 judul="Tambah aset"
                 deskripsi="Catat inventaris baru berdasarkan dokumen perolehan yang sah."
-            />
+            >
+                <TombolLink href={route('aset.index')} varian="sekunder">
+                    ← Kembali
+                </TombolLink>
+            </PageHeader>
 
             <div className="grid gap-6 lg:grid-cols-3">
-                <form onSubmit={kirim} className="space-y-6 lg:col-span-2">
+                <form onSubmit={kirim} noValidate className="space-y-6 lg:col-span-2">
                     <Card judul="Identitas aset" deskripsi="Tanda * menunjukkan isian wajib">
                         <IsiKartu>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -597,23 +622,19 @@ export default function Form({
                                 <KotakInput
                                     id="merek_tipe"
                                     label="Merek / tipe"
-                                    wajib
                                     value={data.merek_tipe}
                                     onChange={(e) => setData('merek_tipe', e.target.value)}
-                                    placeholder="Merek / Tipe Aset"
+                                    placeholder="Merek / Tipe Aset (opsional)"
                                     error={errors.merek_tipe}
-                                    required
                                 />
 
                                 <KotakInput
                                     id="nomor_seri"
                                     label="Nomor seri"
-                                    wajib
                                     value={data.nomor_seri}
                                     onChange={(e) => setData('nomor_seri', e.target.value)}
-                                    placeholder="Contoh EPL000X"
+                                    placeholder="Contoh EPL000X (opsional)"
                                     error={errors.nomor_seri}
-                                    required
                                 />
 
                                 <KotakSelect

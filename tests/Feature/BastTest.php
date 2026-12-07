@@ -229,12 +229,7 @@ class BastTest extends TestCase
 
         $bast->refresh();
         $this->assertEquals('selesai', $bast->status);
-        $this->assertEquals(BeritaAcara::TTD_TERVERIFIKASI, $bast->status_tanda_tangan);
         $this->assertNotNull($bast->id_dokumen);
-        $this->assertNotNull($bast->waktu_verifikasi_ttd);
-
-        // Pengajuan terkait otomatis berubah status menjadi 'selesai' saat scan BAST bertanda tangan diunggah
-        $this->assertEquals('selesai', $penerimaan->pengajuan->fresh()->status);
 
         $dokumen = Dokumen::find($bast->id_dokumen);
         $this->assertNotNull($dokumen);
@@ -328,257 +323,346 @@ class BastTest extends TestCase
         $response->assertRedirect(route('bast.index'));
     }
 
-    private function fileGambarFake(string $nama = 'foto_kondisi.png'): UploadedFile
+    public function test_bast_fleksibel_wadek2_ke_kadep_hibah_ke_wadek2_dan_transfer_keluar_fti(): void
     {
-        $pngBytes = base64_decode(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+X3cAAAAASUVORK5CYII='
-        );
-
-        return UploadedFile::fake()->createWithContent($nama, $pngBytes);
-    }
-
-    public function test_keempat_template_pdf_bast_resmi_fti_unand_dapat_disusun_dan_dicetak(): void
-    {
-        Storage::fake('public');
-
         $operator = $this->akun(PeranNama::OPERATOR);
-        $bastService = app(\App\Services\BastService::class);
 
-        $kasus = [
-            [
-                'jenis' => BeritaAcara::JENIS_DISTRIBUSI_INTERNAL,
-                'view' => 'pdf.bast.distribusi_internal',
-                'wajib_muncul' => ['Jenis BM UNAND', 'Merk/Type', 'Tahun Pembuatan', 'Tahun Perolehan', 'Nilai (Rp)', 'Fakultas Teknologi Informasi'],
-                'p1' => 'Husnil Kamil, M.T.',
-                'p1_jabatan' => 'Wakil Dekan II FTI UNAND',
-                'p1_nip' => '198201182008121002',
-                'p2' => 'Dr. Ketua Departemen SI',
-                'p2_jabatan' => 'Ketua Departemen Sistem Informasi',
-                'p2_nip' => '197905102005011001',
-            ],
-            [
-                'jenis' => BeritaAcara::JENIS_SERAH_TERIMA_ANTAR_UNIT,
-                'view' => 'pdf.bast.serah_terima_antar_unit',
-                'wajib_muncul' => ['Pasal 1', 'Pasal 2', 'Kode Barang', 'NUP', 'Nilai Perolehan', 'Meterai Rp10.000'],
-                'p1' => 'Dr. Ahmad Syafruddin Indrapriyatna, M.T.',
-                'p1_jabatan' => 'Dekan FTI UNAND',
-                'p1_nip' => '196608121993031002',
-                'p2' => 'Dekan Fakultas Teknik',
-                'p2_jabatan' => 'Dekan Fakultas Teknik Universitas Andalas',
-                'p2_nip' => '197001011998021001',
-            ],
-            [
-                'jenis' => BeritaAcara::JENIS_TRANSFER_KELUAR_MASUK,
-                'view' => 'pdf.bast.transfer_keluar_masuk',
-                'wajib_muncul' => ['Transfer Keluar', 'Transfer Masuk', 'Universitas Andalas', 'LAMPIRAN BERITA ACARA'],
-                'p1' => 'Dr. Ahmad Syafruddin Indrapriyatna, M.T.',
-                'p1_jabatan' => 'Dekan FTI UNAND',
-                'p1_nip' => '196608121993031002',
-                'p2' => 'Kepala Perpustakaan UNAND',
-                'p2_jabatan' => 'Kepala UPT Perpustakaan Universitas Andalas',
-                'p2_nip' => '197203121999031002',
-            ],
-            [
-                'jenis' => BeritaAcara::JENIS_PENGEMBALIAN_PUSAT,
-                'view' => 'pdf.bast.pengembalian_pusat',
-                'wajib_muncul' => ['Lampiran I: Daftar Pengembalian Barang dan Foto Kondisi Fisik Barang', 'Dokumentasi Foto Kondisi Fisik Barang'],
-                'p1' => 'Husnil Kamil, M.T.',
-                'p1_jabatan' => 'Wakil Dekan II FTI UNAND',
-                'p1_nip' => '198201182008121002',
-                'p2' => 'Kasi Penatausahaan Aset UNAND',
-                'p2_jabatan' => 'Kasi Penatausahaan, Pendayagunaan & Pengendalian Aset UNAND',
-                'p2_nip' => '197504112002121003',
-            ],
-        ];
-
-        foreach ($kasus as $itemKasus) {
-            $payloadItem = [
-                'kode_aset' => '3.10.01.02.001',
-                'nup' => '12',
-                'nama_barang' => 'Komputer PC All-in-One ' . $itemKasus['jenis'],
-                'merek_tipe' => 'Lenovo ThinkCentre M90a',
-                'tahun_pembuatan' => '2024',
-                'tahun_perolehan' => '2024',
-                'tanggal_perolehan' => '2024-06-15',
-                'nilai_perolehan' => 14500000,
-                'jumlah' => 1,
-                'kondisi' => $itemKasus['jenis'] === BeritaAcara::JENIS_PENGEMBALIAN_PUSAT ? 'rusak_berat' : 'baik',
-            ];
-
-            if ($itemKasus['jenis'] === BeritaAcara::JENIS_PENGEMBALIAN_PUSAT) {
-                $payloadItem['foto_kondisi'] = $this->fileGambarFake('kondisi_rusak.png');
-            }
-
-            $res = $this->actingAs($operator)->post(route('bast.store'), [
-                'jenis_bast' => $itemKasus['jenis'],
-                'tanggal_bast' => '2026-12-01',
-                'pihak_pertama' => $itemKasus['p1'],
-                'pihak_pertama_jabatan' => $itemKasus['p1_jabatan'],
-                'pihak_pertama_nip' => $itemKasus['p1_nip'],
-                'pihak_kedua' => $itemKasus['p2'],
-                'pihak_kedua_jabatan' => $itemKasus['p2_jabatan'],
-                'pihak_kedua_nip' => $itemKasus['p2_nip'],
-                'keterangan' => 'Pengujian template resmi ' . $itemKasus['jenis'],
-                'items' => [$payloadItem],
-            ]);
-
-            $res->assertRedirect(route('bast.index'));
-
-            $bast = BeritaAcara::query()->where('jenis_bast', $itemKasus['jenis'])->latest('id_bast')->first();
-            $this->assertNotNull($bast);
-            $this->assertEquals($itemKasus['p1_jabatan'], $bast->pihak_pertama_jabatan);
-            $this->assertEquals($itemKasus['p1_nip'], $bast->pihak_pertama_nip);
-            $this->assertEquals($itemKasus['p2_jabatan'], $bast->pihak_kedua_jabatan);
-            $this->assertEquals($itemKasus['p2_nip'], $bast->pihak_kedua_nip);
-            $this->assertEquals(BeritaAcara::TTD_BELUM_DIUNGGAH, $bast->status_tanda_tangan);
-
-            if ($itemKasus['jenis'] === BeritaAcara::JENIS_PENGEMBALIAN_PUSAT) {
-                $pathFoto = $bast->items->first()->foto_kondisi_path;
-                $this->assertNotNull($pathFoto);
-                Storage::disk('public')->assertExists($pathFoto);
-            }
-
-            // Pastikan view yang dipakai benar & konten wajib muncul di HTML template
-            $this->assertEquals($itemKasus['view'], $bastService->viewPdfUntukJenis($bast->jenis_bast));
-            $html = view($itemKasus['view'], $bastService->siapkanDataPdf($bast))->render();
-            foreach ($itemKasus['wajib_muncul'] as $teksWajib) {
-                $this->assertStringContainsString($teksWajib, $html);
-            }
-            $this->assertStringContainsString($itemKasus['p1_nip'], $html);
-            $this->assertStringContainsString($itemKasus['p2_nip'], $html);
-            $this->assertStringNotContainsString('Tanda Tangan Elektronik', $html);
-            $this->assertStringNotContainsString('Ditandatangani secara elektronik', $html);
-
-            // Pastikan endpoint cetak PDF menghasilkan application/pdf
-            $pdfRes = $this->actingAs($operator)->get(route('bast.pdf', $bast->id_bast));
-            $pdfRes->assertOk();
-            $this->assertStringContainsString('application/pdf', $pdfRes->headers->get('Content-Type'));
-        }
-    }
-
-    public function test_kasi_aset_dapat_memverifikasi_tanda_tangan_bast_dan_meminta_unggah_ulang(): void
-    {
-        Storage::fake('public');
-
-        $operator = $this->akun(PeranNama::OPERATOR);
-        $kasiAset = $this->akun(PeranNama::KASI_ASET);
-        $pegawai = $this->akun(PeranNama::PEGAWAI);
-
-        // 1. Operator menyusun BAST Distribusi Internal
+        // 1. Format 1: BAST Wadek II -> Ketua Departemen (seperti BAST Wadek ke Kadep.pdf)
         $this->actingAs($operator)->post(route('bast.store'), [
-            'jenis_bast' => BeritaAcara::JENIS_DISTRIBUSI_INTERNAL,
-            'tanggal_bast' => '2026-12-02',
+            'nomor_bast' => '32/UN16.15.WDII/PL.15/2026',
+            'jenis_bast' => 'penerimaan',
+            'format_template' => 'serah_terima',
+            'judul_bast' => 'BERITA ACARA SERAH TERIMA (BAST)',
+            'tanggal_bast' => '2026-07-01',
             'pihak_pertama' => 'Husnil Kamil, M.T.',
-            'pihak_pertama_jabatan' => 'Wakil Dekan II FTI UNAND',
             'pihak_pertama_nip' => '198201182008121002',
-            'pihak_kedua' => 'Ketua Departemen Teknik Komputer',
+            'pihak_pertama_jabatan' => 'Wakil Dekan II',
+            'pihak_pertama_unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+            'pihak_pertama_selaku' => 'Penanggung Jawab Barang Milik UNAND',
+            'pihak_kedua' => 'Dr. Eng Tati Erlina',
+            'pihak_kedua_nip' => '197804142002122003',
             'pihak_kedua_jabatan' => 'Ketua Departemen Teknik Komputer',
-            'pihak_kedua_nip' => '198001012006041001',
+            'pihak_kedua_unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+            'pihak_kedua_selaku' => 'Pemegang/Pengguna Barang Milik UNAND',
+            'tampilkan_mengetahui' => false,
             'items' => [
                 [
-                    'nama_barang' => 'Proyektor Epson EB-X500',
-                    'merek_tipe' => 'Epson EB-X500',
+                    'nama_barang' => 'Laptop',
+                    'spesifikasi' => 'Macbook Air M5 13" 16gb/512gb Starlight',
                     'tahun_pembuatan' => '2026',
-                    'tahun_perolehan' => '2026',
-                    'nilai_perolehan' => 7800000,
-                    'jumlah' => 1,
-                    'kondisi' => 'baik',
-                ],
-            ],
-        ])->assertRedirect(route('bast.index'));
-
-        $bast = BeritaAcara::query()->latest('id_bast')->first();
-        $this->assertEquals(BeritaAcara::TTD_BELUM_DIUNGGAH, $bast->status_tanda_tangan);
-
-        // 2. Kasi Aset dapat mengakses halaman BAST & PDF, tetapi Pegawai tetap ditolak (403)
-        $this->actingAs($kasiAset)->get(route('bast.index'))->assertOk();
-        $this->actingAs($kasiAset)->get(route('bast.pdf', $bast->id_bast))->assertOk();
-        $this->actingAs($pegawai)->post(route('bast.verifikasi-ttd', $bast->id_bast), [
-            'keputusan' => BeritaAcara::TTD_TERVERIFIKASI,
-        ])->assertForbidden();
-
-        // 3. Operator unggah scan bukti TTD (gambar PNG) -> langsung otomatis Terarsip (Sah) / terverifikasi
-        $scanAwal = $this->fileGambarFake('scan_bast_ttd.png');
-        $this->actingAs($operator)->post(route('bast.arsipkan', $bast->id_bast), [
-            'file_bast' => $scanAwal,
-            'catatan_arsip' => 'Scan tahap pertama',
-        ])->assertRedirect(route('bast.index'));
-
-        $bast->refresh();
-        $this->assertEquals(BeritaAcara::TTD_TERVERIFIKASI, $bast->status_tanda_tangan);
-        $this->assertEquals($operator->id_pengguna, $bast->id_verifikator_ttd);
-        $this->assertNotNull($bast->waktu_verifikasi_ttd);
-
-        // 4. Endpoint verifikasi tetap mendukung perubahan status bila dipanggil langsung
-        $this->actingAs($kasiAset)->post(route('bast.verifikasi-ttd', $bast->id_bast), [
-            'keputusan' => BeritaAcara::TTD_PERLU_UNGGAH_ULANG,
-            'catatan_verifikasi_ttd' => 'Tanda tangan Pihak Kedua belum terbaca jelas.',
-        ])->assertRedirect(route('bast.index'));
-
-        $bast->refresh();
-        $this->assertEquals(BeritaAcara::TTD_PERLU_UNGGAH_ULANG, $bast->status_tanda_tangan);
-        $this->assertEquals($kasiAset->id_pengguna, $bast->id_verifikator_ttd);
-        $this->assertEquals('Tanda tangan Pihak Kedua belum terbaca jelas.', $bast->catatan_verifikasi_ttd);
-
-        // 5. Operator mengunggah ulang scan PDF yang jelas -> langsung kembali terverifikasi (sah)
-        $scanRevisi = UploadedFile::fake()->create('scan_bast_ttd_jelas.pdf', 400, 'application/pdf');
-        $this->actingAs($operator)->post(route('bast.arsipkan', $bast->id_bast), [
-            'file_bast' => $scanRevisi,
-            'catatan_arsip' => 'Scan ulang resolusi tinggi',
-        ])->assertRedirect(route('bast.index'));
-
-        $bast->refresh();
-        $this->assertEquals(BeritaAcara::TTD_TERVERIFIKASI, $bast->status_tanda_tangan);
-        $this->assertEquals($operator->id_pengguna, $bast->id_verifikator_ttd);
-        $this->assertNotNull($bast->waktu_verifikasi_ttd);
-    }
-
-    public function test_operator_dan_kasi_aset_dapat_mengunduh_bast_format_word(): void
-    {
-        $operator = $this->akun(PeranNama::OPERATOR);
-        $kasiAset = $this->akun(PeranNama::KASI_ASET);
-        $pegawai = $this->akun(PeranNama::PEGAWAI);
-
-        $this->actingAs($operator)->post(route('bast.store'), [
-            'jenis_bast' => BeritaAcara::JENIS_DISTRIBUSI_INTERNAL,
-            'tanggal_bast' => '2026-12-03',
-            'pihak_pertama' => 'Husnil Kamil, M.T.',
-            'pihak_pertama_jabatan' => 'Wakil Dekan II Bidang Umum dan Keuangan FTI Universitas Andalas',
-            'pihak_pertama_nip' => '198201182008121002',
-            'pihak_kedua' => 'Dr. Ketua Departemen SI',
-            'pihak_kedua_jabatan' => 'Ketua Departemen Sistem Informasi FTI Universitas Andalas',
-            'pihak_kedua_nip' => '197905102005011001',
-            'items' => [
-                [
-                    'nama_barang' => 'Laptop Lenovo ThinkPad X1',
-                    'merek_tipe' => 'ThinkPad X1 Carbon',
-                    'tahun_pembuatan' => '2025',
                     'tahun_perolehan' => '2026',
                     'nilai_perolehan' => 24500000,
                     'jumlah' => 1,
+                    'kondisi' => 'Baik dan Lengkap',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bastWadek = BeritaAcara::where('nomor_bast', '32/UN16.15.WDII/PL.15/2026')->firstOrFail();
+        $this->assertEquals('Husnil Kamil, M.T.', $bastWadek->pihak_pertama);
+        $this->assertEquals('Dr. Eng Tati Erlina', $bastWadek->pihak_kedua);
+        $this->assertFalse($bastWadek->tampilkan_mengetahui);
+        $this->assertEquals('2026', $bastWadek->items->first()->tahun_pembuatan);
+        $this->actingAs($operator)->get(route('bast.pdf', $bastWadek->id_bast))->assertOk();
+
+        // 2. Format 1 (Arah Terbalik): Barang Hibah Masuk -> Penerimanya Wakil Dekan II
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'jenis_bast' => 'hibah',
+            'format_template' => 'serah_terima',
+            'judul_bast' => 'BERITA ACARA SERAH TERIMA BARANG HIBAH',
+            'tanggal_bast' => '2026-08-10',
+            'pihak_pertama' => 'Ir. Hendra Pratama (Ketua Ikatan Alumni FTI)',
+            'pihak_pertama_jabatan' => 'Pemberi Hibah',
+            'pihak_pertama_unit' => 'Ikatan Alumni FTI Universitas Andalas',
+            'pihak_pertama_selaku' => 'Pihak Pemberi Barang Hibah',
+            'pihak_kedua' => 'Husnil Kamil, M.T.',
+            'pihak_kedua_nip' => '198201182008121002',
+            'pihak_kedua_jabatan' => 'Wakil Dekan II',
+            'pihak_kedua_unit' => 'Fakultas Teknologi Informasi Universitas Andalas',
+            'pihak_kedua_selaku' => 'Penanggung Jawab Barang Milik UNAND (Penerima Hibah)',
+            'items' => [
+                [
+                    'nama_barang' => 'Smart TV 65 Inch',
+                    'spesifikasi' => '4K UHD Display',
+                    'tahun_pembuatan' => '2026',
+                    'tahun_perolehan' => '2026',
+                    'jumlah' => 2,
                     'kondisi' => 'baik',
                 ],
             ],
         ])->assertRedirect(route('bast.index'));
 
-        $bast = BeritaAcara::query()->latest('id_bast')->first();
+        $bastHibah = BeritaAcara::where('jenis_bast', 'hibah')->latest('id_bast')->firstOrFail();
+        $this->assertEquals('Husnil Kamil, M.T.', $bastHibah->pihak_kedua);
+        $this->actingAs($operator)->get(route('bast.pdf', $bastHibah->id_bast))->assertOk();
 
-        // Operator dapat mengunduh file Word (.doc) dengan header & isi kompatibel Microsoft Word
-        $resOperator = $this->actingAs($operator)->get(route('arsip-bast.word', $bast->id_bast));
-        $resOperator->assertOk();
-        $this->assertStringContainsString('application/msword', (string) $resOperator->headers->get('Content-Type'));
-        $this->assertStringContainsString('attachment; filename="BAST_', (string) $resOperator->headers->get('Content-Disposition'));
-        $this->assertStringContainsString('.doc"', (string) $resOperator->headers->get('Content-Disposition'));
+        // 3. Format 2: Transfer Keluar FTI ke Luar FTI (seperti BAST Barang FTI Ke Luar FTI.pdf)
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => '1069/UN16.15.D/PL.9/2026',
+            'jenis_bast' => 'transfer_keluar',
+            'format_template' => 'transfer_keluar',
+            'judul_bast' => 'BERITA ACARA TRANSFER KELUAR – TRANSFER MASUK BARANG MILIK UNAND DARI FAKULTAS TEKNOLOGI INFORMASI KEPADA UPT PERPUSTAKAAN UNIVERSITAS ANDALAS',
+            'tanggal_bast' => '2026-10-20',
+            'pihak_pertama' => 'Dr. Eng. Lusi Susanti, S.T., M.Eng.',
+            'pihak_pertama_nip' => '197608152006042040',
+            'pihak_pertama_jabatan' => 'Dekan Fakultas Teknologi Informasi',
+            'pihak_pertama_unit' => 'Fakultas Teknologi Informasi',
+            'pihak_pertama_selaku' => 'Penanggung Jawab Barang Milik UNAND pada Unit Kerja Fakultas Teknologi Informasi',
+            'pihak_kedua' => 'Yori Yuliandra, Ph.D.',
+            'pihak_kedua_nip' => '198507142012121002',
+            'pihak_kedua_jabatan' => 'Kepala UPT Perpustakaan',
+            'pihak_kedua_unit' => 'UPT Perpustakaan Universitas Andalas',
+            'pihak_kedua_selaku' => 'Pengelola Barang Milik UNAND',
+            'items' => [
+                [
+                    'kode_aset' => '3050201009',
+                    'nomor_seri' => '64',
+                    'nama_barang' => 'Meja Komputer',
+                    'spesifikasi' => 'Meja Kayu Custom 80x60x120',
+                    'tahun_perolehan' => '17-05-2022',
+                    'nilai_perolehan' => 1637250,
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
 
-        $isiWord = $resOperator->getContent();
-        $this->assertStringContainsString('xmlns:w="urn:schemas-microsoft-com:office:word"', $isiWord);
-        $this->assertStringContainsString('Times New Roman', $isiWord);
-        $this->assertStringContainsString('Laptop Lenovo ThinkPad X1', $isiWord);
-        $this->assertStringContainsString('sekretariat@it.unand.ac.id', $isiWord);
-        $this->assertStringContainsString('data:image/jpeg;base64,', $isiWord);
+        $bastTransfer = BeritaAcara::where('nomor_bast', '1069/UN16.15.D/PL.9/2026')->firstOrFail();
+        $this->assertEquals('transfer_keluar', $bastTransfer->format_template);
+        $this->actingAs($operator)->get(route('bast.pdf', $bastTransfer->id_bast))->assertOk();
+    }
 
-        // Kasi Aset juga dapat mengunduh file Word, sedangkan Pegawai ditolak (403)
-        $this->actingAs($kasiAset)->get(route('arsip-bast.word', $bast->id_bast))->assertOk();
-        $this->actingAs($pegawai)->get(route('arsip-bast.word', $bast->id_bast))->assertForbidden();
+    public function test_operator_dapat_edit_dan_hapus_draft_bast(): void
+    {
+        $operator = $this->akun(PeranNama::OPERATOR);
+
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => 'BAST-2026-EDIT-01',
+            'jenis_bast' => 'manual',
+            'judul_bast' => 'BERITA ACARA AWAL',
+            'tanggal_bast' => '2026-12-01',
+            'pihak_pertama' => 'Husnil Kamil, M.T.',
+            'pihak_kedua' => 'Dr. Ahmad',
+            'items' => [
+                [
+                    'nama_barang' => 'Proyektor Epson',
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-EDIT-01')->firstOrFail();
+
+        // Edit draf dengan nomor_bast yang sama + ubah rincian & daftar barang
+        $this->actingAs($operator)->put(route('bast.update', $bast->id_bast), [
+            'nomor_bast' => 'BAST-2026-EDIT-01',
+            'jenis_bast' => 'pengembalian',
+            'judul_bast' => 'BERITA ACARA REVISI',
+            'tanggal_bast' => '2026-12-04',
+            'pihak_pertama' => 'Dr. Ahmad',
+            'pihak_kedua' => 'Husnil Kamil, M.T.',
+            'keterangan' => 'Revisi arah serah terima',
+            'items' => [
+                [
+                    'nama_barang' => 'Proyektor Epson EB-X51',
+                    'jumlah' => 2,
+                    'kondisi' => 'kurang_baik',
+                ],
+                [
+                    'nama_barang' => 'Kabel HDMI 5m',
+                    'jumlah' => 2,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'))
+            ->assertSessionHas('status');
+
+        $bast->refresh();
+        $this->assertEquals('pengembalian', $bast->jenis_bast);
+        $this->assertEquals('BERITA ACARA REVISI', $bast->judul_bast);
+        $this->assertEquals('Dr. Ahmad', $bast->pihak_pertama);
+        $this->assertEquals('Husnil Kamil, M.T.', $bast->pihak_kedua);
+        $this->assertCount(2, $bast->items);
+        $this->assertEquals('Proyektor Epson EB-X51', $bast->items->first()->nama_barang);
+
+        // Hapus draf BAST
+        $this->actingAs($operator)->delete(route('bast.destroy', $bast->id_bast))
+            ->assertRedirect(route('bast.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('berita_acara', ['id_bast' => $bast->id_bast]);
+        $this->assertDatabaseMissing('berita_acara_item', ['id_bast' => $bast->id_bast]);
+    }
+
+    public function test_bast_yang_sudah_diarsipkan_tidak_dapat_diedit_atau_dihapus(): void
+    {
+        Storage::fake('public');
+        $operator = $this->akun(PeranNama::OPERATOR);
+
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => 'BAST-2026-LOCK-01',
+            'jenis_bast' => 'manual',
+            'tanggal_bast' => '2026-12-04',
+            'pihak_pertama' => 'Husnil Kamil, M.T.',
+            'pihak_kedua' => 'Riki Basra, A.Md',
+            'items' => [
+                [
+                    'nama_barang' => 'Laptop Dell',
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-LOCK-01')->firstOrFail();
+
+        // Finalisasi arsip -> status menjadi 'selesai'
+        $scanFile = UploadedFile::fake()->create('bast_final.pdf', 200, 'application/pdf');
+        $this->actingAs($operator)->post(route('bast.arsipkan', $bast->id_bast), [
+            'file_bast' => $scanFile,
+        ])->assertRedirect(route('bast.index'));
+
+        $bast->refresh();
+        $this->assertEquals('selesai', $bast->status);
+
+        // Coba edit -> ditolak
+        $this->actingAs($operator)->put(route('bast.update', $bast->id_bast), [
+            'nomor_bast' => 'BAST-2026-LOCK-01',
+            'jenis_bast' => 'manual',
+            'tanggal_bast' => '2026-12-04',
+            'pihak_pertama' => 'Nama Diubah',
+            'pihak_kedua' => 'Riki Basra, A.Md',
+            'items' => [
+                [
+                    'nama_barang' => 'Laptop Diubah',
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'))
+            ->assertSessionHas('error');
+
+        $bast->refresh();
+        $this->assertEquals('Husnil Kamil, M.T.', $bast->pihak_pertama);
+
+        // Coba hapus -> ditolak
+        $this->actingAs($operator)->delete(route('bast.destroy', $bast->id_bast))
+            ->assertRedirect(route('bast.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('berita_acara', ['id_bast' => $bast->id_bast]);
+    }
+
+    public function test_halaman_bast_menyediakan_daftar_master_aset_untuk_autofill_dan_mendukung_campuran_manual(): void
+    {
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $kategori = KategoriAset::query()->firstOrCreate(
+            ['kode_kategori' => 'KAT-KOMP'],
+            ['nama_kategori' => 'Peralatan Komputer', 'masa_manfaat_tahun' => 4]
+        );
+
+        $asetJsonMeta = Aset::query()->create([
+            'id_kategori' => $kategori->id_kategori,
+            'kode_aset' => 'FTI-2024-0101',
+            'nama_barang' => 'Laptop ThinkPad X1 Carbon',
+            'merek_tipe' => 'Lenovo ThinkPad X1 Gen 11',
+            'nomor_seri' => 'SN-X1C-2024-88',
+            'spesifikasi' => json_encode([
+                'tanggal_perolehan' => '15 Agustus 2024',
+                'sumber_dana' => 'RKAT FTI 2024',
+                'catatan' => 'Intel Core i7, 16GB RAM, 1TB SSD',
+            ], JSON_UNESCAPED_UNICODE),
+            'tahun_perolehan' => 2024,
+            'harga_perolehan' => 23500000,
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+
+        $asetPlainSpek = Aset::query()->create([
+            'id_kategori' => $kategori->id_kategori,
+            'kode_aset' => 'FTI-2021-0042',
+            'nama_barang' => 'Proyektor Ruang Kuliah',
+            'merek_tipe' => 'Epson EB-X500',
+            'nomor_seri' => null,
+            'spesifikasi' => '3600 Lumens XGA',
+            'tahun_perolehan' => 2021,
+            'harga_perolehan' => 7500000,
+            'kondisi' => 'kurang_baik',
+            'status_aset' => 'aktif',
+        ]);
+
+        // 1. Pastikan GET /bast mengirim prop daftarAset lengkap dengan field auto-fill tanpa JSON mentah
+        $this->actingAs($operator)
+            ->get(route('bast.index'))
+            ->assertOk()
+            ->assertInertia(function ($page) use ($asetJsonMeta, $asetPlainSpek) {
+                $daftarAset = collect($page->toArray()['props']['daftarAset']);
+
+                $first = $daftarAset->firstWhere('id_aset', $asetJsonMeta->id_aset);
+                $this->assertNotNull($first);
+                $this->assertEquals('FTI-2024-0101', $first['kode_aset']);
+                $this->assertEquals('Laptop ThinkPad X1 Carbon', $first['nama_barang']);
+                $this->assertEquals('Lenovo ThinkPad X1 Gen 11', $first['merek_tipe']);
+                $this->assertStringContainsString('Lenovo ThinkPad X1 Gen 11', $first['spesifikasi']);
+                $this->assertStringContainsString('Intel Core i7', $first['spesifikasi']);
+                $this->assertStringNotContainsString('{', $first['spesifikasi']);
+                $this->assertEquals('SN-X1C-2024-88', $first['nomor_seri']);
+                $this->assertEquals('2024', $first['tahun_pembuatan']);
+                $this->assertEquals('15 Agustus 2024', $first['tahun_perolehan']);
+                $this->assertEquals(23500000, $first['nilai_perolehan']);
+                $this->assertEquals('baik', $first['kondisi']);
+
+                $second = $daftarAset->firstWhere('id_aset', $asetPlainSpek->id_aset);
+                $this->assertNotNull($second);
+                $this->assertEquals('', $second['nomor_seri']);
+                $this->assertEquals('2021', $second['tahun_pembuatan']);
+                $this->assertEquals('2021', $second['tahun_perolehan']);
+                $this->assertEquals('kurang_baik', $second['kondisi']);
+            });
+
+        // 2. Simpan draf BAST dengan 1 baris dari Master Aset (diedit manual) + 1 baris manual penuh (tanpa id_aset)
+        $this->actingAs($operator)->post(route('bast.store'), [
+            'nomor_bast' => 'BAST-2026-MIX-01',
+            'jenis_bast' => 'transfer_keluar',
+            'format_template' => 'transfer_keluar',
+            'tanggal_bast' => '2026-12-05',
+            'pihak_pertama' => 'Prof. Dr. Lusi Susanti, S.T., M.Eng.',
+            'pihak_kedua' => 'Kepala UPT Perpustakaan UNAND',
+            'items' => [
+                [
+                    'id_aset' => $asetJsonMeta->id_aset,
+                    'kode_aset' => $asetJsonMeta->kode_aset,
+                    'nama_barang' => $asetJsonMeta->nama_barang,
+                    'spesifikasi' => 'Lenovo ThinkPad X1 Gen 11 (sudah disesuaikan manual)',
+                    'nomor_seri' => 'SN-X1C-2024-88',
+                    'tahun_pembuatan' => '2024',
+                    'tahun_perolehan' => '15 Agustus 2024',
+                    'nilai_perolehan' => 23500000,
+                    'jumlah' => 1,
+                    'kondisi' => 'baik',
+                ],
+                [
+                    'id_aset' => null,
+                    'kode_aset' => 'EXT-2026-0009',
+                    'nama_barang' => 'Meja Baca Kayu (Transfer Masuk Manual)',
+                    'spesifikasi' => 'Kayu jati 120x60cm',
+                    'nomor_seri' => 'NUP-09',
+                    'tahun_pembuatan' => '2025',
+                    'tahun_perolehan' => '2025',
+                    'nilai_perolehan' => 1850000,
+                    'jumlah' => 2,
+                    'kondisi' => 'baik',
+                ],
+            ],
+        ])->assertRedirect(route('bast.index'));
+
+        $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-MIX-01')->with('items')->firstOrFail();
+        $this->assertCount(2, $bast->items);
+        $this->assertEquals($asetJsonMeta->id_aset, $bast->items[0]->id_aset);
+        $this->assertEquals('Lenovo ThinkPad X1 Gen 11 (sudah disesuaikan manual)', $bast->items[0]->spesifikasi);
+        $this->assertNull($bast->items[1]->id_aset);
+        $this->assertEquals('Meja Baca Kayu (Transfer Masuk Manual)', $bast->items[1]->nama_barang);
+        $this->assertEquals(2, $bast->items[1]->jumlah);
     }
 }

@@ -17,15 +17,40 @@ import { useState } from 'react';
  *
  * Menu ditentukan di app/Support/MenuPeran.php, bukan di file ini.
  */
+const formatLabelPeran = (nama) => {
+    if (!nama) return '';
+    if (nama === 'Pimpinan 1 (Dekan)') return 'Dekan';
+    if (nama === 'Pimpinan 2 (Wakil Dekan II)') return 'Wakil Dekan II';
+    return nama;
+};
+
 export default function AuthenticatedLayout({ children }) {
     const [menuTerbuka, setMenuTerbuka] = useState(false);
+    const [sidebarTerbuka, setSidebarTerbuka] = useState(() => {
+        if (typeof window === 'undefined') return true;
+        return window.localStorage.getItem('sim_aset_sidebar_open') !== 'false';
+    });
     const { auth, tanggal, peranAktif } = usePage().props;
 
+    const toggleSidebarDesktop = () => {
+        setSidebarTerbuka((sebelumnya) => {
+            const baru = !sebelumnya;
+            if (typeof window !== 'undefined') {
+                window.localStorage.setItem('sim_aset_sidebar_open', String(baru));
+            }
+            return baru;
+        });
+    };
+
     return (
-        <div className="min-h-screen bg-surface">
-            {/* Sidebar tetap untuk layar lebar */}
-            <div className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-[246px]">
-                <Sidebar />
+        <div className="min-h-screen overflow-x-clip bg-surface">
+            {/* Sidebar untuk layar lebar (dapat dibuka/ditutup) */}
+            <div
+                className={`hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-[246px] lg:transition-transform lg:duration-200 lg:ease-in-out ${
+                    sidebarTerbuka ? 'lg:translate-x-0' : 'lg:-translate-x-full'
+                }`}
+            >
+                <Sidebar onTutup={toggleSidebarDesktop} />
             </div>
 
             {/* Laci menu untuk layar kecil */}
@@ -50,31 +75,53 @@ export default function AuthenticatedLayout({ children }) {
                         leaveTo="-translate-x-full"
                     >
                         <DialogPanel className="fixed inset-y-0 left-0 flex w-[270px] max-w-[85vw]">
-                            <Sidebar onPilih={() => setMenuTerbuka(false)} />
+                            <Sidebar onPilih={() => setMenuTerbuka(false)} onTutup={() => setMenuTerbuka(false)} />
                         </DialogPanel>
                     </TransitionChild>
                 </Dialog>
             </Transition>
 
-            <div className="lg:pl-[246px]">
+            <div className={`transition-[padding] duration-200 ease-in-out ${sidebarTerbuka ? 'lg:pl-[246px]' : 'lg:pl-0'}`}>
                 <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-line bg-white px-4 sm:px-8">
                     <div className="flex items-center gap-3">
+                        {/* Tombol buka menu untuk layar kecil */}
                         <button
                             type="button"
                             onClick={() => setMenuTerbuka(true)}
                             className="-ml-2 rounded-lg p-2 text-ink-600 hover:bg-surface lg:hidden"
+                            title="Buka menu"
                         >
                             <span className="sr-only">Buka menu</span>
                             <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                             </svg>
                         </button>
+
+                        {/* Tombol buka/tutup sidebar untuk layar lebar */}
+                        <button
+                            type="button"
+                            onClick={toggleSidebarDesktop}
+                            className="hidden -ml-2 rounded-lg p-2 text-ink-600 transition hover:bg-surface hover:text-ink-900 lg:inline-flex"
+                            title={sidebarTerbuka ? 'Tutup sidebar' : 'Buka sidebar'}
+                            aria-label={sidebarTerbuka ? 'Tutup sidebar' : 'Buka sidebar'}
+                        >
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="16" rx="2" />
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 4v16" />
+                                {sidebarTerbuka ? (
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="m15 10-2 2 2 2" />
+                                ) : (
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="m13 10 2 2-2 2" />
+                                )}
+                            </svg>
+                        </button>
+
                         <p className="text-sm text-ink-600">
                             <span>Portal aset</span>
                             {peranAktif && (
                                 <>
                                     <span className="mx-2 text-ink-400">/</span>
-                                    <span>{peranAktif}</span>
+                                    <span>{formatLabelPeran(peranAktif)}</span>
                                 </>
                             )}
                         </p>
@@ -86,7 +133,7 @@ export default function AuthenticatedLayout({ children }) {
                                 <span className="block">
                                     <span className="block text-sm font-semibold text-ink-900">{auth.user.nama_lengkap}</span>
                                     <span className="block text-xs text-ink-500">
-                                        {auth.user.peran_label} • {tanggal}
+                                        {formatLabelPeran(auth.user.peran || auth.user.peran_label)} • {tanggal}
                                     </span>
                                 </span>
                                 <svg className="h-4 w-4 text-ink-500" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -115,12 +162,12 @@ export default function AuthenticatedLayout({ children }) {
     );
 }
 
-function Sidebar({ onPilih }) {
+function Sidebar({ onPilih, onTutup }) {
     const { menu = [] } = usePage().props;
 
     return (
         <div className="flex w-full flex-col border-r border-line bg-white">
-            <div className="px-[22px] pb-1 pt-7">
+            <div className="flex items-start justify-between gap-2 px-[22px] pb-1 pt-7">
                 <div className="flex items-center gap-2.5">
                     <ApplicationLogo className="h-9 w-9 shrink-0" />
                     <div>
@@ -128,6 +175,19 @@ function Sidebar({ onPilih }) {
                         <p className="mt-1 text-[10px] uppercase tracking-wide text-ink-500">Universitas Andalas</p>
                     </div>
                 </div>
+                {onTutup && (
+                    <button
+                        type="button"
+                        onClick={onTutup}
+                        className="-mr-1.5 -mt-1 rounded-lg p-1.5 text-ink-400 transition hover:bg-surface hover:text-ink-700"
+                        title="Tutup sidebar"
+                        aria-label="Tutup sidebar"
+                    >
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                        </svg>
+                    </button>
+                )}
             </div>
 
             <div className="px-[22px] pt-6">
@@ -141,7 +201,7 @@ function Sidebar({ onPilih }) {
                     <div key={kelompok.peran} className={index > 0 ? 'border-t border-line pt-5' : ''}>
                         <div className="flex items-center justify-between gap-2 px-[10px] pb-2">
                             <p className="text-[11px] font-bold uppercase tracking-wider text-ink-900">
-                                {kelompok.peran.replace('/', ' / ')}
+                                {formatLabelPeran(kelompok.peran).replace('/', ' / ')}
                             </p>
                             {menu.length > 1 && kelompok.aktif && (
                                 <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-600">
@@ -180,6 +240,44 @@ function Sidebar({ onPilih }) {
                         </div>
                     </div>
                 ))}
+
+                {!menu.some((k) => k.peran === 'Pegawai/Dosen') && (
+                    <div className="border-t border-line pt-5">
+                        <div className="flex items-center justify-between gap-2 px-[10px] pb-2">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-ink-900">
+                                Aset Pribadi
+                            </p>
+                        </div>
+                        <ul className="space-y-0.5">
+                            <li>
+                                <Link
+                                    href={route('pegawai.dashboard')}
+                                    onClick={onPilih}
+                                    className={`block rounded-lg px-[10px] py-1.5 text-sm transition ${
+                                        route().current('pegawai.dashboard')
+                                            ? 'bg-brand-50 font-semibold text-brand-600'
+                                            : 'text-ink-600 hover:bg-surface hover:text-ink-900'
+                                    }`}
+                                >
+                                    Dashboard pribadi
+                                </Link>
+                            </li>
+                            <li>
+                                <Link
+                                    href={route('pegawai.aset')}
+                                    onClick={onPilih}
+                                    className={`block rounded-lg px-[10px] py-1.5 text-sm transition ${
+                                        route().current('pegawai.aset*')
+                                            ? 'bg-brand-50 font-semibold text-brand-600'
+                                            : 'text-ink-600 hover:bg-surface hover:text-ink-900'
+                                    }`}
+                                >
+                                    Aset tanggung jawab pribadi
+                                </Link>
+                            </li>
+                        </ul>
+                    </div>
+                )}
             </nav>
 
             <div className="space-y-2 border-t border-line px-[22px] py-5 text-sm">

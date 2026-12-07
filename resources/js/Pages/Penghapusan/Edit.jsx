@@ -120,16 +120,21 @@ export default function Edit({
         const listError = [];
 
         if (!data.perihal || !data.perihal.trim()) {
-            listError.push('Perihal pengembalian aset wajib diisi.');
+            listError.push('Perihal usulan penghapusan wajib diisi.');
         }
         if (!data.dasar_usulan) {
-            listError.push('Dasar pengembalian aset wajib dipilih.');
+            listError.push('Dasar usulan penghapusan wajib dipilih.');
         }
         if (!data.alasan_penghapusan || !data.alasan_penghapusan.trim()) {
             listError.push('Alasan dan penjelasan kondisi aset wajib diisi.');
         }
         if (!data.selected_assets || data.selected_assets.length === 0) {
             listError.push('Minimal harus memilih 1 aset unit yang akan diusulkan untuk dihapuskan.');
+        }
+
+        const totalBerkas = dokumenAktif.length + data.lampiran.length;
+        if (tipeAksi === 'diajukan' && totalBerkas < 1) {
+            listError.push('Minimal 1 berkas foto fisik atau surat usulan penghapusan wajib dilampirkan sebelum mengirim usulan.');
         }
 
         return listError;
@@ -171,22 +176,22 @@ export default function Edit({
 
     return (
         <AuthenticatedLayout>
-            <Head title={`Edit Pengembalian Aset ${pengajuan.nomor_pengajuan}`} />
+            <Head title={`Edit Usulan Pengembalian Aset ${pengajuan.nomor_pengajuan}`} />
 
             <PageHeader
                 breadcrumb={['FTI', 'Daftar pengajuan', pengajuan.nomor_pengajuan, 'Edit']}
-                judul={`Edit pengembalian aset (${pengajuan.nomor_pengajuan})`}
-                deskripsi="Perbaiki daftar barang rusak/tidak terpakai yang dikembalikan ke Fakultas, penjelasan kondisi fisik, atau berkas pendukung."
+                judul={`Edit usulan pengembalian aset (${pengajuan.nomor_pengajuan})`}
+                deskripsi="Perbaiki daftar aset, penjelasan kondisi fisik, atau berkas pendukung usulan sebelum dikirim ke Dekan."
             />
 
             {/* Kotak Catatan Revisi jika is_revisi */}
             {pengajuan.is_revisi && (
-                <div className="mb-6 rounded-kartu border border-warn-700/20 bg-warn-50 p-4">
-                    <p className="text-sm font-bold text-warn-800">
+                <div className="mb-6 rounded-kartu border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-sm font-bold text-amber-900">
                         Catatan Pengembalian / Perbaikan dari Pemeriksa:
                     </p>
-                    <p className="mt-1 whitespace-pre-wrap text-xs text-ink-800">
-                        {pengajuan.catatan_revisi_terakhir || 'Silakan lengkapi berkas foto fisik dan alasan kerusakan aset.'}
+                    <p className="mt-1 whitespace-pre-wrap text-xs text-ink-900">
+                        {pengajuan.catatan_revisi_terakhir || 'Silakan lengkapi berkas foto fisik dan alasan kondisi aset.'}
                     </p>
                 </div>
             )}
@@ -195,7 +200,7 @@ export default function Edit({
             {daftarError.length > 0 && (
                 <div ref={bannerErrorRef} className="mb-6">
                     <Alert nada="bahaya">
-                        <p className="font-semibold">Data pengembalian aset belum lengkap:</p>
+                        <p className="font-semibold">Data usulan penghapusan belum lengkap:</p>
                         <ul className="mt-2 list-inside list-disc space-y-1 text-xs">
                             {daftarError.map((err, i) => (
                                 <li key={i}>{err}</li>
@@ -229,20 +234,20 @@ export default function Edit({
                     >
                         <IsiKartu className="space-y-4">
                             <Field
-                                label="Perihal pengembalian aset"
+                                label="Perihal usulan penghapusan"
                                 wajib
                                 error={errors.perihal}
                             >
                                 <TextInput
                                     value={data.perihal}
                                     onChange={(e) => setData('perihal', e.target.value)}
-                                    placeholder="Tuliskan perihal pengembalian aset..."
+                                    placeholder="Tuliskan perihal usulan..."
                                     className="w-full"
                                 />
                             </Field>
 
                             <Field
-                                label="Dasar pengembalian aset"
+                                label="Dasar usulan penghapusan"
                                 wajib
                                 error={errors.dasar_usulan}
                             >
@@ -368,7 +373,7 @@ export default function Edit({
                     >
                         <IsiKartu className="space-y-4">
                             <Field
-                                label="Alasan pengembalian & penjelasan kondisi fisik"
+                                label="Alasan penghapusan & penjelasan kondisi fisik"
                                 wajib
                                 error={errors.alasan_penghapusan}
                             >
@@ -520,8 +525,8 @@ export default function Edit({
                                 {processing && aksiAktif === 'diajukan'
                                     ? 'Memproses...'
                                     : pengajuan.is_revisi
-                                    ? 'Kirim ulang pengembalian aset'
-                                    : 'Kirim pengembalian aset'}
+                                    ? 'Kirim ulang ke Dekan'
+                                    : 'Kirim pengembalian ke Dekan'}
                             </PrimaryButton>
                         </div>
                     </div>
@@ -573,7 +578,7 @@ export default function Edit({
             >
                 <div className="p-6">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-bahaya-100 text-bahaya-600 font-bold">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 font-bold">
                             !
                         </div>
                         <div>
@@ -586,7 +591,7 @@ export default function Edit({
                         </div>
                     </div>
 
-                    <div className="mt-4 rounded-lg border border-bahaya-200 bg-bahaya-50/50 p-3 text-xs text-bahaya-800">
+                    <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                         <ul className="list-inside list-disc space-y-1">
                             {daftarError.map((err, i) => (
                                 <li key={i}>{err}</li>

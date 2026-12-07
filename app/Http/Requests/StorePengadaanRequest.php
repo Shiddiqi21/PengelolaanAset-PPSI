@@ -18,6 +18,10 @@ class StorePengadaanRequest extends FormRequest
      */
     public function rules(): array
     {
+        $pengajuan = $this->route('pengajuan');
+        $isUpdate = $pengajuan instanceof Pengajuan || $this->routeIs('pemohon.pengajuan.update');
+        $isDiajukan = $this->input('aksi') === 'diajukan';
+
         return [
             'aksi' => ['required', 'string', 'in:draft,diajukan'],
             'perihal' => ['required', 'string', 'max:200'],
@@ -30,8 +34,9 @@ class StorePengadaanRequest extends FormRequest
             'items.*.spesifikasi' => ['required', 'string'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0'],
-            // Sistem dianggap sah sehingga lampiran surat permohonan bersifat opsional
-            'lampiran' => ['nullable', 'array'],
+            'lampiran' => (! $isUpdate && $isDiajukan)
+                ? ['required', 'array', 'min:1']
+                : ['nullable', 'array'],
             'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'hapus_dokumen' => ['nullable', 'array'],
             'hapus_dokumen.*' => ['integer', 'exists:dokumen,id_dokumen'],
@@ -39,11 +44,27 @@ class StorePengadaanRequest extends FormRequest
     }
 
     /**
-     * Validasi tambahan opsional (upload surat permohonan tidak lagi diwajibkan).
+     * Validasi tambahan untuk memastikan minimal 1 dokumen lampiran saat pengajuan dikirim.
      */
     public function withValidator($validator): void
     {
-        // Lampiran bersifat opsional sesuai kebijakan disposisi elektronik sistem.
+        $validator->after(function ($validator) {
+            if ($this->input('aksi') === 'diajukan') {
+                $pengajuan = $this->route('pengajuan');
+                if ($pengajuan instanceof Pengajuan) {
+                    $hapusIds = (array) $this->input('hapus_dokumen', []);
+                    $sisaDokumenLama = $pengajuan->dokumen()->whereNotIn('id_dokumen', $hapusIds)->count();
+                    $dokumenBaruCount = is_array($this->file('lampiran')) ? count($this->file('lampiran')) : 0;
+
+                    if (($sisaDokumenLama + $dokumenBaruCount) < 1) {
+                        $validator->errors()->add(
+                            'lampiran',
+                            'Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.'
+                        );
+                    }
+                }
+            }
+        });
     }
 
     /**
