@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Support\MenuPeran;
+use App\Support\NotifikasiPeran;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -58,6 +59,7 @@ class HandleInertiaRequests extends Middleware
             'tanggal' => now()->locale('id')->translatedFormat('j F Y'),
             'peranAktif' => fn () => $user ? MenuPeran::peranAktif($user, $request) : null,
             'menu' => fn () => $user ? MenuPeran::untuk($user, $request) : [],
+            'notifikasi' => fn () => $user ? NotifikasiPeran::untuk($user) : ['total' => 0, 'items' => []],
         ];
     }
 }

@@ -1,6 +1,7 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import Dropdown from '@/Components/Dropdown';
 import FlashMessage from '@/Components/ui/FlashMessage';
+import NotifikasiBell from '@/Components/ui/NotifikasiBell';
 import { Dialog, DialogPanel, Transition, TransitionChild } from '@headlessui/react';
 import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
@@ -127,27 +128,31 @@ export default function AuthenticatedLayout({ children }) {
                         </p>
                     </div>
 
-                    <Dropdown>
-                        <Dropdown.Trigger>
-                            <button type="button" className="flex items-center gap-2 rounded-lg px-2 py-1 text-right hover:bg-surface">
-                                <span className="block">
-                                    <span className="block text-sm font-semibold text-ink-900">{auth.user.nama_lengkap}</span>
-                                    <span className="block text-xs text-ink-500">
-                                        {formatLabelPeran(auth.user.peran || auth.user.peran_label)} • {tanggal}
+                    <div className="flex items-center gap-2">
+                        <NotifikasiBell />
+
+                        <Dropdown>
+                            <Dropdown.Trigger>
+                                <button type="button" className="flex items-center gap-2 rounded-lg px-2 py-1 text-right hover:bg-surface">
+                                    <span className="block">
+                                        <span className="block text-sm font-semibold text-ink-900">{auth.user.nama_lengkap}</span>
+                                        <span className="block text-xs text-ink-500">
+                                            {formatLabelPeran(auth.user.peran || auth.user.peran_label)} • {tanggal}
+                                        </span>
                                     </span>
-                                </span>
-                                <svg className="h-4 w-4 text-ink-500" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                                    <path d="m5.5 8 4.5 4.5L14.5 8" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                            </button>
-                        </Dropdown.Trigger>
-                        <Dropdown.Content>
-                            <Dropdown.Link href={route('profile.edit')}>Profil saya</Dropdown.Link>
-                            <Dropdown.Link href={route('logout')} method="post" as="button">
-                                Keluar dari akun
-                            </Dropdown.Link>
-                        </Dropdown.Content>
-                    </Dropdown>
+                                    <svg className="h-4 w-4 text-ink-500" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                                        <path d="m5.5 8 4.5 4.5L14.5 8" strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                </button>
+                            </Dropdown.Trigger>
+                            <Dropdown.Content>
+                                <Dropdown.Link href={route('profile.edit')}>Profil saya</Dropdown.Link>
+                                <Dropdown.Link href={route('logout')} method="post" as="button">
+                                    Keluar dari akun
+                                </Dropdown.Link>
+                            </Dropdown.Content>
+                        </Dropdown>
+                    </div>
                 </header>
 
                 <main className="px-4 py-8 sm:px-8">
