@@ -580,7 +580,7 @@ export default function Form({
 
             <div className="grid gap-6 lg:grid-cols-3">
                 <form onSubmit={kirim} noValidate className="space-y-6 lg:col-span-2">
-                    <Card judul="Identitas aset" deskripsi="Tanda * menunjukkan isian wajib">
+                    <Card judul="Identitas aset">
                         <IsiKartu>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <KotakInput

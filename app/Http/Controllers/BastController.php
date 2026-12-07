@@ -293,7 +293,7 @@ class BastController extends Controller
                 $ruanganAsal = $itemPertama?->ruanganAsal?->nama_ruangan ?? $p->pemohon?->unit?->nama_unit ?? 'Unit Asal';
                 $ruanganTujuan = $itemPertama?->ruanganTujuan?->nama_ruangan ?? 'Unit Tujuan';
                 $pjAsal = $itemPertama?->penanggungJawabAsal ?? $p->pemohon;
-                $pjBaru = $itemPertama?->penanggungJawabTujuan;
+                $pjBaru = $itemPertama?->penanggungJawabTujuan ?? $pjAsal;
 
                 return [
                     'jenis' => 'mutasi',
@@ -451,7 +451,9 @@ class BastController extends Controller
                             'nilai_perolehan' => $it->nilai_penjualan ?? $it->aset?->harga_perolehan ?? '',
                             'jumlah' => 1,
                             'satuan' => 'unit',
-                            'kondisi' => $it->aset?->kondisi ?? 'rusak_berat',
+                            'kondisi' => $it->aset?->kondisi === 'baik' && str_contains(strtolower((string) $p->keterangan), 'rusak')
+                                ? 'kurang_baik'
+                                : ($it->aset?->kondisi ?? 'rusak_berat'),
                             'keterangan' => $it->jalur_penghapusan ? "Tindak lanjut: {$it->jalur_penghapusan}" : null,
                         ];
                     }),

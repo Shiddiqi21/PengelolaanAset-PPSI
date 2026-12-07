@@ -55,6 +55,13 @@ class KartuKendaliController extends Controller
      */
     public function updateIdentitas(Request $request, Ruangan $ruangan): RedirectResponse
     {
+        if (
+            strtoupper((string) $ruangan->nomor_ruangan) === 'MOV-01'
+            || str_contains(strtolower((string) $ruangan->nama_ruangan), 'aset bergerak')
+        ) {
+            abort(422, 'Aset bergerak bukan ruangan fisik dan tidak memiliki Daftar Inventaris Ruangan (DIR).');
+        }
+
         $validated = $request->validate([
             'kode_upb' => ['nullable', 'string', 'max:30'],
             'unit_pemakai' => ['nullable', 'string', 'max:150'],
@@ -82,6 +89,14 @@ class KartuKendaliController extends Controller
     {
         $daftarRuangan = Ruangan::query()
             ->with(['gedung', 'unit', 'subUnit'])
+            ->where(function ($q) {
+                $q->whereNull('nomor_ruangan')
+                    ->orWhereRaw('UPPER(nomor_ruangan) != ?', ['MOV-01']);
+            })
+            ->where(function ($q) {
+                $q->whereNull('nama_ruangan')
+                    ->orWhereRaw('LOWER(nama_ruangan) NOT LIKE ?', ['%aset bergerak%']);
+            })
             ->orderBy('nomor_ruangan')
             ->get()
             ->map(function (Ruangan $r) {

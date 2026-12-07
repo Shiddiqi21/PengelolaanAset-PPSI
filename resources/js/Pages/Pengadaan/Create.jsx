@@ -1,4 +1,5 @@
 import Modal from '@/Components/Modal';
+import ModalVendorBaru from '@/Components/ModalVendorBaru';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -36,22 +37,26 @@ function formatUkuranBerkas(bytes) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
-export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
+export default function Create({ pemohon, kategoriAset = [], ruangan = [], daftarVendor = [] }) {
     const berkasInputRef = useRef(null);
     const bannerErrorRef = useRef(null);
     const [aksiAktif, setAksiAktif] = useState(null);
     const [modalErrorBuka, setModalErrorBuka] = useState(false);
     const [daftarError, setDaftarError] = useState([]);
+    const [opsiVendor, setOpsiVendor] = useState(daftarVendor);
+    const [modalVendorBuka, setModalVendorBuka] = useState(false);
+    const [indeksItemVendor, setIndeksItemVendor] = useState(null);
 
     const { data, setData, post, processing, errors, transform } = useForm({
         aksi: 'diajukan',
         perihal: '',
-        sumber_dana: 'RKAT FTI 2026',
+        sumber_dana: '',
         id_ruangan: '',
         alasan: '',
         items: [
             {
                 id_kategori: kategoriAset[0]?.id_kategori ? String(kategoriAset[0].id_kategori) : '',
+                id_vendor: '',
                 nama_barang: '',
                 spesifikasi: '',
                 jumlah: 1,
@@ -61,15 +66,23 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
         lampiran: [],
     });
 
+    const handleVendorBaruDibuat = (vendorBaru) => {
+        setOpsiVendor((prev) => {
+            const ada = prev.some((v) => String(v.id_vendor) === String(vendorBaru.id_vendor));
+            return ada ? prev : [...prev, vendorBaru].sort((a, b) => a.nama_vendor.localeCompare(b.nama_vendor));
+        });
+        if (indeksItemVendor !== null) {
+            perbaruiBarang(indeksItemVendor, 'id_vendor', String(vendorBaru.id_vendor));
+        }
+        setIndeksItemVendor(null);
+    };
+
     // Validasi kelengkapan data di sisi klien
     const validasiFormulirKlien = (dataForm, tipeAksi) => {
         const listError = [];
 
         if (!dataForm.perihal || !dataForm.perihal.trim()) {
             listError.push('Perihal pengadaan wajib diisi.');
-        }
-        if (!dataForm.sumber_dana || !dataForm.sumber_dana.trim()) {
-            listError.push('Sumber dana usulan wajib diisi.');
         }
         if (!dataForm.alasan || !dataForm.alasan.trim()) {
             listError.push('Alasan & manfaat pengadaan wajib diisi.');
@@ -82,6 +95,9 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                 const no = idx + 1;
                 if (!it.id_kategori) {
                     listError.push(`Item #${no}: Kategori aset wajib dipilih.`);
+                }
+                if (!it.id_vendor) {
+                    listError.push(`Item #${no}: Vendor pemasok wajib dipilih (atau tambahkan vendor baru).`);
                 }
                 if (!it.nama_barang || !it.nama_barang.trim()) {
                     listError.push(`Item #${no}: Nama barang wajib diisi.`);
@@ -221,7 +237,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
     // Validasi reaktif indikator langkah (stepper)
     const langkah1Lengkap = Boolean(
         data.perihal?.trim() &&
-        data.sumber_dana?.trim() &&
         data.alasan?.trim() &&
         data.items &&
         data.items.length > 0 &&
@@ -372,7 +387,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     {/* 1. Kartu Informasi Kebutuhan */}
                     <Card
                         judul="Informasi kebutuhan"
-                        deskripsi="Identitas pemohon, unit kerja, sumber pendanaan usulan, dan alasan pengadaan aset."
                     >
                         <IsiKartu className="space-y-4">
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -395,43 +409,24 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                                 </Field>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Field
-                                    label="Perihal pengadaan"
-                                    htmlFor="perihal"
-                                    error={errors.perihal}
-                                    petunjuk="Ringkasan singkat usulan pengadaan"
-                                >
-                                    <TextInput
-                                        id="perihal"
-                                        value={data.perihal}
-                                        onChange={(e) => setData('perihal', e.target.value)}
-                                        placeholder="Contoh: Pengadaan Komputer PC Laboratorium Jaringan"
-                                        className="w-full"
-                                    />
-                                </Field>
-
-                                <Field
-                                    label="Sumber dana usulan"
-                                    htmlFor="sumber_dana"
-                                    error={errors.sumber_dana}
-                                    petunjuk="Pagu anggaran yang direncanakan"
-                                >
-                                    <TextInput
-                                        id="sumber_dana"
-                                        value={data.sumber_dana}
-                                        onChange={(e) => setData('sumber_dana', e.target.value)}
-                                        placeholder="Contoh: RKAT FTI 2026 / BOPTN"
-                                        className="w-full"
-                                    />
-                                </Field>
-                            </div>
+                            <Field
+                                label="Perihal pengadaan"
+                                htmlFor="perihal"
+                                error={errors.perihal}
+                            >
+                                <TextInput
+                                    id="perihal"
+                                    value={data.perihal}
+                                    onChange={(e) => setData('perihal', e.target.value)}
+                                    placeholder="Contoh: Pengadaan Komputer PC Laboratorium Jaringan"
+                                    className="w-full"
+                                />
+                            </Field>
 
                             <Field
                                 label="Lokasi tujuan penempatan (opsional)"
                                 htmlFor="id_ruangan"
                                 error={errors.id_ruangan}
-                                petunjuk="Pilih ruangan tempat aset akan ditempatkan setelah diadakan"
                             >
                                 <SelectInput
                                     id="id_ruangan"
@@ -452,7 +447,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                                 label="Alasan dan manfaat pengadaan"
                                 htmlFor="alasan"
                                 error={errors.alasan}
-                                petunjuk="Jelaskan urgensi kebutuhan, kondisi aset saat ini, dan manfaat langsung pengadaan"
                             >
                                 <textarea
                                     id="alasan"
@@ -469,7 +463,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     {/* 2. Kartu Rincian Barang yang Diusulkan */}
                     <Card
                         judul="Rincian barang yang diusulkan"
-                        deskripsi="Daftar spesifikasi teknis barang, jumlah unit, dan estimasi harga satuan."
                     >
                         <IsiKartu className="space-y-5">
                             {errors.items && (
@@ -542,9 +535,43 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                                         </div>
 
                                         <Field
+                                            label="Vendor pemasok"
+                                            wajib
+                                            error={errors[`items.${index}.id_vendor`]}
+                                        >
+                                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                                <div className="flex-1">
+                                                    <SelectInput
+                                                        value={item.id_vendor || ''}
+                                                        onChange={(e) =>
+                                                            perbaruiBarang(index, 'id_vendor', e.target.value)
+                                                        }
+                                                        className="w-full"
+                                                    >
+                                                        <option value="">-- Pilih vendor pemasok --</option>
+                                                        {opsiVendor.map((v) => (
+                                                            <option key={v.id_vendor} value={v.id_vendor}>
+                                                                {v.nama_vendor}
+                                                            </option>
+                                                        ))}
+                                                    </SelectInput>
+                                                </div>
+                                                <SecondaryButton
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setIndeksItemVendor(index);
+                                                        setModalVendorBuka(true);
+                                                    }}
+                                                    className="shrink-0 whitespace-nowrap !py-2 text-xs"
+                                                >
+                                                    + Vendor Baru
+                                                </SecondaryButton>
+                                            </div>
+                                        </Field>
+
+                                        <Field
                                             label="Spesifikasi teknis"
                                             error={errors[`items.${index}.spesifikasi`]}
-                                            petunjuk="Merek, tipe, prosesor, kapasitas, garansi resmi, dan kelengkapan teknis"
                                         >
                                             <textarea
                                                 value={item.spesifikasi}
@@ -627,7 +654,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     {/* 3. Kartu Lampiran RAB dan Dokumen */}
                     <Card
                         judul="Lampiran RAB dan spesifikasi"
-                        deskripsi="Unggah dokumen pendukung seperti Rencana Anggaran Biaya (RAB), brosur spesifikasi teknis, atau surat penawaran."
                     >
                         <IsiKartu className="space-y-4">
                             <input
@@ -743,7 +769,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     {/* Ringkasan Pengadaan */}
                     <Card
                         judul="Ringkasan pengadaan"
-                        deskripsi="Rekapitulasi kuantitas dan estimasi anggaran"
                     >
                         <IsiKartu className="space-y-4">
                             <InfoList
@@ -779,7 +804,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     {/* Dokumen Terlampir */}
                     <Card
                         judul="Dokumen terlampir"
-                        deskripsi="Kelengkapan berkas usulan"
                     >
                         <IsiKartu>
                             {data.lampiran.length === 0 ? (
@@ -893,6 +917,14 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                     </div>
                 </div>
             </Modal>
+            <ModalVendorBaru
+                show={modalVendorBuka}
+                onClose={() => {
+                    setModalVendorBuka(false);
+                    setIndeksItemVendor(null);
+                }}
+                onCreated={handleVendorBaruDibuat}
+            />
         </AuthenticatedLayout>
     );
 }

@@ -165,11 +165,16 @@ export default forwardRef(function SelectInput(
 
     const isPlaceholder = opsiTerpilih && opsiTerpilih.value === '' && daftarOpsi.length > 1;
     const isMinimal = varian === 'minimal';
+    const hasResponsiveWidth = /\b(sm|md|lg|xl):w-/.test(className);
+    const isFullWidth = isMinimal || (/\bw-full\b/.test(className) && !hasResponsiveWidth);
+    const hasCustomWidth = /\bw-/.test(className);
 
     return (
         <div
             ref={kontainerRef}
-            className={`relative ${isMinimal ? 'w-full' : className.includes('w-') ? '' : 'inline-block w-full'}`}
+            className={`relative ${
+                isFullWidth ? 'block w-full' : hasResponsiveWidth ? 'w-full sm:w-auto' : 'inline-block'
+            }`}
         >
             {/* Input tersembunyi untuk validasi HTML5 required & atribut id/name */}
             <input
@@ -202,7 +207,7 @@ export default forwardRef(function SelectInput(
                         : `flex items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2 text-left text-sm text-ink-900 shadow-2xs transition focus:border-brand-600 focus:ring-1 focus:ring-brand-600 focus:outline-none ${
                               terbuka ? 'border-brand-600 ring-1 ring-brand-600' : ''
                           } ${disabled ? 'cursor-not-allowed bg-surface text-ink-500 opacity-70' : 'cursor-pointer hover:border-ink-300'} ${
-                              className.includes('w-') ? '' : 'w-full'
+                              isFullWidth ? 'w-full' : hasCustomWidth ? '' : 'w-auto min-w-[10.5rem]'
                           } ${className}`
                 }
             >

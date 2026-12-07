@@ -625,7 +625,7 @@ export default function MutasiIndex({
 
                             {/* Peringatan Konfirmasi */}
                             <div className="rounded-lg border border-warn-200 bg-warn-50 p-3 text-xs text-warn-800 leading-relaxed">
-                                <strong>Peringatan Eksekusi:</strong> Tombol di bawah ini akan secara permanen menutup record penempatan aset lama dan menerbitkan baris penempatan baru di tabel <code>penempatan_aset</code> serta mengubah status pengajuan menjadi <strong>Selesai</strong>.
+                                <strong>Peringatan Eksekusi:</strong> Tombol di bawah ini akan menutup penempatan aset lama, mencatat lokasi penempatan baru, serta mengubah status pengajuan menjadi <strong>Selesai</strong>.
                             </div>
                         </div>
 

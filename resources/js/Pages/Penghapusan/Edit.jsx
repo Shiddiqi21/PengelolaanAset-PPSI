@@ -230,7 +230,6 @@ export default function Edit({
                     {/* Kartu 1: Aset */}
                     <Card
                         judul="1. Aset yang diusulkan"
-                        deskripsi="Perbarui perihal, dasar usulan, dan aset unit yang diajukan."
                     >
                         <IsiKartu className="space-y-4">
                             <Field
@@ -369,7 +368,6 @@ export default function Edit({
                     {/* Kartu 2: Alasan dan Bukti */}
                     <Card
                         judul="2. Alasan dan bukti kondisi aset"
-                        deskripsi="Perbarui penjelasan kondisi aset dan kelengkapan dokumen pendukung."
                     >
                         <IsiKartu className="space-y-4">
                             <Field

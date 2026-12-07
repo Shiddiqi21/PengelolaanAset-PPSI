@@ -25,11 +25,12 @@ class StorePengadaanRequest extends FormRequest
         return [
             'aksi' => ['required', 'string', 'in:draft,diajukan'],
             'perihal' => ['required', 'string', 'max:200'],
-            'sumber_dana' => ['required', 'string', 'max:100'],
+            'sumber_dana' => ['nullable', 'string', 'max:100'],
             'id_ruangan' => ['nullable', 'integer', 'exists:ruangan,id_ruangan'],
             'alasan' => ['required', 'string'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id_kategori' => ['required', 'integer', 'exists:kategori_aset,id_kategori'],
+            'items.*.id_vendor' => ['nullable', 'integer', 'exists:vendor,id_vendor'],
             'items.*.nama_barang' => ['required', 'string', 'max:150'],
             'items.*.spesifikasi' => ['required', 'string'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],

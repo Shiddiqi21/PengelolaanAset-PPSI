@@ -313,16 +313,25 @@ class DashboardController extends Controller
             ->latest('tanggal_pengajuan')
             ->take(10)
             ->get()
-            ->map(fn (Pengajuan $p) => [
-                'nomor' => $p->nomor_pengajuan,
-                'jenis' => PengajuanController::getJenisLabel($p->jenis_pengajuan).' • '.($p->keterangan ?: 'Pengajuan unit'),
-                'pemohon' => $p->pemohon?->nama_lengkap ?? '-',
-                'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
-                'status' => $isWadek2 ? 'Menunggu verifikasi Wadek II' : 'Menunggu persetujuan Dekan',
-                'nada' => 'peringatan',
-                'aksi' => 'Tinjau',
-                'href' => route('pimpinan.persetujuan.show', $p->id_pengajuan, false),
-            ])
+            ->map(function (Pengajuan $p) use ($isWadek2) {
+                $perihal = 'Pengajuan unit';
+                if (preg_match('/^Perihal:\s*(.*)$/m', (string) $p->keterangan, $m)) {
+                    $perihal = trim($m[1]);
+                } elseif (! empty($p->keterangan)) {
+                    $perihal = trim(strtok($p->keterangan, "\n"));
+                }
+
+                return [
+                    'nomor' => $p->nomor_pengajuan,
+                    'jenis' => PengajuanController::getJenisLabel($p->jenis_pengajuan).' • '.\Illuminate\Support\Str::limit($perihal, 55),
+                    'pemohon' => $p->pemohon?->nama_lengkap ?? '-',
+                    'tanggal' => $p->tanggal_pengajuan?->locale('id')->translatedFormat('j M Y') ?? '-',
+                    'status' => $isWadek2 ? 'Menunggu verifikasi Wadek II' : 'Menunggu persetujuan Dekan',
+                    'nada' => 'peringatan',
+                    'aksi' => 'Tinjau',
+                    'href' => route('pimpinan.persetujuan.show', $p->id_pengajuan, false),
+                ];
+            })
             ->all();
 
         return Inertia::render('Dashboard/Pimpinan', [

@@ -126,25 +126,38 @@ class StorePenerimaanRequest extends FormRequest
 
             $items = $this->input('items', []);
             if (is_array($items)) {
+                $adaItemDiproses = false;
+
                 foreach ($items as $index => $item) {
                     $hasil = $item['hasil_verifikasi'] ?? '';
                     $catatan = trim($item['catatan_kekurangan'] ?? '');
                     $jumlahDiterima = isset($item['jumlah_diterima']) ? (int) $item['jumlah_diterima'] : 0;
                     $idItemPengadaan = $item['id_item_pengadaan'] ?? null;
 
+                    if ($jumlahDiterima > 0 || $hasil !== 'sesuai') {
+                        $adaItemDiproses = true;
+                    }
+
                     $itemPengadaan = $idItemPengadaan ? ItemPengadaan::find($idItemPengadaan) : null;
                     if ($itemPengadaan) {
-                        $diterimaSebelumnya = ItemPenerimaan::where('id_item_pengadaan', $itemPengadaan->id_item_pengadaan)
-                            ->where('hasil_verifikasi', 'sesuai')
-                            ->sum('jumlah_diterima');
-                        $sisaDiminta = max(0, $itemPengadaan->jumlah - $diterimaSebelumnya);
+                        if (($itemPengadaan->status_persetujuan ?? 'disetujui') === 'ditolak' && ($jumlahDiterima > 0 || $hasil !== 'sesuai')) {
+                            $validator->errors()->add("items.{$index}.id_item_pengadaan", "Barang \"{$itemPengadaan->nama_barang}\" tidak disetujui Fakultas sehingga tidak dapat diterima.");
+                            continue;
+                        }
+
+                        if ($jumlahDiterima === 0 && $hasil === 'sesuai') {
+                            // Item tidak dikirim pada nota/vendor ini (multi-vendor / bertahap)
+                            continue;
+                        }
 
                         if (in_array($hasil, ['kurang', 'tidak_sesuai'], true) && empty($catatan)) {
                             $validator->errors()->add("items.{$index}.catatan_kekurangan", 'Catatan kekurangan/ketidaksesuaian wajib diisi untuk hasil verifikasi kurang atau tidak sesuai.');
-                        } elseif ($jumlahDiterima < $sisaDiminta && empty($catatan)) {
-                            $validator->errors()->add("items.{$index}.catatan_kekurangan", "Catatan kekurangan wajib diisi karena jumlah diterima ({$jumlahDiterima}) kurang dari sisa kebutuhan ({$sisaDiminta}).");
                         }
                     }
+                }
+
+                if (! $adaItemDiproses && count($items) > 0) {
+                    $validator->errors()->add('items', 'Pilih minimal satu barang dengan jumlah diterima > 0 atau status verifikasi yang relevan pada nota vendor ini.');
                 }
             }
         });

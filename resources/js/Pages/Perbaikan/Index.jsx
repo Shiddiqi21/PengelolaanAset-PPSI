@@ -444,7 +444,6 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                                                 label="Teknisi Penanggung Jawab (Pendamping Vendor)"
                                                 htmlFor="id_teknisi_vendor"
                                                 error={formTugaskan.errors.id_teknisi}
-                                                petunjuk="Teknisi yang ditugaskan mengawasi pengerjaan vendor dan menginput hasil perbaikannya di halaman Teknisi."
                                             >
                                                 <SelectInput
                                                     id="id_teknisi_vendor"

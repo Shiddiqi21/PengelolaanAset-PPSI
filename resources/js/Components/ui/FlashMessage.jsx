@@ -199,7 +199,7 @@ export default function FlashMessage() {
     return (
         <div
             aria-live="polite"
-            className="pointer-events-none fixed top-20 right-4 left-4 z-[60] flex justify-end sm:left-auto sm:right-6"
+            className="pointer-events-none fixed bottom-5 right-4 left-4 z-40 flex justify-end sm:left-auto sm:right-6"
         >
             <Transition
                 as={Fragment}

@@ -552,7 +552,6 @@ export default function Index({
             <div ref={kartuGedungRef} className="mt-6">
                 <Card
                     judul="Referensi gedung lingkungan FTI"
-                    deskripsi="Kelola daftar gedung fisik tempat ruangan laboratorium, kelas, dan ruang administrasi berada."
                 >
                     <IsiKartu className="border-b border-line">
                         <form onSubmit={simpanGedung} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">

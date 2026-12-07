@@ -74,7 +74,6 @@ export default function Pimpinan({ judul, deskripsi, banner, kpi, grafik, kondis
 
             <Card
                 judul="Prioritas persetujuan"
-                deskripsi="Pengajuan yang telah diperiksa dan siap diputuskan"
                 tautan={{ label: 'Lihat semua', href: route('pimpinan.persetujuan') }}
                 className="mt-6"
             >

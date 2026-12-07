@@ -118,6 +118,8 @@ Route::middleware('role:pimpinan1,pimpinan2')->prefix('pimpinan')->group(functio
 Route::middleware('role:kepala-kantor')->prefix('kepala-kantor')->group(function () use ($sementara) {
     Route::get('/', [DashboardController::class, 'kepalaKantor'])->name('kepala-kantor.dashboard');
     Route::get('/pengajuan', [PengajuanController::class, 'indexKepalaKantor'])->name('kepala-kantor.pengajuan');
+    Route::post('/pengajuan/tetapkan-vendor', [PengajuanController::class, 'tetapkanVendorItem'])->name('kepala-kantor.pengajuan.tetapkan-vendor');
+    Route::post('/pengajuan/disposisi-vendor', [PengajuanController::class, 'disposisiGrupVendor'])->name('kepala-kantor.pengajuan.disposisi-vendor');
     Route::get('/pengajuan/{pengajuan}', [PengajuanController::class, 'showKepalaKantor'])->name('kepala-kantor.pengajuan.show');
     Route::post('/pengajuan/{pengajuan}', [PengajuanController::class, 'prosesKepalaKantor'])->name('kepala-kantor.pengajuan.proses');
     Route::get('/laporan', [LaporanController::class, 'kepalaKantor'])->name('kepala-kantor.laporan');

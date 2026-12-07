@@ -273,9 +273,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                         {/* 1. Ringkasan Pengusul & Tanggal */}
                         <div>
                             <h3 className="text-base font-semibold text-ink-900">1. Data Kepala Unit & Pengajuan</h3>
-                            <p className="mt-0.5 text-xs text-ink-500">
-                                Informasi pengusul diambil otomatis dari identitas akun Anda.
-                            </p>
 
                             <div className="mt-4 grid grid-cols-1 gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
                                 <div>
@@ -311,9 +308,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                     <h3 className="text-base font-semibold text-ink-900">
                                         2. Daftar Barang / Aset yang Diajukan ({data.items.length} Barang)
                                     </h3>
-                                    <p className="mt-0.5 text-xs text-ink-500">
-                                        Pilih barang inventaris yang rusak. Anda dapat menambahkan beberapa barang sekaligus menggunakan tombol di bawah.
-                                    </p>
                                 </div>
                                 <SecondaryButton
                                     type="button"
@@ -378,7 +372,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                     label={`Pilih Aset Tetap #${idx + 1}`}
                                                     htmlFor={`id_aset_${idx}`}
                                                     error={getError(idx, 'id_aset')}
-                                                    petunjuk="Pilih aset aktif di unit Anda yang membutuhkan penanganan."
                                                 >
                                                     <SelectInput
                                                         id={`id_aset_${idx}`}
@@ -474,7 +467,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                     label="Deskripsi Gejala / Kerusakan"
                                                     htmlFor={`deskripsi_kerusakan_${idx}`}
                                                     error={getError(idx, 'deskripsi_kerusakan')}
-                                                    petunjuk="Maksimal 1500 karakter. Contoh: Lampu indikator berkedip merah dan mati setelah 5 menit dinyalakan."
                                                     className="sm:col-span-2"
                                                 >
                                                     <textarea
@@ -493,7 +485,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                     label="Lokasi Fisik Aset Saat Ini (Opsional)"
                                                     htmlFor={`lokasi_fisik_${idx}`}
                                                     error={getError(idx, 'lokasi_fisik')}
-                                                    petunjuk="Isi jika barang telah dipindahkan dari lokasi ruangan aslinya (maks. 255 karakter)."
                                                     className="sm:col-span-2"
                                                 >
                                                     <TextInput
@@ -612,7 +603,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                 label="Catatan Tambahan Pengajuan (Opsional)"
                                 htmlFor="keterangan"
                                 error={errors.keterangan}
-                                petunjuk="Cantumkan informasi tambahan seperti nomor telepon penanggung jawab ruangan atau kebutuhan mendesak (maks. 500 karakter)."
                             >
                                 <TextInput
                                     id="keterangan"
@@ -642,7 +632,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                 {/* Tabel Riwayat Pengajuan Perbaikan Terakhir */}
                 <Card
                     judul="Riwayat Pengajuan Perbaikan Terakhir"
-                    deskripsi="Daftar pengajuan perbaikan aset yang pernah diajukan oleh unit kerja Anda."
                 >
                     <div className="pt-3">
                         <DataTable

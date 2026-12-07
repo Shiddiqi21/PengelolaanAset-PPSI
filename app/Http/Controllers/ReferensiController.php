@@ -7,6 +7,7 @@ use App\Models\KategoriAset;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\ActivityLogger;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -83,6 +84,43 @@ class ReferensiController extends Controller
 
         return back()
             ->with('status', "Vendor {$vendor->nama_vendor} berhasil ditambahkan.");
+    }
+
+    /**
+     * Tambah vendor baru secara cepat (AJAX/JSON) dari formulir pengajuan pengadaan
+     * oleh Pemohon / Kepala Departemen, Pegawai/Dosen, Kepala Kantor, atau Operator.
+     */
+    public function storeVendorCepat(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nama_vendor' => ['required', 'string', 'max:150'],
+            'kontak' => ['required', 'string', 'max:50'],
+            'alamat' => ['required', 'string', 'max:500'],
+        ], [
+            'nama_vendor.required' => 'Nama vendor wajib diisi.',
+            'kontak.required' => 'Nomor telepon / kontak vendor wajib diisi.',
+            'alamat.required' => 'Alamat vendor wajib diisi.',
+        ]);
+
+        $vendor = Vendor::query()->create($data);
+
+        ActivityLogger::record(
+            'tambah_vendor',
+            'vendor',
+            $vendor->id_vendor,
+            "Menambahkan vendor baru {$vendor->nama_vendor} dari formulir pengajuan",
+            $request->user()?->id_pengguna
+        );
+
+        return response()->json([
+            'message' => "Vendor {$vendor->nama_vendor} berhasil ditambahkan.",
+            'vendor' => [
+                'id_vendor' => $vendor->id_vendor,
+                'nama_vendor' => $vendor->nama_vendor,
+                'kontak' => $vendor->kontak,
+                'alamat' => $vendor->alamat,
+            ],
+        ], 201);
     }
 
     public function updateVendor(Request $request, Vendor $vendor): RedirectResponse

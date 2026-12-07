@@ -1,3 +1,4 @@
+import ModalVendorBaru from '@/Components/ModalVendorBaru';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -50,6 +51,7 @@ export default function Index({
     asetUnit = [],
     daftarRuangan = [],
     daftarPengguna = [],
+    daftarVendor = [],
     riwayatUsulan = [],
 }) {
     const berkasInputRef = useRef(null);
@@ -61,16 +63,20 @@ export default function Index({
     const [konfirmasiKirim, setKonfirmasiKirim] = useState(null);
     const [cariAsetMutasi, setCariAsetMutasi] = useState('');
     const [cariAsetPenghapusan, setCariAsetPenghapusan] = useState('');
+    const [opsiVendor, setOpsiVendor] = useState(daftarVendor);
+    const [modalVendorBuka, setModalVendorBuka] = useState(false);
+    const [indeksItemVendor, setIndeksItemVendor] = useState(null);
 
     // 1. Form Usulan Pengadaan ke Kepala Unit
     const formPengadaan = useForm({
         perihal: '',
-        sumber_dana: 'RKAT FTI 2026',
+        sumber_dana: '',
         id_ruangan: '',
         alasan: '',
         items: [
             {
                 id_kategori: kategoriAset[0]?.id_kategori ? String(kategoriAset[0].id_kategori) : '',
+                id_vendor: '',
                 nama_barang: '',
                 spesifikasi: '',
                 jumlah: 1,
@@ -79,6 +85,17 @@ export default function Index({
         ],
         lampiran: [],
     });
+
+    const handleVendorBaruDibuat = (vendorBaru) => {
+        setOpsiVendor((prev) => {
+            const ada = prev.some((v) => String(v.id_vendor) === String(vendorBaru.id_vendor));
+            return ada ? prev : [...prev, vendorBaru].sort((a, b) => a.nama_vendor.localeCompare(b.nama_vendor));
+        });
+        if (indeksItemVendor !== null) {
+            perbaruiBarang(indeksItemVendor, 'id_vendor', String(vendorBaru.id_vendor));
+        }
+        setIndeksItemVendor(null);
+    };
 
     // 2. Form Usulan Perbaikan ke Kepala Unit (Multi-Aset & Foto Kerusakan)
     const formPerbaikan = useForm({
@@ -439,7 +456,6 @@ export default function Index({
 
     const langkah1Lengkap = Boolean(
         formPengadaan.data.perihal?.trim() &&
-            formPengadaan.data.sumber_dana?.trim() &&
             formPengadaan.data.alasan?.trim() &&
             formPengadaan.data.items &&
             formPengadaan.data.items.length > 0 &&
@@ -655,7 +671,6 @@ export default function Index({
                             {/* 1. Kartu Informasi Kebutuhan */}
                             <Card
                                 judul="Informasi kebutuhan"
-                                deskripsi="Identitas pengusul, unit kerja, sumber pendanaan usulan, dan alasan pengadaan aset."
                             >
                                 <IsiKartu className="space-y-4">
                                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -683,44 +698,25 @@ export default function Index({
                                         </Field>
                                     </div>
 
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        <Field
-                                            label="Perihal pengadaan"
-                                            htmlFor="perihal"
-                                            error={formPengadaan.errors.perihal}
-                                            petunjuk="Ringkasan singkat usulan pengadaan"
-                                        >
-                                            <TextInput
-                                                id="perihal"
-                                                value={formPengadaan.data.perihal}
-                                                onChange={(e) => formPengadaan.setData('perihal', e.target.value)}
-                                                placeholder="Contoh: Pengadaan Komputer PC Laboratorium Jaringan"
-                                                className="w-full"
-                                                required
-                                            />
-                                        </Field>
-
-                                        <Field
-                                            label="Sumber dana usulan"
-                                            htmlFor="sumber_dana"
-                                            error={formPengadaan.errors.sumber_dana}
-                                            petunjuk="Pagu anggaran yang direncanakan"
-                                        >
-                                            <TextInput
-                                                id="sumber_dana"
-                                                value={formPengadaan.data.sumber_dana}
-                                                onChange={(e) => formPengadaan.setData('sumber_dana', e.target.value)}
-                                                placeholder="Contoh: RKAT FTI 2026 / BOPTN"
-                                                className="w-full"
-                                            />
-                                        </Field>
-                                    </div>
+                                    <Field
+                                        label="Perihal pengadaan"
+                                        htmlFor="perihal"
+                                        error={formPengadaan.errors.perihal}
+                                    >
+                                        <TextInput
+                                            id="perihal"
+                                            value={formPengadaan.data.perihal}
+                                            onChange={(e) => formPengadaan.setData('perihal', e.target.value)}
+                                            placeholder="Contoh: Pengadaan Komputer PC Laboratorium Jaringan"
+                                            className="w-full"
+                                            required
+                                        />
+                                    </Field>
 
                                     <Field
                                         label="Lokasi tujuan penempatan (opsional)"
                                         htmlFor="id_ruangan"
                                         error={formPengadaan.errors.id_ruangan}
-                                        petunjuk="Pilih ruangan tempat aset akan ditempatkan setelah diadakan"
                                     >
                                         <SelectInput
                                             id="id_ruangan"
@@ -741,7 +737,6 @@ export default function Index({
                                         label="Alasan dan manfaat pengadaan"
                                         htmlFor="alasan"
                                         error={formPengadaan.errors.alasan}
-                                        petunjuk="Jelaskan urgensi kebutuhan, kondisi aset saat ini, dan manfaat langsung pengadaan"
                                     >
                                         <textarea
                                             id="alasan"
@@ -759,7 +754,6 @@ export default function Index({
                             {/* 2. Kartu Rincian Barang yang Diusulkan */}
                             <Card
                                 judul="Rincian barang yang diusulkan"
-                                deskripsi="Daftar spesifikasi teknis barang, jumlah unit, dan estimasi harga satuan."
                             >
                                 <IsiKartu className="space-y-5">
                                     {formPengadaan.errors.items && (
@@ -833,9 +827,44 @@ export default function Index({
                                                 </div>
 
                                                 <Field
+                                                    label="Vendor pemasok"
+                                                    wajib
+                                                    error={formPengadaan.errors[`items.${index}.id_vendor`]}
+                                                >
+                                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                                        <div className="flex-1">
+                                                            <SelectInput
+                                                                value={item.id_vendor || ''}
+                                                                onChange={(e) =>
+                                                                    perbaruiBarang(index, 'id_vendor', e.target.value)
+                                                                }
+                                                                className="w-full"
+                                                                required
+                                                            >
+                                                                <option value="">-- Pilih vendor pemasok --</option>
+                                                                {opsiVendor.map((v) => (
+                                                                    <option key={v.id_vendor} value={v.id_vendor}>
+                                                                        {v.nama_vendor}
+                                                                    </option>
+                                                                ))}
+                                                            </SelectInput>
+                                                        </div>
+                                                        <SecondaryButton
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setIndeksItemVendor(index);
+                                                                setModalVendorBuka(true);
+                                                            }}
+                                                            className="shrink-0 whitespace-nowrap !py-2 text-xs"
+                                                        >
+                                                            + Vendor Baru
+                                                        </SecondaryButton>
+                                                    </div>
+                                                </Field>
+
+                                                <Field
                                                     label="Spesifikasi teknis"
                                                     error={formPengadaan.errors[`items.${index}.spesifikasi`]}
-                                                    petunjuk="Merek, tipe, prosesor, kapasitas, garansi resmi, dan kelengkapan teknis"
                                                 >
                                                     <textarea
                                                         value={item.spesifikasi}
@@ -917,7 +946,6 @@ export default function Index({
                             {/* 3. Kartu Lampiran RAB dan Dokumen */}
                             <Card
                                 judul="Lampiran RAB dan spesifikasi"
-                                deskripsi="Unggah dokumen pendukung seperti Rencana Anggaran Biaya (RAB), brosur spesifikasi teknis, atau surat penawaran (opsional, dapat dilengkapi Kepala Unit)."
                             >
                                 <IsiKartu className="space-y-4">
                                     <input
@@ -1234,7 +1262,6 @@ export default function Index({
                                         label="Perihal usulan mutasi"
                                         wajib
                                         error={formMutasi.errors.perihal}
-                                        petunjuk="Contoh: Pemindahan Proyektor & PC ke Lab System Development"
                                     >
                                         <TextInput
                                             value={formMutasi.data.perihal}
@@ -1352,7 +1379,6 @@ export default function Index({
 
                             <Card
                                 judul="2. Tujuan & alasan pemindahan"
-                                deskripsi="Tentukan ruangan tujuan, penanggung jawab baru, serta alasan mutasi aset."
                             >
                                 <IsiKartu className="space-y-4">
                                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1487,7 +1513,6 @@ export default function Index({
                                         label="Perihal usulan penghapusan"
                                         wajib
                                         error={formPenghapusan.errors.perihal}
-                                        petunjuk="Contoh: Usulan Penghapusan PC Rusak Berat Lab Komputer"
                                     >
                                         <TextInput
                                             value={formPenghapusan.data.perihal}
@@ -1684,7 +1709,6 @@ export default function Index({
                                     ? 'Ringkasan mutasi'
                                     : 'Ringkasan penghapusan'
                         }
-                        deskripsi="Rekapitulasi usulan ke Kepala Unit"
                     >
                         <IsiKartu className="space-y-4">
                             {jenisForm === 'pengadaan' ? (
@@ -1769,7 +1793,7 @@ export default function Index({
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600" />
                                     <p className="font-semibold text-ink-900">1. Usulan Anggota Unit (Pegawai/Dosen)</p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Pegawai/Dosen menyampaikan usulan pengadaan, perbaikan, atau mutasi aset.
+                                        Pegawai/Dosen menyampaikan usulan pengadaan, perbaikan, mutasi, atau pengembalian aset.
                                     </p>
                                 </li>
                                 <li className="relative">
@@ -1784,17 +1808,26 @@ export default function Index({
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
                                     <p className="font-semibold text-ink-600">
-                                        3. Verifikasi Fakultas (Operator & Kepala Kantor)
+                                        3. Persetujuan Dekan &amp; Verifikasi Wakil Dekan II
                                     </p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Pemeriksaan kelengkapan administrasi dan rekomendasi tingkat fakultas.
+                                        Dekan meninjau dan memutuskan usulan, lalu Wakil Dekan II memverifikasi kelayakan sebelum diteruskan ke Kepala Kantor.
                                     </p>
                                 </li>
                                 <li className="relative">
                                     <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
-                                    <p className="font-semibold text-ink-600">4. Keputusan Pimpinan / Eksekusi</p>
+                                    <p className="font-semibold text-ink-600">
+                                        4. Konfirmasi Kepala Kantor &amp; Disposisi Kasi Aset
+                                    </p>
                                     <p className="mt-0.5 text-ink-500">
-                                        Persetujuan akhir atau penugasan pengerjaan teknis.
+                                        Kepala Kantor mengonfirmasi hasil pimpinan dan meneruskan ke Kasi Keuangan &amp; Aset untuk didisposisikan.
+                                    </p>
+                                </li>
+                                <li className="relative">
+                                    <div className="absolute -left-[21px] top-0.5 h-2.5 w-2.5 rounded-full bg-line" />
+                                    <p className="font-semibold text-ink-600">5. Eksekusi Operator Aset / Teknisi</p>
+                                    <p className="mt-0.5 text-ink-500">
+                                        Operator Aset mengeksekusi pengadaan, mutasi, pengembalian, atau menugaskan perbaikan kepada Teknisi/Vendor.
                                     </p>
                                 </li>
                             </ol>
@@ -1806,7 +1839,6 @@ export default function Index({
             <Card
                 judul="Riwayat usulan terbaru saya"
                 tautan={{ label: 'Buka halaman riwayat lengkap →', href: route('pegawai.riwayat-pengajuan') }}
-                deskripsi="Pantau status usulan yang telah Anda sampaikan kepada Kepala Unit / Departemen."
                 className="mt-6"
             >
                 <DataTable
@@ -1899,6 +1931,14 @@ export default function Index({
                             : eksekusiKirimPenghapusan
                 }
                 onTutup={() => setKonfirmasiKirim(null)}
+            />
+            <ModalVendorBaru
+                show={modalVendorBuka}
+                onClose={() => {
+                    setModalVendorBuka(false);
+                    setIndeksItemVendor(null);
+                }}
+                onCreated={handleVendorBaruDibuat}
             />
         </AuthenticatedLayout>
     );

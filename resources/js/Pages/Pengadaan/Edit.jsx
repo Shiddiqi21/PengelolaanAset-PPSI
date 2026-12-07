@@ -1,4 +1,5 @@
 import Modal from '@/Components/Modal';
+import ModalVendorBaru from '@/Components/ModalVendorBaru';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -42,6 +43,7 @@ export default function Edit({
     pengajuan,
     kategoriAset = [],
     ruangan = [],
+    daftarVendor = [],
 }) {
     const berkasInputRef = useRef(null);
     const bannerErrorRef = useRef(null);
@@ -49,17 +51,21 @@ export default function Edit({
     const [modalErrorBuka, setModalErrorBuka] = useState(false);
     const [daftarError, setDaftarError] = useState([]);
     const [dokumenTersimpan, setDokumenTersimpan] = useState(pengajuan.dokumen || []);
+    const [opsiVendor, setOpsiVendor] = useState(daftarVendor);
+    const [modalVendorBuka, setModalVendorBuka] = useState(false);
+    const [indeksItemVendor, setIndeksItemVendor] = useState(null);
 
     const { data, setData, post, processing, errors, transform } = useForm({
         _method: 'PUT',
         aksi: 'diajukan',
         perihal: pengajuan.perihal || '',
-        sumber_dana: pengajuan.sumber_dana || 'RKAT FTI 2026',
+        sumber_dana: pengajuan.sumber_dana || '',
         id_ruangan: pengajuan.id_ruangan ? String(pengajuan.id_ruangan) : '',
         alasan: pengajuan.alasan || '',
         items: pengajuan.items && pengajuan.items.length > 0
             ? pengajuan.items.map((it) => ({
                   id_kategori: String(it.id_kategori || (kategoriAset[0]?.id_kategori ?? '')),
+                  id_vendor: it.id_vendor ? String(it.id_vendor) : '',
                   nama_barang: it.nama_barang || '',
                   spesifikasi: it.spesifikasi || '',
                   jumlah: it.jumlah || 1,
@@ -68,6 +74,7 @@ export default function Edit({
             : [
                   {
                       id_kategori: kategoriAset[0]?.id_kategori ? String(kategoriAset[0].id_kategori) : '',
+                      id_vendor: '',
                       nama_barang: '',
                       spesifikasi: '',
                       jumlah: 1,
@@ -78,15 +85,23 @@ export default function Edit({
         hapus_dokumen: [],
     });
 
+    const handleVendorBaruDibuat = (vendorBaru) => {
+        setOpsiVendor((prev) => {
+            const ada = prev.some((v) => String(v.id_vendor) === String(vendorBaru.id_vendor));
+            return ada ? prev : [...prev, vendorBaru].sort((a, b) => a.nama_vendor.localeCompare(b.nama_vendor));
+        });
+        if (indeksItemVendor !== null) {
+            perbaruiBarang(indeksItemVendor, 'id_vendor', String(vendorBaru.id_vendor));
+        }
+        setIndeksItemVendor(null);
+    };
+
     // Validasi kelengkapan data di sisi klien
     const validasiFormulirKlien = (dataForm, tipeAksi, sisaDokumenLamaCount) => {
         const listError = [];
 
         if (!dataForm.perihal || !dataForm.perihal.trim()) {
             listError.push('Perihal pengadaan wajib diisi.');
-        }
-        if (!dataForm.sumber_dana || !dataForm.sumber_dana.trim()) {
-            listError.push('Sumber dana usulan wajib diisi.');
         }
         if (!dataForm.alasan || !dataForm.alasan.trim()) {
             listError.push('Alasan & manfaat pengadaan wajib diisi.');
@@ -245,7 +260,6 @@ export default function Edit({
     // Validasi reaktif indikator langkah (stepper)
     const langkah1Lengkap = Boolean(
         data.perihal?.trim() &&
-        data.sumber_dana?.trim() &&
         data.alasan?.trim() &&
         data.items &&
         data.items.length > 0 &&
@@ -437,7 +451,6 @@ export default function Edit({
                     {/* 1. Informasi Kepala Unit */}
                     <Card
                         judul="Informasi kepala unit & unit pengusul"
-                        deskripsi="Data otomatis Kepala Unit yang menampung dan mengajukan usulan pengadaan."
                     >
                         <IsiKartu>
                             <InfoList
@@ -461,14 +474,12 @@ export default function Edit({
                     {/* 2. Ringkasan Kebutuhan */}
                     <Card
                         judul="Ringkasan kebutuhan pengadaan"
-                        deskripsi="Perihal pokok, sumber anggaran, serta alasan pengadaan."
                     >
                         <IsiKartu className="space-y-4">
                             <Field
                                 label="Perihal pengadaan"
                                 required
                                 error={errors.perihal}
-                                petunjuk="Tuliskan secara singkat dan jelas tujuan pengadaan aset ini."
                             >
                                 <TextInput
                                     type="text"
@@ -480,48 +491,28 @@ export default function Edit({
                                 />
                             </Field>
 
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Field
-                                    label="Sumber dana usulan"
-                                    required
-                                    error={errors.sumber_dana}
-                                    petunjuk="Pos anggaran atau skema pendanaan yang diusulkan."
+                            <Field
+                                label="Ruangan tujuan penempatan (opsional)"
+                                error={errors.id_ruangan}
+                            >
+                                <SelectInput
+                                    value={data.id_ruangan}
+                                    onChange={(e) => setData('id_ruangan', e.target.value)}
+                                    className="w-full"
                                 >
-                                    <TextInput
-                                        type="text"
-                                        value={data.sumber_dana}
-                                        onChange={(e) => setData('sumber_dana', e.target.value)}
-                                        placeholder="Contoh: RKAT FTI 2026 / Hibah Riset"
-                                        className="w-full"
-                                        maxLength={100}
-                                    />
-                                </Field>
-
-                                <Field
-                                    label="Ruangan tujuan penempatan (opsional)"
-                                    error={errors.id_ruangan}
-                                    petunjuk="Pilih ruangan jika aset sudah memiliki rencana lokasi."
-                                >
-                                    <SelectInput
-                                        value={data.id_ruangan}
-                                        onChange={(e) => setData('id_ruangan', e.target.value)}
-                                        className="w-full"
-                                    >
-                                        <option value="">Pilih ruangan tujuan...</option>
-                                        {ruangan.map((r) => (
-                                            <option key={r.id_ruangan} value={r.id_ruangan}>
-                                                {r.nomor_ruangan} — {r.nama_ruangan}
-                                            </option>
-                                        ))}
-                                    </SelectInput>
-                                </Field>
-                            </div>
+                                    <option value="">Pilih ruangan tujuan...</option>
+                                    {ruangan.map((r) => (
+                                        <option key={r.id_ruangan} value={r.id_ruangan}>
+                                            {r.nomor_ruangan} — {r.nama_ruangan}
+                                        </option>
+                                    ))}
+                                </SelectInput>
+                            </Field>
 
                             <Field
                                 label="Alasan & manfaat pengadaan"
                                 required
                                 error={errors.alasan}
-                                petunjuk="Jelaskan latar belakang urgensi pengadaan dan dampaknya pada kegiatan unit kerja."
                             >
                                 <textarea
                                     rows={4}
@@ -537,7 +528,6 @@ export default function Edit({
                     {/* 3. Rincian Barang / Aset */}
                     <Card
                         judul="Rincian barang / aset yang diusulkan"
-                        deskripsi="Daftar barang beserta estimasi harga satuan dan spesifikasi teknis lengkap."
                     >
                         <IsiKartu className="space-y-4">
                             {errors.items && typeof errors.items === 'string' && (
@@ -616,10 +606,46 @@ export default function Edit({
 
                                                 <div className="sm:col-span-12">
                                                     <Field
+                                                        label="Vendor pemasok"
+                                                        wajib
+                                                        error={errors[`items.${idx}.id_vendor`]}
+                                                    >
+                                                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                                                            <div className="flex-1">
+                                                                <SelectInput
+                                                                    value={item.id_vendor || ''}
+                                                                    onChange={(e) =>
+                                                                        perbaruiBarang(idx, 'id_vendor', e.target.value)
+                                                                    }
+                                                                    className="w-full text-xs"
+                                                                >
+                                                                    <option value="">-- Pilih vendor pemasok --</option>
+                                                                    {opsiVendor.map((v) => (
+                                                                        <option key={v.id_vendor} value={v.id_vendor}>
+                                                                            {v.nama_vendor}
+                                                                        </option>
+                                                                    ))}
+                                                                </SelectInput>
+                                                            </div>
+                                                            <SecondaryButton
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setIndeksItemVendor(idx);
+                                                                    setModalVendorBuka(true);
+                                                                }}
+                                                                className="shrink-0 whitespace-nowrap !py-2 text-xs"
+                                                            >
+                                                                + Vendor Baru
+                                                            </SecondaryButton>
+                                                        </div>
+                                                    </Field>
+                                                </div>
+
+                                                <div className="sm:col-span-12">
+                                                    <Field
                                                         label="Spesifikasi teknis detail"
                                                         required
                                                         error={errors[`items.${idx}.spesifikasi`]}
-                                                        petunjuk="Sebutkan merek, tipe, kapasitas, port, standar, atau kelengkapan lain yang dipersyaratkan."
                                                     >
                                                         <textarea
                                                             rows={2}
@@ -698,7 +724,6 @@ export default function Edit({
                     {/* 4. Berkas Pendukung / Lampiran */}
                     <Card
                         judul="Berkas pendukung / lampiran"
-                        deskripsi="Proposal, penawaran harga vendor (RAB), kajian teknis, atau dokumen justifikasi."
                     >
                         <IsiKartu className="space-y-4">
                             {/* Dokumen Lama Tersimpan */}
@@ -805,7 +830,6 @@ export default function Edit({
                 <div className="space-y-6 lg:col-span-4">
                     <Card
                         judul="Ringkasan estimasi usulan"
-                        deskripsi="Total kalkulasi kebutuhan anggaran belanja barang."
                     >
                         <IsiKartu className="space-y-4">
                             <div className="space-y-2 border-b border-line pb-3 text-sm">
@@ -841,9 +865,6 @@ export default function Edit({
                                 </span>
                                 <span className="mt-1 block text-2xl font-black text-brand-700">
                                     {formatRupiah(totalEstimasi)}
-                                </span>
-                                <span className="mt-1 block text-xs text-ink-500">
-                                    Sumber usulan: {data.sumber_dana || '-'}
                                 </span>
                             </div>
 
@@ -922,6 +943,14 @@ export default function Edit({
                     </div>
                 </div>
             </Modal>
+            <ModalVendorBaru
+                show={modalVendorBuka}
+                onClose={() => {
+                    setModalVendorBuka(false);
+                    setIndeksItemVendor(null);
+                }}
+                onCreated={handleVendorBaruDibuat}
+            />
         </AuthenticatedLayout>
     );
 }

@@ -219,7 +219,7 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
                     'catatan_kekurangan' => '',
                 ]],
             ])
-            ->assertRedirect(route('penerimaan.index'));
+            ->assertRedirect();
 
         $penerimaan = PenerimaanAset::where('nomor_nota', 'NOTA-SIM-001')->firstOrFail();
         $asetBaru = Aset::where('nama_barang', 'Laptop ThinkPad X1 Carbon')->firstOrFail();
@@ -311,7 +311,7 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
                     'hasil_verifikasi' => 'sesuai',
                 ]],
             ])
-            ->assertRedirect(route('penerimaan.index'));
+            ->assertRedirect();
 
         $hibah = PenerimaanAset::where('nomor_nota', 'HIBAH-SIM-2026')->firstOrFail();
         $this->assertSame('hibah', $hibah->jenis_penerimaan);

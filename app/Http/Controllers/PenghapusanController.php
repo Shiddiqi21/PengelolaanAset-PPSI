@@ -43,6 +43,7 @@ class PenghapusanController extends Controller
         // Ambil daftar aset aktif unit pemohon
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with([
                 'kategori',
@@ -293,6 +294,7 @@ class PenghapusanController extends Controller
 
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with(['kategori', 'penempatanAktif.ruangan.gedung', 'penempatanAktif.penanggungJawab']);
 
