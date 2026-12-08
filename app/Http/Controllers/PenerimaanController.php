@@ -218,11 +218,33 @@ class PenerimaanController extends Controller
         $penerimaanBaru = DB::transaction(function () use ($request, $user, $isHibah) {
             $pengajuan = null;
             if (! $isHibah) {
-                $pengajuan = Pengajuan::with('itemPengadaan')->lockForUpdate()->findOrFail($request->id_pengajuan);
+                $pengajuan = Pengajuan::with(['itemPengadaan', 'riwayatStatus'])->lockForUpdate()->findOrFail($request->id_pengajuan);
 
                 if (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true)) {
                     abort(422, 'Pengajuan belum didisposisikan atau tidak sedang dalam proses penerimaan.');
                 }
+            }
+
+            $registrasiAset = $request->boolean('registrasi_aset', true);
+            $sesuaiPenempatanPengajuan = $request->boolean('sesuai_penempatan_pengajuan', true);
+            $idRuangan = $request->id_ruangan;
+            $idPenggunaPj = $request->id_pengguna_pj;
+
+            if (! $isHibah && $pengajuan && $sesuaiPenempatanPengajuan) {
+                if (empty($idRuangan)) {
+                    $keteranganPengajuan = (string) ($pengajuan->keterangan ?? '');
+                    if (preg_match('/^Lokasi Penempatan:\s*(.+?)\s+-\s+/m', $keteranganPengajuan, $mRuang)) {
+                        $idRuangan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
+                    } elseif (preg_match('/^Lokasi Penempatan:\s*(\S+)/m', $keteranganPengajuan, $mRuang)) {
+                        $idRuangan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
+                    }
+                }
+                if (empty($idPenggunaPj)) {
+                    $riwayatPertama = $pengajuan->riwayatStatus->sortBy('id_riwayat_status')->first();
+                    $idPenggunaPj = $riwayatPertama?->id_pengguna ?? $pengajuan->id_pemohon;
+                }
+            } elseif ($isHibah && empty($idPenggunaPj)) {
+                $idPenggunaPj = $user->id_pengguna;
             }
 
             $statusMonitoringAwal = $user->isKasiAset() ? 'terverifikasi' : 'menunggu';
@@ -230,6 +252,8 @@ class PenerimaanController extends Controller
             $penerimaan = PenerimaanAset::create([
                 'id_pengajuan' => $pengajuan?->id_pengajuan,
                 'id_vendor' => $request->filled('id_vendor') ? $request->id_vendor : null,
+                'id_ruangan_tujuan' => ! empty($idRuangan) ? $idRuangan : null,
+                'id_pengguna_pj_tujuan' => ! empty($idPenggunaPj) ? $idPenggunaPj : null,
                 'id_verifikator' => $user->id_pengguna,
                 'jenis_penerimaan' => $isHibah ? 'hibah' : 'pengadaan',
                 'metode_perolehan' => trim((string) $request->metode_perolehan),
@@ -241,19 +265,6 @@ class PenerimaanController extends Controller
                 'id_kasi_pemeriksa' => $user->isKasiAset() ? $user->id_pengguna : null,
                 'waktu_monitoring_kasi' => $user->isKasiAset() ? now() : null,
             ]);
-
-            $registrasiAset = $request->boolean('registrasi_aset', true);
-            $idRuangan = $request->id_ruangan;
-            $idPenggunaPj = $request->id_pengguna_pj;
-
-            if (! $isHibah && $pengajuan) {
-                if (empty($idRuangan) && preg_match('/^Lokasi Penempatan:\s*([^\s-]+)/m', $pengajuan->keterangan ?? '', $mRuang)) {
-                    $idRuangan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
-                }
-                if (empty($idPenggunaPj)) {
-                    $idPenggunaPj = $pengajuan->id_pemohon;
-                }
-            }
 
             $tahunTerima = date('Y', strtotime($request->tanggal_terima));
             $prefix = "FTI-{$tahunTerima}-";
@@ -301,7 +312,7 @@ class PenerimaanController extends Controller
 
                             $spesifikasiLengkap = trim($spesifikasiDiterima . "\n[Metode Perolehan: {$penerimaan->metode_perolehan}]");
 
-                            $asetBaru = Aset::create([
+                            Aset::create([
                                 'id_kategori' => (int) $itemData['id_kategori'],
                                 'id_item_penerimaan' => $itemPenerimaan->id_item_penerimaan,
                                 'kode_aset' => $kodeAset,
@@ -315,18 +326,6 @@ class PenerimaanController extends Controller
                                 'kondisi' => 'baik',
                                 'status_aset' => 'aktif',
                             ]);
-
-                            if (! empty($idRuangan)) {
-                                PenempatanAset::create([
-                                    'id_aset' => $asetBaru->id_aset,
-                                    'id_ruangan' => $idRuangan,
-                                    'id_pengguna_pj' => $idPenggunaPj ?: $user->id_pengguna,
-                                    'id_item_mutasi' => null,
-                                    'tanggal_mulai' => now(),
-                                    'tanggal_selesai' => null,
-                                    'keterangan' => 'Penempatan awal barang hibah ' . $penerimaan->nomor_nota,
-                                ]);
-                            }
                         }
                     }
                 }
@@ -395,7 +394,7 @@ class PenerimaanController extends Controller
 
                         $spesifikasiLengkap = trim(($spesifikasiDiterima ?: $itemPengadaan->spesifikasi) . " [Metode Perolehan: {$penerimaan->metode_perolehan}]");
 
-                        $asetBaru = Aset::create([
+                        Aset::create([
                             'id_kategori' => $itemPengadaan->id_kategori,
                             'id_item_penerimaan' => $itemPenerimaan->id_item_penerimaan,
                             'kode_aset' => $kodeAset,
@@ -409,18 +408,6 @@ class PenerimaanController extends Controller
                             'kondisi' => 'baik',
                             'status_aset' => 'aktif',
                         ]);
-
-                        if (! empty($idRuangan) && ! empty($idPenggunaPj)) {
-                            PenempatanAset::create([
-                                'id_aset' => $asetBaru->id_aset,
-                                'id_ruangan' => $idRuangan,
-                                'id_pengguna_pj' => $idPenggunaPj,
-                                'id_item_mutasi' => null,
-                                'tanggal_mulai' => now(),
-                                'tanggal_selesai' => null,
-                                'keterangan' => 'Penempatan awal dari penerimaan ' . $penerimaan->nomor_nota,
-                            ]);
-                        }
                     }
                 }
             }
@@ -483,14 +470,11 @@ class PenerimaanController extends Controller
         });
 
         $pesanSukses = $isHibah
-            ? "Penerimaan barang hibah ({$penerimaanBaru->nomor_nota}) berhasil disimpan & unit aset teregistrasi. Silakan lanjutkan pembuatan BAST."
-            : "Verifikasi penerimaan barang ({$penerimaanBaru->nomor_nota}) berhasil disimpan & unit aset teregistrasi. Silakan lanjutkan pembuatan BAST.";
+            ? "Penerimaan barang hibah ({$penerimaanBaru->nomor_nota}) berhasil disimpan & unit aset teregistrasi. Lokasi & penanggung jawab akan aktif otomatis setelah BAST dibuat."
+            : "Verifikasi penerimaan barang ({$penerimaanBaru->nomor_nota}) berhasil disimpan & unit aset teregistrasi. Lokasi & penanggung jawab akan aktif otomatis setelah BAST dibuat.";
 
         return redirect()
-            ->route('bast.index', [
-                'buat' => $isHibah ? 'hibah' : 'penerimaan',
-                'id_penerimaan' => $penerimaanBaru->id_penerimaan,
-            ])
+            ->route('penerimaan.index')
             ->with('status', $pesanSukses);
     }
 

@@ -8,8 +8,10 @@ use App\Models\Aset;
 use App\Models\BeritaAcara;
 use App\Models\BeritaAcaraItem;
 use App\Models\Dokumen;
+use App\Models\PenempatanAset;
 use App\Models\PenerimaanAset;
 use App\Models\Pengajuan;
+use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\BastDocumentService;
@@ -439,7 +441,7 @@ class BastController extends Controller
                     'pihak_kedua_selaku_default' => $p2Selaku,
                     'dasar_hukum_default' => self::DASAR_HUKUM_DEFAULT,
                     'keterangan_default' => $ketDefault,
-                    'items' => $p->itemPenghapusan->map(function ($it) {
+                    'items' => $p->itemPenghapusan->map(function ($it) use ($p) {
                         return [
                             'id_aset' => $it->id_aset,
                             'kode_aset' => $it->aset?->kode_aset ?? '',
@@ -642,6 +644,55 @@ class BastController extends Controller
                     'kondisi' => $item['kondisi'] ?? 'baik',
                     'keterangan' => $item['keterangan'] ?? null,
                 ]);
+            }
+
+            // Tetapkan lokasi & penanggung jawab (pengusul asli) secara otomatis ke Master Aset saat BAST dibuat
+            if (in_array($bast->jenis_bast, ['penerimaan', 'hibah'], true) && $bast->id_penerimaan) {
+                $penerimaanBast = PenerimaanAset::with([
+                    'itemPenerimaan.aset.penempatanAktif',
+                    'pengajuan.riwayatStatus',
+                ])->find($bast->id_penerimaan);
+
+                if ($penerimaanBast) {
+                    $idRuanganTujuan = $penerimaanBast->id_ruangan_tujuan;
+                    if (empty($idRuanganTujuan) && $penerimaanBast->pengajuan) {
+                        $keteranganPengajuan = (string) ($penerimaanBast->pengajuan->keterangan ?? '');
+                        if (preg_match('/^Lokasi Penempatan:\s*(.+?)\s+-\s+/m', $keteranganPengajuan, $mRuang)) {
+                            $idRuanganTujuan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
+                        } elseif (preg_match('/^Lokasi Penempatan:\s*(\S+)/m', $keteranganPengajuan, $mRuang)) {
+                            $idRuanganTujuan = Ruangan::where('nomor_ruangan', trim($mRuang[1]))->value('id_ruangan');
+                        }
+                    }
+
+                    $idPjTujuan = $penerimaanBast->id_pengguna_pj_tujuan;
+                    if (empty($idPjTujuan) && $penerimaanBast->pengajuan) {
+                        $riwayatPertama = $penerimaanBast->pengajuan->riwayatStatus
+                            ->sortBy('id_riwayat_status')
+                            ->first();
+                        $idPjTujuan = $riwayatPertama?->id_pengguna ?? $penerimaanBast->pengajuan->id_pemohon;
+                    }
+                    if (empty($idPjTujuan)) {
+                        $idPjTujuan = $user->id_pengguna;
+                    }
+
+                    if (! empty($idRuanganTujuan) && ! empty($idPjTujuan)) {
+                        foreach ($penerimaanBast->itemPenerimaan as $itemPenerimaan) {
+                            foreach ($itemPenerimaan->aset as $aset) {
+                                if ($aset->penempatanAktif === null) {
+                                    PenempatanAset::create([
+                                        'id_aset' => $aset->id_aset,
+                                        'id_ruangan' => $idRuanganTujuan,
+                                        'id_pengguna_pj' => $idPjTujuan,
+                                        'id_item_mutasi' => null,
+                                        'tanggal_mulai' => $bast->tanggal_bast ?? now(),
+                                        'tanggal_selesai' => null,
+                                        'keterangan' => "Penempatan otomatis setelah BAST {$bast->nomor_bast}",
+                                    ]);
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             ActivityLogger::record(

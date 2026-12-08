@@ -181,16 +181,15 @@ class PenerimaanAsetTest extends TestCase
         $penerimaan = PenerimaanAset::where('nomor_nota', 'SJ-VENDOR-001')->first();
         $this->assertNotNull($penerimaan);
 
-        $response->assertRedirect(route('bast.index', [
-            'buat' => 'penerimaan',
-            'id_penerimaan' => $penerimaan->id_penerimaan,
-        ]));
+        $response->assertRedirect(route('penerimaan.index'));
         $response->assertSessionHas('status');
 
-        // Pastikan tabel penerimaan_aset tercatat termasuk metode_perolehan
+        // Pastikan tabel penerimaan_aset tercatat termasuk metode_perolehan & rencana penempatan (menunggu BAST)
         $this->assertDatabaseHas('penerimaan_aset', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'id_vendor' => $vendor->id_vendor,
+            'id_ruangan_tujuan' => $ruangan->id_ruangan,
+            'id_pengguna_pj_tujuan' => $pj->id_pengguna,
             'id_verifikator' => $operator->id_pengguna,
             'nomor_nota' => 'SJ-VENDOR-001',
             'metode_perolehan' => 'E-Purchasing Katalog Elektronik LKPP',
@@ -206,15 +205,40 @@ class PenerimaanAsetTest extends TestCase
         ]);
 
         // Pastikan unit aset didaftarkan sebanyak jumlah_diterima (2 unit) dengan format FTI-YYYY-XXXX
+        // Namun penempatan_aset BELUM dibuat sebelum BAST disusun
         $unitAset = Aset::where('nama_barang', 'PC All-in-One Core i7')->get();
         $this->assertCount(2, $unitAset);
+        $this->assertEquals(0, PenempatanAset::count());
         foreach ($unitAset as $aset) {
             $this->assertMatchesRegularExpression('/^FTI-2026-\d{4}$/', $aset->kode_aset);
             $this->assertEquals('baik', $aset->kondisi);
             $this->assertEquals('aktif', $aset->status_aset);
             $this->assertEquals(12000000.0, (float) $aset->harga_perolehan);
+            $this->assertNull($aset->penempatanAktif);
+        }
 
-            // Pastikan penempatan_aset juga dibuat
+        // Saat BAST dibuat (meskipun Pihak Kedua adalah Kepala Unit), lokasi & PJ pengusul asli (Pegawai) masuk otomatis
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'jenis_bast' => 'penerimaan',
+                'id_penerimaan' => $penerimaan->id_penerimaan,
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'tanggal_bast' => '2026-03-21',
+                'pihak_pertama' => $vendor->nama_vendor,
+                'pihak_kedua' => $pemohon->nama_lengkap,
+                'keterangan' => 'BAST Penerimaan PC All-in-One',
+                'items' => $unitAset->map(fn ($a) => [
+                    'id_aset' => $a->id_aset,
+                    'kode_aset' => $a->kode_aset,
+                    'nama_barang' => $a->nama_barang,
+                    'jumlah' => 1,
+                    'satuan' => 'unit',
+                    'kondisi' => 'baik',
+                ])->all(),
+            ])
+            ->assertRedirect(route('bast.index'));
+
+        foreach ($unitAset as $aset) {
             $this->assertDatabaseHas('penempatan_aset', [
                 'id_aset' => $aset->id_aset,
                 'id_ruangan' => $ruangan->id_ruangan,
@@ -289,10 +313,7 @@ class PenerimaanAsetTest extends TestCase
             ]);
 
         $penerimaanParsial = PenerimaanAset::where('nomor_nota', 'SJ-PARSIAL-001')->firstOrFail();
-        $responseSukses->assertRedirect(route('bast.index', [
-            'buat' => 'penerimaan',
-            'id_penerimaan' => $penerimaanParsial->id_penerimaan,
-        ]));
+        $responseSukses->assertRedirect(route('penerimaan.index'));
 
         // Karena hasil_verifikasi adalah 'kurang', unit aset tidak didaftarkan (hanya didaftarkan bila 'sesuai')
         $this->assertEquals(0, Aset::count());
@@ -334,10 +355,7 @@ class PenerimaanAsetTest extends TestCase
             ]);
 
         $penerimaanReject = PenerimaanAset::where('nomor_nota', 'SJ-REJECT-001')->firstOrFail();
-        $response->assertRedirect(route('bast.index', [
-            'buat' => 'penerimaan',
-            'id_penerimaan' => $penerimaanReject->id_penerimaan,
-        ]));
+        $response->assertRedirect(route('penerimaan.index'));
 
         // Tidak ada unit aset didaftarkan untuk barang yang tidak sesuai
         $this->assertEquals(0, Aset::count());
@@ -813,10 +831,7 @@ class PenerimaanAsetTest extends TestCase
             ]);
 
         $penerimaanA = PenerimaanAset::where('nomor_nota', 'NOTA-VENDOR-A-01')->firstOrFail();
-        $resVendorA->assertRedirect(route('bast.index', [
-            'buat' => 'penerimaan',
-            'id_penerimaan' => $penerimaanA->id_penerimaan,
-        ]));
+        $resVendorA->assertRedirect(route('penerimaan.index'));
 
         // Hanya 1 baris item_penerimaan tercipta untuk Vendor A (Laptop saja), 6 aset laptop teregistrasi, pengajuan masih 'diproses'
         $this->assertEquals(1, $penerimaanA->itemPenerimaan()->count());
@@ -850,10 +865,7 @@ class PenerimaanAsetTest extends TestCase
             ]);
 
         $penerimaanB = PenerimaanAset::where('nomor_nota', 'NOTA-VENDOR-B-02')->firstOrFail();
-        $resVendorB->assertRedirect(route('bast.index', [
-            'buat' => 'penerimaan',
-            'id_penerimaan' => $penerimaanB->id_penerimaan,
-        ]));
+        $resVendorB->assertRedirect(route('penerimaan.index'));
 
         $this->assertEquals(1, $penerimaanB->itemPenerimaan()->count());
         $this->assertEquals(4, Aset::where('nama_barang', 'Meja Kerja Lab')->count());

@@ -26,7 +26,7 @@ class LaporanTest extends TestCase
 
     public function test_operator_can_view_laporan_page(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
 
         $response = $this->actingAs($operator)->get('/laporan');
 
@@ -45,7 +45,7 @@ class LaporanTest extends TestCase
 
     public function test_pimpinan_can_view_laporan_page(): void
     {
-        $pimpinan = User::where('username', 'pimpinan')->first();
+        $pimpinan = User::where('username', 'dekan')->first();
 
         $response = $this->actingAs($pimpinan)->get('/pimpinan/laporan');
 
@@ -58,7 +58,7 @@ class LaporanTest extends TestCase
 
     public function test_pimpinan_can_view_pratinjau_laporan_page(): void
     {
-        $pimpinan = User::where('username', 'pimpinan')->first();
+        $pimpinan = User::where('username', 'dekan')->first();
 
         $response = $this->actingAs($pimpinan)->get('/pimpinan/laporan/pratinjau');
 
@@ -73,7 +73,7 @@ class LaporanTest extends TestCase
 
     public function test_kepala_kantor_can_view_laporan_page(): void
     {
-        $kepala = User::where('username', 'kepala')->first();
+        $kepala = User::where('username', 'kepalakantor')->first();
 
         $response = $this->actingAs($kepala)->get('/kepala-kantor/laporan');
 
@@ -86,7 +86,7 @@ class LaporanTest extends TestCase
 
     public function test_operator_cannot_close_period_when_discrepancies_exist(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
         $kategori = \App\Models\KategoriAset::query()->first();
 
         // Buat 1 aset tanpa nomor seri agar pasti muncul selisih
@@ -115,7 +115,7 @@ class LaporanTest extends TestCase
 
     public function test_operator_can_close_period_when_clear_and_active_period_advances(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
 
         // Bersihkan seluruh aset agar 0 selisih untuk menguji penutupan periode
         \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
@@ -164,7 +164,7 @@ class LaporanTest extends TestCase
 
     public function test_pimpinan_cannot_close_period(): void
     {
-        $pimpinan = User::where('username', 'pimpinan')->first();
+        $pimpinan = User::where('username', 'dekan')->first();
 
         $response = $this->actingAs($pimpinan)->post('/laporan/tutup-periode');
         $response->assertForbidden();

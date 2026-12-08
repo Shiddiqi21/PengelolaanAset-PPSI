@@ -37,7 +37,7 @@ class CetakLabelTest extends TestCase
 
     public function test_operator_can_view_cetak_label_page_with_seeded_assets(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
 
         $response = $this->actingAs($operator)->get('/cetak-label');
 
@@ -52,7 +52,7 @@ class CetakLabelTest extends TestCase
 
     public function test_filter_by_keyword_searches_code_and_name(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
 
         $response = $this->actingAs($operator)->get('/cetak-label?q=FTI-2024-0001');
 
@@ -71,7 +71,7 @@ class CetakLabelTest extends TestCase
     public function test_qr_scan_page_displays_asset_identity_repair_status_and_full_history(): void
     {
         $aset = Aset::where('kode_aset', 'FTI-2024-0001')->firstOrFail();
-        $pemohon = User::where('username', 'pemohon')->firstOrFail();
+        $pemohon = User::where('username', 'kadep_si')->firstOrFail();
         $teknisi = User::where('username', 'teknisi')->firstOrFail();
 
         $pengajuan = \App\Models\Pengajuan::create([
@@ -116,7 +116,7 @@ class CetakLabelTest extends TestCase
             );
 
         // 2. Saat dibuka oleh Operator yang sudah login, tautan aksi Master Aset aktif
-        $operator = User::where('username', 'admin')->firstOrFail();
+        $operator = User::where('username', 'operator')->firstOrFail();
         $this->actingAs($operator)->get('/aset-qr/FTI-2024-0001')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page

@@ -38,7 +38,7 @@ class KartuKendaliTest extends TestCase
 
     public function test_operator_can_view_kartu_kendali_page(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
 
         $response = $this->actingAs($operator)->get('/kartu-kendali');
 
@@ -57,7 +57,7 @@ class KartuKendaliTest extends TestCase
 
     public function test_operator_can_switch_room_filter(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
         $ruangan = Ruangan::first();
 
         $this->assertNotNull($ruangan);
@@ -69,14 +69,14 @@ class KartuKendaliTest extends TestCase
             ->component('KartuKendali/Index')
             ->where('ruanganAktif.id_ruangan', $ruangan->id_ruangan)
             ->has('daftarAsetDir')
-            ->where('penandatangan.uakpb.nama', 'Husnil Kamil, M.T.')
-            ->where('penandatangan.pj_ruangan.nama', 'Widya Astuti, SE., M.Si')
+            ->where('penandatangan.uakpb.nama', 'Wakil Dekan II')
+            ->where('penandatangan.pj_ruangan.nama', 'Kasi Aset')
         );
     }
 
     public function test_operator_can_update_dir_identitas_and_download_dir_pdf(): void
     {
-        $operator = User::where('username', 'admin')->first();
+        $operator = User::where('username', 'operator')->first();
         $ruangan = Ruangan::firstOrFail();
 
         $this->actingAs($operator)
@@ -99,7 +99,7 @@ class KartuKendaliTest extends TestCase
 
     public function test_dir_displays_historical_snapshot_when_past_date_is_selected(): void
     {
-        $operator = User::where('username', 'admin')->firstOrFail();
+        $operator = User::where('username', 'operator')->firstOrFail();
         $ruangan = Ruangan::firstOrFail();
         $kategori = KategoriAset::firstOrFail();
 

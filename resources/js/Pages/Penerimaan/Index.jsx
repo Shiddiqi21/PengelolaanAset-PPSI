@@ -143,6 +143,7 @@ export default function PenerimaanIndex({
         bukti_nota: null,
         catatan: '',
         registrasi_aset: true,
+        sesuai_penempatan_pengajuan: true,
         id_ruangan: '',
         id_pengguna_pj: '',
         items: [],
@@ -274,6 +275,7 @@ export default function PenerimaanIndex({
             ...form.data,
             id_pengajuan: id,
             id_vendor: vendorDefaultId,
+            sesuai_penempatan_pengajuan: true,
             id_ruangan: selected?.id_ruangan_default ? String(selected.id_ruangan_default) : '',
             id_pengguna_pj: selected?.id_pengguna_pj_default ? String(selected.id_pengguna_pj_default) : '',
             items: itemBaru,
@@ -1210,9 +1212,38 @@ export default function PenerimaanIndex({
 
                                 {form.data.registrasi_aset && (
                                     <div className="space-y-3 pt-2 border-t border-line/70">
-                                        {pengajuanTerpilih && (
+                                        {form.data.jenis_penerimaan === 'pengadaan' && (
+                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={form.data.sesuai_penempatan_pengajuan}
+                                                    onChange={(e) => {
+                                                        const aktif = e.target.checked;
+                                                        if (aktif && pengajuanTerpilih) {
+                                                            form.setData({
+                                                                ...form.data,
+                                                                sesuai_penempatan_pengajuan: true,
+                                                                id_ruangan: pengajuanTerpilih.id_ruangan_default
+                                                                    ? String(pengajuanTerpilih.id_ruangan_default)
+                                                                    : '',
+                                                                id_pengguna_pj: pengajuanTerpilih.id_pengguna_pj_default
+                                                                    ? String(pengajuanTerpilih.id_pengguna_pj_default)
+                                                                    : '',
+                                                            });
+                                                        } else {
+                                                            form.setData('sesuai_penempatan_pengajuan', aktif);
+                                                        }
+                                                    }}
+                                                    className="rounded border-line text-brand-600 focus:ring-brand-600"
+                                                />
+                                                <span className="text-xs font-medium text-ink-800">
+                                                    Sesuaikan ruangan & penanggung jawab dengan data pengajuan
+                                                </span>
+                                            </label>
+                                        )}
+                                        {pengajuanTerpilih && form.data.sesuai_penempatan_pengajuan ? (
                                             <div className="rounded-lg border border-brand-200 bg-brand-50/70 px-3.5 py-2.5 text-xs text-brand-900">
-                                                <strong>Otomatis Sesuai Data Pengajuan:</strong> Ruangan penempatan (
+                                                <strong>Rencana Penempatan (Aktif Setelah BAST):</strong> Mengikuti data pengajuan — Ruangan (
                                                 <span className="font-semibold">
                                                     {pengajuanTerpilih.lokasi_default_label || 'Sesuai Unit Pengusul'}
                                                 </span>
@@ -1220,22 +1251,25 @@ export default function PenerimaanIndex({
                                                 <span className="font-semibold">
                                                     {pengajuanTerpilih.nama_pj_default || pengajuanTerpilih.pemohon?.nama_lengkap}
                                                 </span>
-                                                ) telah diisi otomatis dan terkunci mengikuti data pengajuan.
+                                                ). Akan otomatis ditetapkan ke Master Aset setelah BAST dibuat.
+                                            </div>
+                                        ) : (
+                                            <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+                                                <strong>Menunggu BAST:</strong> Rencana ruangan dan penanggung jawab yang Anda pilih akan disimpan terlebih dahulu dan otomatis diterapkan ke Master Aset setelah BAST dibuat.
                                             </div>
                                         )}
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         <Field
-                                            label={
-                                                form.data.jenis_penerimaan === 'pengadaan'
-                                                    ? 'Ruangan penempatan awal'
-                                                    : 'Ruangan penempatan awal (opsional)'
-                                            }
+                                            label="Ruangan penempatan awal (opsional)"
                                             htmlFor="id_ruangan"
                                             error={form.errors.id_ruangan}
                                         >
                                             <SelectInput
                                                 id="id_ruangan"
-                                                disabled={form.data.jenis_penerimaan === 'pengadaan'}
+                                                disabled={
+                                                    form.data.jenis_penerimaan === 'pengadaan' &&
+                                                    form.data.sesuai_penempatan_pengajuan
+                                                }
                                                 value={form.data.id_ruangan}
                                                 onChange={(e) => form.setData('id_ruangan', e.target.value)}
                                                 className="w-full"
@@ -1256,7 +1290,10 @@ export default function PenerimaanIndex({
                                         >
                                             <SelectInput
                                                 id="id_pengguna_pj"
-                                                disabled={form.data.jenis_penerimaan === 'pengadaan'}
+                                                disabled={
+                                                    form.data.jenis_penerimaan === 'pengadaan' &&
+                                                    form.data.sesuai_penempatan_pengajuan
+                                                }
                                                 value={form.data.id_pengguna_pj}
                                                 onChange={(e) => form.setData('id_pengguna_pj', e.target.value)}
                                                 className="w-full"
@@ -1654,7 +1691,7 @@ export default function PenerimaanIndex({
             <ConfirmDialog
                 show={konfirmasiSimpanBuka}
                 judul="Simpan verifikasi penerimaan & registrasi aset?"
-                pesan="Data kedatangan barang dari vendor akan dicatat dan unit yang sesuai akan otomatis teregistrasi ke dalam Master Aset FTI."
+                pesan="Data kedatangan barang akan dicatat dan unit yang sesuai akan teregistrasi di Master Aset. Lokasi ruangan & penanggung jawab akan aktif otomatis setelah BAST dibuat."
                 rincian={
                     pengajuanTerpilih ? (
                         <div className="space-y-1">

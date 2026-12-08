@@ -186,6 +186,15 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
             judul: 'Lokasi',
         },
         {
+            judul: 'Penanggung jawab',
+            render: (b) =>
+                b.penanggung_jawab ? (
+                    <span className="text-ink-900">{b.penanggung_jawab}</span>
+                ) : (
+                    <span className="text-xs font-medium text-amber-700">Belum ada PJ</span>
+                ),
+        },
+        {
             judul: 'Kondisi',
             render: (b) => <StatusText nada={b.kondisi_nada}>{b.kondisi_label}</StatusText>,
         },
@@ -337,6 +346,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                             className="w-full py-2.5 text-sm"
                         >
                             <option value="">Semua lokasi</option>
+                            <option value="belum_ditempatkan">Belum ditempatkan (Gudang / Menunggu BAST)</option>
                             {opsiLokasi.map((r) => (
                                 <option key={r.id_ruangan} value={r.id_ruangan}>
                                     {r.nama_ruangan ?? r.nomor_ruangan}
@@ -356,6 +366,8 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                             className="w-full py-2.5 text-sm"
                         >
                             <option value="">Semua penanggung jawab</option>
+                            <option value="sudah_ada">Sudah ada penanggung jawab</option>
+                            <option value="belum_ada">Belum ada penanggung jawab</option>
                             {opsiPj.map((u) => (
                                 <option key={u.id_pengguna} value={u.id_pengguna}>
                                     {u.nama_lengkap}

@@ -35,13 +35,13 @@ class NotifikasiPeranTest extends TestCase
 
     public function test_setiap_peran_hanya_menerima_notifikasi_sesuai_kewenangannya_dan_semua_tautan_valid(): void
     {
-        $operator = User::where('username', 'admin')->firstOrFail();
+        $operator = User::where('username', 'operator')->firstOrFail();
         $kasi = User::where('username', 'kasiaset')->firstOrFail();
-        $dekan = User::where('username', 'pimpinan')->firstOrFail();
-        $wadek2 = User::where('username', 'husnilkamil')->firstOrFail();
-        $kakan = User::where('username', 'kepala')->firstOrFail();
-        $kadepSI = User::where('username', 'pemohon')->firstOrFail();
-        $pegawaiSI = User::where('username', 'suryaafnarius')->firstOrFail();
+        $dekan = User::where('username', 'dekan')->firstOrFail();
+        $wadek2 = User::where('username', 'wadek')->firstOrFail();
+        $kakan = User::where('username', 'kepalakantor')->firstOrFail();
+        $kadepSI = User::where('username', 'kadep_si')->firstOrFail();
+        $pegawaiSI = User::where('username', 'pegawai_si')->firstOrFail();
         $teknisi = User::where('username', 'teknisi')->firstOrFail();
 
         $kat = KategoriAset::firstOrFail();
@@ -207,14 +207,14 @@ class NotifikasiPeranTest extends TestCase
 
     public function test_akun_peran_ganda_menerima_notifikasi_gabungan_kedua_perannya(): void
     {
-        $kakan = User::where('username', 'kepala')->firstOrFail();
-        $kadepSI = User::where('username', 'pemohon')->firstOrFail();
+        $kakan = User::where('username', 'kepalakantor')->firstOrFail();
+        $kadepSI = User::where('username', 'kadep_si')->firstOrFail();
         $peranPemohon = Peran::where('nama_peran', PeranNama::PEMOHON)->firstOrFail();
         $kakan->semuaPeran()->syncWithoutDetaching([$peranPemohon->id_peran]);
         $kakan->update(['id_unit' => $kadepSI->id_unit]);
         $kakan->refresh();
 
-        $pegawaiSI = User::where('username', 'suryaafnarius')->firstOrFail();
+        $pegawaiSI = User::where('username', 'pegawai_si')->firstOrFail();
 
         Pengajuan::create([
             'id_pemohon' => $kadepSI->id_pengguna,

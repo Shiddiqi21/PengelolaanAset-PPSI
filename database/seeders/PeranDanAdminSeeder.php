@@ -102,78 +102,34 @@ class PeranDanAdminSeeder extends Seeder
         );
 
         // [username, email, nip, nama_lengkap, peran_utama, unit, sub_unit, peran_tambahan]
-        // Data riil Tenaga Kependidikan & Tenaga Pendidik FTI Universitas Andalas
+        // 12 akun ringkas per peran & departemen FTI Universitas Andalas (password default local: password123)
         $akun = [
-            // 1. KASI ASET (Kepala Seksi Keuangan & Aset) & OPERATOR ASET FAKULTAS
-            ['kasiaset', 'widyaastuti@fti.unand.ac.id', '198404202010122004', 'Widya Astuti, SE., M.Si', PeranNama::KASI_ASET, $fakultas, $tataUsaha, []],
-            ['admin', 'rikibasra@fti.unand.ac.id', null, 'Riki Basra, A.Md', PeranNama::OPERATOR, $fakultas, $tataUsaha, []],
+            // 1. OPERATOR ASET FAKULTAS
+            ['operator', 'operator@fti.unand.ac.id', '199001012020011001', 'Operator Aset', PeranNama::OPERATOR, $fakultas, $tataUsaha, []],
 
             // 2. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
-            ['pimpinan', 'lusisusanti@fti.unand.ac.id', '197608152006042040', 'Prof. Dr. Lusi Susanti, S.T., M.Eng.', PeranNama::PIMPINAN_1, $fakultas, $tataUsaha, []],
-            ['rianferdian', 'rianferdian@fti.unand.ac.id', '198609162014041001', 'Rian Ferdian', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['husnilkamil', 'husnilkamil@fti.unand.ac.id', '198201182008121002', 'Husnil Kamil, M.T.', PeranNama::PIMPINAN_2, $deptSI, $subSiEnterprise, []],
+            ['dekan', 'dekan@fti.unand.ac.id', '197601012005011001', 'Dekan', PeranNama::PIMPINAN_1, $fakultas, null, []],
+            ['wadek', 'wadek2@fti.unand.ac.id', '198001012008011001', 'Wakil Dekan II', PeranNama::PIMPINAN_2, $fakultas, null, []],
 
-            // 3. KEPALA KANTOR SEKRETARIAT
-            ['kepala', 'khairismanfedra@fti.unand.ac.id', null, 'Khairisman Fedra, S.Pt', PeranNama::KEPALA_KANTOR, $fakultas, $tataUsaha, []],
+            // 3. KEPALA KANTOR, KASI ASET, & TEKNISI FAKULTAS
+            ['kepalakantor', 'kepalakantor@fti.unand.ac.id', '197901012006011001', 'Kepala Kantor', PeranNama::KEPALA_KANTOR, $fakultas, $tataUsaha, []],
+            ['kasiaset', 'kasiaset@fti.unand.ac.id', '198501012012011001', 'Kasi Aset', PeranNama::KASI_ASET, $fakultas, $tataUsaha, []],
+            ['teknisi', 'teknisi@fti.unand.ac.id', '199201012021011001', 'Teknisi', PeranNama::TEKNISI, $fakultas, $tataUsaha, []],
 
-            // 4. KEPALA UNIT / KETUA DEPARTEMEN (3 Jurusan FTI Unand)
-            // - Kepala Unit Departemen Sistem Informasi: Ricky Akbar
-            ['pemohon', 'rickyakbar@fti.unand.ac.id', '198410062012121001', 'Ricky Akbar', PeranNama::PEMOHON, $deptSI, $subSiEnterprise, []],
-            // - Kepala Unit Departemen Teknik Komputer: Dr. Eng. Tati Erlina
-            ['tatierlina', 'tatierlina@fti.unand.ac.id', '197804142002122003', 'Dr. Eng. Tati Erlina', PeranNama::PEMOHON, $deptTK, $subTk, []],
-            // - Kepala Unit Departemen Informatika: Dr. Wahyudi, S.T., M.T.
-            ['wahyudi', 'wahyudi@fti.unand.ac.id', '198105052014041001', 'Dr. Wahyudi, S.T., M.T.', PeranNama::PEMOHON, $deptIF, $subIf, []],
+            // 4. DEPARTEMEN SISTEM INFORMASI (Kepala Unit & Pegawai/Dosen)
+            ['kadep_si', 'kadep.si@fti.unand.ac.id', '198201012010011001', 'Kepala Departemen SI', PeranNama::PEMOHON, $deptSI, null, []],
+            ['pegawai_si', 'pegawai.si@fti.unand.ac.id', '199101012019011001', 'Pegawai SI', PeranNama::PEGAWAI, $deptSI, null, []],
 
-            // 5. TEKNISI FAKULTAS
-            ['teknisi', 'khalifatulamin@fti.unand.ac.id', null, 'Khalifatul Amin, A.Md', PeranNama::TEKNISI, $fakultas, $tataUsaha, []],
-            ['divajannatul', 'divajannatul@fti.unand.ac.id', null, 'Diva Jannatul Makwa, A.Md.T', PeranNama::TEKNISI, $fakultas, $tataUsaha, []],
+            // 5. DEPARTEMEN TEKNIK KOMPUTER (Kepala Unit & Pegawai/Dosen)
+            ['kadep_tk', 'kadep.tk@fti.unand.ac.id', '198301012010011002', 'Kepala Departemen TK', PeranNama::PEMOHON, $deptTK, null, []],
+            ['pegawai_tk', 'pegawai.tk@fti.unand.ac.id', '199101012019011002', 'Pegawai TK', PeranNama::PEGAWAI, $deptTK, null, []],
 
-            // 6A. DOSEN DEPARTEMEN SISTEM INFORMASI (Sesuai laman resmi FTI Unand)
-            ['suryaafnarius', 'suryaafnarius@fti.unand.ac.id', '196404091995121001', 'Surya Afnarius', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['fajrilakbar', 'fajrilakbar@fti.unand.ac.id', '198001102008121001', 'Fajril Akbar', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['hasdiputra', 'hasdiputra@fti.unand.ac.id', '198307272008121003', 'Hasdi Putra', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['mezasilvana', 'mezasilvana@fti.unand.ac.id', '198103252008122003', 'Meza Silvana', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['harissuryamen', 'harissuryamen@fti.unand.ac.id', '197503232012121001', 'Haris Suryamen', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['dwiwelly', 'dwiwelly@fti.unand.ac.id', '199108122019032018', 'Dwi Welly Sukma Nirad', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['jefrilrahmadoni', 'jefrilrahmadoni@fti.unand.ac.id', '198904152019031009', 'Jefril Rahmadoni', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['afriyantidwi', 'afriyantidwi@fti.unand.ac.id', '198904212019032024', 'Afriyanti Dwi Kartika', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['ullyamega', 'ullyamega@fti.unand.ac.id', '199011032019032008', 'Ullya Mega Wahyuni', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['adiarga', 'adiarga@fti.unand.ac.id', '199208202019031005', 'Adi Arga Arifnur', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['hafizahhanim', 'hafizahhanim@fti.unand.ac.id', '199309292019032022', 'Hafizah Hanim', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['rahmatikapratama', 'rahmatikapratama@fti.unand.ac.id', '199308152022032017', 'Rahmatika Pratama Santi', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['nisadwi', 'nisadwi@fti.unand.ac.id', '199206042024062001', 'Nisa Dwi Angresti', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['hafzatinnurlatifa', 'hafzatinnurlatifa@fti.unand.ac.id', '199601222024062002', 'Hafzatin Nurlatifa', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['ainahubby', 'ainahubby@fti.unand.ac.id', null, 'Aina Hubby Aziira, M.Eng.', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-            ['febbyapri', 'febbyapri@fti.unand.ac.id', null, 'Febby Apri Wenando, M.Eng.', PeranNama::PEGAWAI, $deptSI, $subSiEnterprise, []],
-
-            // 6B. DOSEN DEPARTEMEN TEKNIK KOMPUTER (Sesuai laman resmi FTI Unand)
-            ['pegawai', 'ratnaaisuwarya@fti.unand.ac.id', '198410302008122002', 'Ratna Aisuwarya', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['wermankasoep', 'wermankasoep@fti.unand.ac.id', null, 'Ir. Werman Kasoep, M.Kom.', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['budirahmadya', 'budirahmadya@fti.unand.ac.id', '198112222008121004', 'Budi Rahmadya', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['rahmiekaputri', 'rahmiekaputri@fti.unand.ac.id', '198407232008012001', 'Rahmi Eka Putri', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['derisma', 'derisma@fti.unand.ac.id', '198204192010122001', 'Derisma', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['dodonyendri', 'dodonyendri@fti.unand.ac.id', '196303091986031001', 'Dodon Yendri', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['hafizhersyah', 'hafizhersyah@fti.unand.ac.id', '198502112008011003', 'Mohammad Hafiz Hersyah', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['dodyichwana', 'dodyichwana@fti.unand.ac.id', '198611072015041001', 'Dody Ichwana Putra', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['lathifaharief', 'lathifaharief@fti.unand.ac.id', '198109122014042001', 'Lathifah Arief', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['nefyputery', 'nefyputery@fti.unand.ac.id', '199111192018032001', 'Nefy Putery Novani', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['destayolanda', 'destayolanda@fti.unand.ac.id', '199112152024062001', 'Desta Yolanda', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['rifkisuwandi', 'rifkisuwandi@fti.unand.ac.id', '199402062022031004', 'Rifki Suwandi', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['yoanpurbolingga', 'yoanpurbolingga@fti.unand.ac.id', '199303272024061002', 'Yoan Purbolingga', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['rizkahadelina', 'rizkahadelina@fti.unand.ac.id', null, 'Rizka Hadelina, M.T.', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-            ['arryaanandika', 'arryaanandika@fti.unand.ac.id', null, 'Arrya Anandika, M.T.', PeranNama::PEGAWAI, $deptTK, $subTk, []],
-
-            // 6C. DOSEN DEPARTEMEN INFORMATIKA
-            ['afdhaldinilhak', 'afdhaldinilhak@fti.unand.ac.id', '199006232024061001', 'Afdhal Dinilhak, M.Kom', PeranNama::PEGAWAI, $deptIF, $subIf, []],
-            ['ajengdwiasti', 'ajengdwiasti@fti.unand.ac.id', '199506032024062001', 'Ajeng Dwi Asti, S.Komp, M.Kom', PeranNama::PEGAWAI, $deptIF, $subIf, []],
-            ['anggihadi', 'anggihadi@fti.unand.ac.id', '199309242024061003', 'Anggi Hadi Wijaya', PeranNama::PEGAWAI, $deptIF, $subIf, []],
-            ['arifanrahman', 'arifanrahman@fti.unand.ac.id', '199408282024061001', 'Arifan Rahman', PeranNama::PEGAWAI, $deptIF, $subIf, []],
-            ['budysatria', 'budysatria@fti.unand.ac.id', '110199204202405101', 'Budy Satria', PeranNama::PEGAWAI, $deptIF, $subIf, []],
-            ['luthfilkhairi', 'luthfilkhairi@fti.unand.ac.id', '110199406202405102', 'Luthfil Khairi', PeranNama::PEGAWAI, $deptIF, $subIf, []],
-            ['nurfiah', 'nurfiah@fti.unand.ac.id', '110199108202405101', 'Nurfiah', PeranNama::PEGAWAI, $deptIF, $subIf, []],
+            // 6. DEPARTEMEN INFORMATIKA (Kepala Unit & Pegawai/Dosen)
+            ['kadep_if', 'kadep.if@fti.unand.ac.id', '198401012010011003', 'Kepala Departemen IF', PeranNama::PEMOHON, $deptIF, null, []],
+            ['pegawai_if', 'pegawai.if@fti.unand.ac.id', '199101012019011003', 'Pegawai IF', PeranNama::PEGAWAI, $deptIF, null, []],
         ];
 
-        $passwordAkun = 'password';
+        $passwordAkun = 'password123';
 
         // Di production akun contoh tidak dibuat. Hanya admin awal, dan hanya bila
         // ADMIN_AWAL_PASSWORD diisi di .env. Setelah masuk, segera ganti kata sandinya.
@@ -197,7 +153,7 @@ class PeranDanAdminSeeder extends Seeder
                 [
                     'id_peran' => $role->id_peran,
                     'id_unit' => $unit->id_unit,
-                    'id_sub_unit' => $subUnit->id_sub_unit,
+                    'id_sub_unit' => $subUnit?->id_sub_unit,
                     'nip' => $nip,
                     'nama_lengkap' => $nama,
                     'email' => $email,

@@ -469,6 +469,74 @@ class MasterAsetTest extends TestCase
                 ->where('kpi.3.href', route('pemeliharaan.index', absolute: false)));
     }
 
+    public function test_filter_aset_sudah_dan_belum_ada_penanggung_jawab_serta_belum_ditempatkan(): void
+    {
+        $operator = $this->akunOperator();
+        $kat = KategoriAset::query()->create([
+            'kode_kategori' => 'KMP',
+            'nama_kategori' => 'Komputer & Laptop',
+            'masa_manfaat_tahun' => 4,
+        ]);
+        $gedung = Gedung::query()->create(['kode_gedung' => 'FTI', 'nama_gedung' => 'Gedung FTI']);
+        $ruangan = Ruangan::query()->create([
+            'id_gedung' => $gedung->id_gedung,
+            'id_unit' => $operator->id_unit,
+            'id_sub_unit' => $operator->id_sub_unit,
+            'lantai' => 2,
+            'nomor_ruangan' => 'SI-202',
+            'nama_ruangan' => 'Ruang Lab SI',
+        ]);
+
+        $asetDenganPj = Aset::query()->create([
+            'id_kategori' => $kat->id_kategori,
+            'kode_aset' => 'FTI-2026-0101',
+            'nama_barang' => 'Laptop Sudah Ada PJ',
+            'tahun_perolehan' => 2026,
+            'harga_perolehan' => 12000000,
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+        PenempatanAset::query()->create([
+            'id_aset' => $asetDenganPj->id_aset,
+            'id_ruangan' => $ruangan->id_ruangan,
+            'id_pengguna_pj' => $operator->id_pengguna,
+            'tanggal_mulai' => now(),
+            'tanggal_selesai' => null,
+            'keterangan' => 'Penempatan aktif',
+        ]);
+
+        Aset::query()->create([
+            'id_kategori' => $kat->id_kategori,
+            'kode_aset' => 'FTI-2026-0102',
+            'nama_barang' => 'Monitor Menunggu BAST',
+            'tahun_perolehan' => 2026,
+            'harga_perolehan' => 3000000,
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+
+        $this->actingAs($operator)
+            ->get(route('aset.index', ['pj' => 'sudah_ada']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('aset.data', 1)
+                ->where('aset.data.0.kode_aset', 'FTI-2026-0101'));
+
+        $this->actingAs($operator)
+            ->get(route('aset.index', ['pj' => 'belum_ada']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('aset.data', 1)
+                ->where('aset.data.0.kode_aset', 'FTI-2026-0102'));
+
+        $this->actingAs($operator)
+            ->get(route('aset.index', ['lokasi' => 'belum_ditempatkan']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('aset.data', 1)
+                ->where('aset.data.0.kode_aset', 'FTI-2026-0102'));
+    }
+
     private function akunOperator(): User
     {
         $peran = Peran::query()->firstOrCreate(
