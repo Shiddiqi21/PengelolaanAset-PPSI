@@ -127,6 +127,57 @@ class User extends Authenticatable
     }
 
     /**
+     * Peran struktural wajib yang tidak boleh kosong (minimal 1 pengguna aktif).
+     *
+     * @var list<string>
+     */
+    public const PERAN_KRITIS = [
+        PeranNama::OPERATOR,
+        PeranNama::PIMPINAN_1,
+        PeranNama::PIMPINAN_2,
+        PeranNama::KEPALA_KANTOR,
+        PeranNama::KASI_ASET,
+    ];
+
+    /**
+     * Daftar peran kritis (model Peran) di mana akun ini adalah satu-satunya pemegang aktif.
+     *
+     * @return list<Peran>
+     */
+    public function jabatanKritisTerakhir(): array
+    {
+        if (! $this->is_aktif) {
+            return [];
+        }
+
+        $peranUser = $this->semuaPeran()
+            ->whereIn('nama_peran', self::PERAN_KRITIS)
+            ->get();
+
+        if ($peranUser->isEmpty() && $this->peran && in_array($this->peran->nama_peran, self::PERAN_KRITIS, true)) {
+            $peranUser = collect([$this->peran]);
+        }
+
+        $terakhir = [];
+        foreach ($peranUser as $peran) {
+            $adaPenggantiAktif = static::query()
+                ->where('is_aktif', true)
+                ->where('id_pengguna', '!=', $this->id_pengguna)
+                ->where(function ($q) use ($peran) {
+                    $q->where('id_peran', $peran->id_peran)
+                        ->orWhereHas('semuaPeran', fn ($sq) => $sq->where('peran.id_peran', $peran->id_peran));
+                })
+                ->exists();
+
+            if (! $adaPenggantiAktif) {
+                $terakhir[] = $peran;
+            }
+        }
+
+        return $terakhir;
+    }
+
+    /**
      * Benar bila akun ini operator aktif satu-satunya. Dipakai agar sistem tidak
      * kehilangan operator terakhir (dinonaktifkan atau diganti perannya).
      */

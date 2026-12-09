@@ -913,11 +913,21 @@ class BastController extends Controller
     private function ambilPejabatDefault(): array
     {
         $userWadek2 = User::query()
-            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_2))
+            ->where('is_aktif', true)
+            ->where(function ($q) {
+                $q->whereHas('peran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_2))
+                    ->orWhereHas('semuaPeran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_2));
+            })
+            ->orderByDesc('id_pengguna')
             ->first();
 
         $userDekan = User::query()
-            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_1))
+            ->where('is_aktif', true)
+            ->where(function ($q) {
+                $q->whereHas('peran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_1))
+                    ->orWhereHas('semuaPeran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_1));
+            })
+            ->orderByDesc('id_pengguna')
             ->first();
 
         return [

@@ -162,17 +162,30 @@ class KartuKendaliController extends Controller
             : collect();
 
         $pjUser = $penempatan->first()?->penanggungJawab
-            ?? User::where('username', 'pemohon')->first();
-        $namaPj = $pjUser?->nama_lengkap ?? 'Ricky Akbar';
+            ?? User::query()
+                ->where('is_aktif', true)
+                ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PEMOHON))
+                ->first();
+        $namaPj = $pjUser?->nama_lengkap ?? '-';
 
-        // Pejabat penandatangan resmi DIR FTI UNAND:
+        // Pejabat penandatangan resmi DIR FTI UNAND (hanya ambil pejabat yang sedang aktif):
         // Kiri: Penanggung Jawab UAKPB (Wakil Dekan II)
         // Kanan: Penanggung Jawab Ruangan (Kepala Seksi Keuangan & Aset)
         $wadek2 = User::query()
-            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_2))
+            ->where('is_aktif', true)
+            ->where(function ($q) {
+                $q->whereHas('peran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_2))
+                    ->orWhereHas('semuaPeran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_2));
+            })
+            ->orderByDesc('id_pengguna')
             ->first();
         $kasiAset = User::query()
-            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::KASI_ASET))
+            ->where('is_aktif', true)
+            ->where(function ($q) {
+                $q->whereHas('peran', fn ($sq) => $sq->where('nama_peran', PeranNama::KASI_ASET))
+                    ->orWhereHas('semuaPeran', fn ($sq) => $sq->where('nama_peran', PeranNama::KASI_ASET));
+            })
+            ->orderByDesc('id_pengguna')
             ->first();
 
         $penandatangan = [
