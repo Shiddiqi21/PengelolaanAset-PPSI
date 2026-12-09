@@ -159,7 +159,7 @@ export default function NotifikasiBell() {
                             </p>
                         </div>
                     ) : (
-                        <ul className="max-h-[380px] divide-y divide-line overflow-y-auto">
+                        <ul data-lenis-prevent className="max-h-[380px] divide-y divide-line overflow-y-auto">
                             {items.map((item) => {
                                 const belumDibaca = !sudahDibaca.includes(item.id);
                                 const warnaDot = WARNA_DOT[item.nada] ?? WARNA_DOT.info;

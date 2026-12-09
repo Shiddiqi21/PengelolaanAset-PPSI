@@ -4,6 +4,7 @@ import {
     Transition,
     TransitionChild,
 } from '@headlessui/react';
+import { useEffect } from 'react';
 
 export default function Modal({
     children,
@@ -12,6 +13,18 @@ export default function Modal({
     closeable = true,
     onClose = () => {},
 }) {
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.__lenis) return undefined;
+        if (show) {
+            window.__lenis.stop();
+        } else {
+            window.__lenis.start();
+        }
+        return () => {
+            window.__lenis?.start();
+        };
+    }, [show]);
+
     const close = () => {
         if (closeable) {
             onClose();
@@ -35,6 +48,7 @@ export default function Modal({
                 as="div"
                 id="modal"
                 className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-4 py-6 transition-all sm:px-6"
+                data-lenis-prevent
                 onClose={close}
             >
                 <TransitionChild

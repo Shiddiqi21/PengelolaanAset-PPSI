@@ -1,4 +1,15 @@
 import { Link } from '@inertiajs/react';
+import { motion } from 'motion/react';
+
+const VARIAN_KARTU = {
+    hidden: { opacity: 0, y: 16 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] } },
+};
+
+const VARIAN_GRID = {
+    hidden: {},
+    show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
+};
 
 const NADA = {
     netral: 'text-ink-500',
@@ -40,32 +51,48 @@ export default function StatCard({ label, nilai, keterangan, nada = 'netral', hr
         </>
     );
 
-    const kelasDasar = 'rounded-kartu border border-line bg-white p-5';
+    const kelasDasar = 'h-full rounded-kartu border border-line bg-white p-5';
     const kelasInteraktif =
         'group block w-full cursor-pointer text-left transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-brand-500/30';
 
+    let kartu;
+
     if (href) {
-        return (
+        kartu = (
             <Link href={href} className={`${kelasDasar} ${kelasInteraktif}`}>
                 {isi}
             </Link>
         );
-    }
-
-    if (onClick) {
-        return (
+    } else if (onClick) {
+        kartu = (
             <button type="button" onClick={onClick} className={`${kelasDasar} ${kelasInteraktif}`}>
                 {isi}
             </button>
         );
+    } else {
+        kartu = <div className={kelasDasar}>{isi}</div>;
     }
 
-    return <div className={kelasDasar}>{isi}</div>;
+    // Muncul bertahap (stagger) saja bila berada di dalam <StatGrid>; tanpa grid tampil biasa.
+    return (
+        <motion.div variants={VARIAN_KARTU} className="h-full">
+            {kartu}
+        </motion.div>
+    );
 }
 
 /**
  * Baris empat kartu indikator. Contoh: <StatGrid>{kpi.map((k) => <StatCard key={k.label} {...k} />)}</StatGrid>
  */
 export function StatGrid({ children }) {
-    return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{children}</div>;
+    return (
+        <motion.div
+            variants={VARIAN_GRID}
+            initial="hidden"
+            animate="show"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+            {children}
+        </motion.div>
+    );
 }

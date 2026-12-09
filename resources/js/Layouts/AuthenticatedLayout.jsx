@@ -4,6 +4,7 @@ import FlashMessage from '@/Components/ui/FlashMessage';
 import NotifikasiBell from '@/Components/ui/NotifikasiBell';
 import { Dialog, DialogPanel, Transition, TransitionChild } from '@headlessui/react';
 import { Link, usePage } from '@inertiajs/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 
 /**
@@ -31,7 +32,9 @@ export default function AuthenticatedLayout({ children }) {
         if (typeof window === 'undefined') return true;
         return window.localStorage.getItem('sim_aset_sidebar_open') !== 'false';
     });
-    const { auth, tanggal, peranAktif } = usePage().props;
+    const { url, props } = usePage();
+    const { auth, tanggal, peranAktif } = props;
+    const jalurHalaman = url.split('?')[0];
 
     const toggleSidebarDesktop = () => {
         setSidebarTerbuka((sebelumnya) => {
@@ -56,7 +59,7 @@ export default function AuthenticatedLayout({ children }) {
 
             {/* Laci menu untuk layar kecil */}
             <Transition show={menuTerbuka}>
-                <Dialog className="relative z-50 lg:hidden" onClose={setMenuTerbuka}>
+                <Dialog className="relative z-50 lg:hidden" onClose={setMenuTerbuka} data-lenis-prevent>
                     <TransitionChild
                         enter="transition-opacity duration-200"
                         enterFrom="opacity-0"
@@ -158,7 +161,14 @@ export default function AuthenticatedLayout({ children }) {
                 <main className="px-4 py-8 sm:px-8">
                     <div className="mx-auto max-w-[1194px]">
                         <FlashMessage />
-                        {children}
+                        <motion.div
+                            key={jalurHalaman}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                        >
+                            {children}
+                        </motion.div>
                         <footer className="mt-10 text-xs text-ink-500">© 2026 • FTI Universitas Andalas</footer>
                     </div>
                 </main>
@@ -265,7 +275,7 @@ function Sidebar({ onPilih, onTutup }) {
                 <p className="mt-0.5 text-xs text-ink-500">Kampus Limau Manis, Padang</p>
             </div>
 
-            <nav aria-label="Menu utama" className="flex-1 space-y-4 overflow-y-auto px-3 py-5">
+            <nav aria-label="Menu utama" data-lenis-prevent className="flex-1 space-y-4 overflow-y-auto px-3 py-5">
                 {menu.map((kelompok, index) => (
                     <div key={kelompok.peran} className={index > 0 ? 'border-t border-line pt-4' : ''}>
                         <div className="flex items-center justify-between gap-2 px-[10px] pb-2">
@@ -333,26 +343,35 @@ function Sidebar({ onPilih, onTutup }) {
                                             </svg>
                                         </button>
 
-                                        {terbuka && (
-                                            <ul className="mt-1 ml-2.5 space-y-0.5 border-l-2 border-brand-200 pl-2.5">
-                                                {bagian.item.map((item) => (
-                                                    <li key={item.href}>
-                                                        <Link
-                                                            href={item.href}
-                                                            onClick={onPilih}
-                                                            aria-current={item.aktif ? 'page' : undefined}
-                                                            className={`block rounded-lg px-2.5 py-1.5 text-sm transition ${
-                                                                item.aktif
-                                                                    ? 'bg-brand-50 font-semibold text-brand-700'
-                                                                    : 'text-ink-600 hover:bg-surface hover:text-ink-900'
-                                                            }`}
-                                                        >
-                                                            {item.label}
-                                                        </Link>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
+                                        <AnimatePresence initial={false}>
+                                            {terbuka && (
+                                                <motion.ul
+                                                    key="isi"
+                                                    initial={{ height: 0, opacity: 0 }}
+                                                    animate={{ height: 'auto', opacity: 1 }}
+                                                    exit={{ height: 0, opacity: 0 }}
+                                                    transition={{ duration: 0.22, ease: 'easeInOut' }}
+                                                    className="ml-2.5 mt-1 space-y-0.5 overflow-hidden border-l-2 border-brand-200 pl-2.5"
+                                                >
+                                                    {bagian.item.map((item) => (
+                                                        <li key={item.href}>
+                                                            <Link
+                                                                href={item.href}
+                                                                onClick={onPilih}
+                                                                aria-current={item.aktif ? 'page' : undefined}
+                                                                className={`block rounded-lg px-2.5 py-1.5 text-sm transition ${
+                                                                    item.aktif
+                                                                        ? 'bg-brand-50 font-semibold text-brand-700'
+                                                                        : 'text-ink-600 hover:bg-surface hover:text-ink-900'
+                                                                }`}
+                                                            >
+                                                                {item.label}
+                                                            </Link>
+                                                        </li>
+                                                    ))}
+                                                </motion.ul>
+                                            )}
+                                        </AnimatePresence>
                                     </div>
                                 );
                             })}
@@ -386,36 +405,45 @@ function Sidebar({ onPilih, onTutup }) {
                                 <path d="m5.5 7.5 4.5 4.5 4.5-4.5" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                         </button>
-                        {grupTerbuka['__aset_pribadi__'] && (
-                            <ul className="mt-1 ml-2.5 space-y-0.5 border-l-2 border-brand-200 pl-2.5">
-                                <li>
-                                    <Link
-                                        href={route('pegawai.dashboard')}
-                                        onClick={onPilih}
-                                        className={`block rounded-lg px-2.5 py-1.5 text-sm transition ${
-                                            route().current('pegawai.dashboard')
-                                                ? 'bg-brand-50 font-semibold text-brand-700'
-                                                : 'text-ink-600 hover:bg-surface hover:text-ink-900'
-                                        }`}
-                                    >
-                                        Dashboard pribadi
-                                    </Link>
-                                </li>
-                                <li>
-                                    <Link
-                                        href={route('pegawai.aset')}
-                                        onClick={onPilih}
-                                        className={`block rounded-lg px-2.5 py-1.5 text-sm transition ${
-                                            route().current('pegawai.aset*')
-                                                ? 'bg-brand-50 font-semibold text-brand-700'
-                                                : 'text-ink-600 hover:bg-surface hover:text-ink-900'
-                                        }`}
-                                    >
-                                        Aset tanggung jawab pribadi
-                                    </Link>
-                                </li>
-                            </ul>
-                        )}
+                        <AnimatePresence initial={false}>
+                            {grupTerbuka['__aset_pribadi__'] && (
+                                <motion.ul
+                                    key="isi-aset-pribadi"
+                                    initial={{ height: 0, opacity: 0 }}
+                                    animate={{ height: 'auto', opacity: 1 }}
+                                    exit={{ height: 0, opacity: 0 }}
+                                    transition={{ duration: 0.22, ease: 'easeInOut' }}
+                                    className="ml-2.5 mt-1 space-y-0.5 overflow-hidden border-l-2 border-brand-200 pl-2.5"
+                                >
+                                    <li>
+                                        <Link
+                                            href={route('pegawai.dashboard')}
+                                            onClick={onPilih}
+                                            className={`block rounded-lg px-2.5 py-1.5 text-sm transition ${
+                                                route().current('pegawai.dashboard')
+                                                    ? 'bg-brand-50 font-semibold text-brand-700'
+                                                    : 'text-ink-600 hover:bg-surface hover:text-ink-900'
+                                            }`}
+                                        >
+                                            Dashboard pribadi
+                                        </Link>
+                                    </li>
+                                    <li>
+                                        <Link
+                                            href={route('pegawai.aset')}
+                                            onClick={onPilih}
+                                            className={`block rounded-lg px-2.5 py-1.5 text-sm transition ${
+                                                route().current('pegawai.aset*')
+                                                    ? 'bg-brand-50 font-semibold text-brand-700'
+                                                    : 'text-ink-600 hover:bg-surface hover:text-ink-900'
+                                            }`}
+                                        >
+                                            Aset tanggung jawab pribadi
+                                        </Link>
+                                    </li>
+                                </motion.ul>
+                            )}
+                        </AnimatePresence>
                     </div>
                 )}
             </nav>

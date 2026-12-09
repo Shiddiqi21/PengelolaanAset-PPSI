@@ -276,6 +276,7 @@ export default forwardRef(function SelectInput(
                     <ul
                         ref={daftarRef}
                         role="listbox"
+                        data-lenis-prevent
                         className="max-h-60 overflow-y-auto py-1 text-sm"
                     >
                         {opsiTersaring.length === 0 ? (

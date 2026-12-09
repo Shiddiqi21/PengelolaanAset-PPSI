@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { motion } from 'motion/react';
 
 /**
  * Kotak pembungkus konten dengan judul bergaya desain.
@@ -7,7 +8,12 @@ import { Link } from '@inertiajs/react';
  */
 export default function Card({ judul, deskripsi, tautan, className = '', children }) {
     return (
-        <section className={`min-w-0 rounded-kartu border border-line bg-white ${className}`}>
+        <motion.section
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className={`min-w-0 rounded-kartu border border-line bg-white ${className}`}
+        >
             {(judul || deskripsi) && (
                 <header className="px-6 pb-2 pt-6">
                     {judul && (
@@ -24,7 +30,7 @@ export default function Card({ judul, deskripsi, tautan, className = '', childre
                 </header>
             )}
             {children}
-        </section>
+        </motion.section>
     );
 }
 

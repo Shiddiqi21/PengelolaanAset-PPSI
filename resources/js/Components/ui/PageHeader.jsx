@@ -1,4 +1,5 @@
 import Breadcrumb from '@/Components/ui/Breadcrumb';
+import { motion } from 'motion/react';
 
 /**
  * Judul halaman: breadcrumb kecil, judul besar, deskripsi, dan tombol aksi di kanan.
@@ -7,7 +8,12 @@ import Breadcrumb from '@/Components/ui/Breadcrumb';
  */
 export default function PageHeader({ judul, deskripsi, breadcrumb, children }) {
     return (
-        <div className="mb-6">
+        <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="mb-6"
+        >
             {breadcrumb && <Breadcrumb butir={breadcrumb} className="mb-3" />}
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -16,6 +22,6 @@ export default function PageHeader({ judul, deskripsi, breadcrumb, children }) {
                 </div>
                 {children && <div className="flex items-center gap-2">{children}</div>}
             </div>
-        </div>
+        </motion.div>
     );
 }
