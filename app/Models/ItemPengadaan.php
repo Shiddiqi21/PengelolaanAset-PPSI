@@ -13,7 +13,7 @@ class ItemPengadaan extends Model
 
     protected $fillable = [
         'id_pengajuan', 'id_kategori', 'id_vendor', 'nama_barang',
-        'spesifikasi', 'jumlah', 'estimasi_anggaran', 'status_persetujuan',
+        'spesifikasi', 'foto_barang_path', 'jumlah', 'estimasi_anggaran', 'status_persetujuan',
     ];
 
     protected function casts(): array

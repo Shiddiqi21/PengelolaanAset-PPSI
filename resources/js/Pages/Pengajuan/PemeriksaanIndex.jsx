@@ -1,10 +1,11 @@
 import DangerButton from '@/Components/DangerButton';
 import Modal from '@/Components/Modal';
+import ModalVendorBaru from '@/Components/ModalVendorBaru';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Alert from '@/Components/ui/Alert';
 import Badge from '@/Components/ui/Badge';
-import Card from '@/Components/ui/Card';
+import Card, { IsiKartu } from '@/Components/ui/Card';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
 import Field from '@/Components/ui/Field';
@@ -28,13 +29,44 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAktif, modeKasiDisposisi = false, filters }) {
+export default function PemeriksaanIndex({
+    daftarPemeriksaan,
+    detailAktif,
+    tabAktif,
+    modeKasiDisposisi = false,
+    daftarVendor = [],
+    grupVendorPengadaan = [],
+    filters,
+}) {
     const namaRuteDaftar = modeKasiDisposisi ? 'kasi-aset.disposisi' : 'pemeriksaan.index';
     const [q, setQ] = useState(filters.q || '');
     const [jenis, setJenis] = useState(filters.jenis || '');
+    const [vendorFilter, setVendorFilter] = useState(filters.vendor || '');
+    const [opsiVendor, setOpsiVendor] = useState(daftarVendor);
+    const [modalVendorBuka, setModalVendorBuka] = useState(false);
+    const [itemTargetVendor, setItemTargetVendor] = useState(null);
+    const [sedangSimpanVendor, setSedangSimpanVendor] = useState(null);
+    const [modalTerimaGrup, setModalTerimaGrup] = useState(null);
+    const [catatanGrup, setCatatanGrup] = useState('');
+    const [prosesGrup, setProsesGrup] = useState(false);
     const [modalBuka, setModalBuka] = useState(false);
     const [targetPengajuan, setTargetPengajuan] = useState(null);
     const isFirstRender = useRef(true);
+
+    useEffect(() => {
+        setOpsiVendor(daftarVendor);
+    }, [daftarVendor]);
+
+    useEffect(() => {
+        if (targetPengajuan && daftarPemeriksaan?.data) {
+            const terbaru = daftarPemeriksaan.data.find(
+                (p) => p.id_pengajuan === targetPengajuan.id_pengajuan
+            );
+            if (terbaru) {
+                setTargetPengajuan(terbaru);
+            }
+        }
+    }, [daftarPemeriksaan]);
 
     useEffect(() => {
         if (detailAktif) {
@@ -58,18 +90,68 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
         catatan: '',
     });
 
-    const terapkanFilter = (pencarian, filterJenis, tab) => {
+    const terapkanFilter = (pencarian, filterJenis, tab, filterVendor = vendorFilter) => {
         router.get(
             route(namaRuteDaftar),
             {
                 q: pencarian,
                 jenis: filterJenis,
+                ...(modeKasiDisposisi && filterVendor ? { vendor: filterVendor } : {}),
                 tab: tab,
             },
             {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
+            }
+        );
+    };
+
+    const tetapkanVendorItem = (idItemPengadaan, idVendor) => {
+        setSedangSimpanVendor(idItemPengadaan);
+        router.post(
+            route('kasi-aset.disposisi.tetapkan-vendor'),
+            {
+                item_ids: [idItemPengadaan],
+                id_vendor: idVendor ? Number(idVendor) : null,
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onFinish: () => setSedangSimpanVendor(null),
+            }
+        );
+    };
+
+    const handleVendorBaruDibuat = (vendorBaru) => {
+        setOpsiVendor((prev) => {
+            const ada = prev.some((v) => String(v.id_vendor) === String(vendorBaru.id_vendor));
+            return ada ? prev : [...prev, vendorBaru].sort((a, b) => a.nama_vendor.localeCompare(b.nama_vendor));
+        });
+        if (itemTargetVendor) {
+            tetapkanVendorItem(itemTargetVendor, vendorBaru.id_vendor);
+            setItemTargetVendor(null);
+        }
+    };
+
+    const kirimTerimaGrupVendor = (e) => {
+        e.preventDefault();
+        if (!modalTerimaGrup || !modalTerimaGrup.id_vendor) return;
+        setProsesGrup(true);
+        router.post(
+            route('kasi-aset.disposisi.terima-grup-vendor'),
+            {
+                id_vendor: modalTerimaGrup.id_vendor,
+                pengajuan_ids: modalTerimaGrup.pengajuan_ids,
+                catatan: catatanGrup,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setModalTerimaGrup(null);
+                    setCatatanGrup('');
+                },
+                onFinish: () => setProsesGrup(false),
             }
         );
     };
@@ -82,11 +164,11 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
         }
 
         const timer = setTimeout(() => {
-            terapkanFilter(q, jenis, tabAktif);
+            terapkanFilter(q, jenis, tabAktif, vendorFilter);
         }, 350);
 
         return () => clearTimeout(timer);
-    }, [q, jenis]);
+    }, [q, jenis, vendorFilter]);
 
     const handleSearch = (e) => {
         e.preventDefault();
@@ -165,7 +247,29 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
         {
             kunci: 'keterangan_singkat',
             judul: 'Perihal',
-            className: 'max-w-[11rem] truncate',
+            render: (b) => (
+                <div className="max-w-[13rem]">
+                    <p className="truncate text-ink-900">{b.keterangan_singkat}</p>
+                    {b.jenis_pengajuan === 'pengadaan' && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                            {b.vendor_labels && b.vendor_labels.length > 0 ? (
+                                b.vendor_labels.map((namaVendor) => (
+                                    <span
+                                        key={namaVendor}
+                                        className="inline-flex items-center rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-700"
+                                    >
+                                        {namaVendor}
+                                    </span>
+                                ))
+                            ) : (
+                                <span className="inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                                    Vendor belum ditentukan
+                                </span>
+                            )}
+                        </div>
+                    )}
+                </div>
+            ),
         },
         {
             judul: 'Estimasi',
@@ -203,7 +307,11 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                 : 'border border-line bg-white text-ink-700 hover:bg-surface'
                         }`}
                     >
-                        {b.bisa_diperiksa ? 'Disposisi ke Operator' : 'Lihat detail'}
+                        {b.bisa_diperiksa
+                            ? b.jenis_pengajuan === 'pengadaan'
+                                ? 'Vendor / Barang Diterima'
+                                : 'Disposisi ke Operator'
+                            : 'Lihat detail'}
                     </button>
                 </div>
             ),
@@ -219,8 +327,8 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                 judul={modeKasiDisposisi ? 'Disposisi Pengajuan ke Operator' : 'Antrean Eksekusi Pengajuan'}
                 deskripsi={
                     modeKasiDisposisi
-                        ? 'Daftar pengajuan yang telah disetujui Dekan, diverifikasi Wakil Dekan II, dan dikonfirmasi Kepala Kantor untuk didisposisikan ke Operator.'
-                        : 'Daftar pengajuan yang telah didisposisikan oleh Kasi Aset untuk segera dieksekusi (Penerimaan, Mutasi, Pengembalian, atau Perbaikan).'
+                        ? 'Kelompokkan pengadaan yang telah disetujui ke vendor pemasok, konfirmasi saat barang tiba untuk diteruskan ke Operator, atau disposisikan pengajuan perbaikan/mutasi/pengembalian.'
+                        : 'Daftar pengajuan yang telah didisposisikan oleh Kasi Aset (dan barang pengadaan yang telah diterima Kasi Aset) untuk segera dieksekusi Operator.'
                 }
             />
 
@@ -249,6 +357,122 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                     ]}
                 />
 
+                {/* Panel Pengelompokan Pengadaan per Vendor (Khusus Kasi Aset) */}
+                {modeKasiDisposisi && grupVendorPengadaan.length > 0 && (
+                    <Card>
+                        <IsiKartu className="space-y-4">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <h3 className="text-sm font-bold text-ink-900">
+                                        Pengelompokan Pengadaan per Vendor & Konfirmasi Barang Diterima
+                                    </h3>
+                                    <p className="text-xs text-ink-600">
+                                        Tetapkan vendor pada setiap item pengadaan yang disetujui untuk mengelompokkan pembelian lintas unit. Setelah barang datang dan diserahkan ke Kasi Aset, klik <strong>Barang Diterima & Teruskan ke Operator</strong>.
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                    <a
+                                        href={route('kasi-aset.evaluasi-vendor')}
+                                        className="inline-flex items-center rounded-lg border border-brand-600 bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50"
+                                    >
+                                        Form Evaluasi Vendor ↗
+                                    </a>
+                                    <SecondaryButton
+                                        type="button"
+                                        onClick={() => {
+                                            setItemTargetVendor(null);
+                                            setModalVendorBuka(true);
+                                        }}
+                                        className="shrink-0 whitespace-nowrap !py-1.5 text-xs"
+                                    >
+                                        + Vendor Baru
+                                    </SecondaryButton>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                {grupVendorPengadaan.map((grup) => (
+                                    <div
+                                        key={grup.vendor_key}
+                                        className={`flex flex-col justify-between rounded-xl border p-3.5 ${
+                                            grup.id_vendor
+                                                ? 'border-brand-200 bg-brand-50/30'
+                                                : 'border-amber-200 bg-amber-50/40'
+                                        }`}
+                                    >
+                                        <div>
+                                            <div className="flex items-start justify-between gap-2 border-b border-line/70 pb-2">
+                                                <div>
+                                                    <p className="text-sm font-bold text-ink-900">
+                                                        {grup.nama_vendor}
+                                                    </p>
+                                                    <p className="text-[11px] text-ink-600">
+                                                        {grup.pengajuan_ids.length} pengajuan • {grup.total_unit} unit • {formatRupiah(grup.total_estimasi)}
+                                                    </p>
+                                                </div>
+                                                <Badge nada={grup.id_vendor ? 'berhasil' : 'peringatan'}>
+                                                    {grup.id_vendor ? 'Siap Beli / Terima' : 'Perlu Vendor'}
+                                                </Badge>
+                                            </div>
+
+                                            <div className="mt-2.5 space-y-2 max-h-56 overflow-y-auto pr-1">
+                                                {grup.items.map((it) => (
+                                                    <div
+                                                        key={it.id_item_pengadaan}
+                                                        className="flex flex-col gap-1.5 rounded-lg border border-line/80 bg-white p-2 text-xs sm:flex-row sm:items-center sm:justify-between"
+                                                    >
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="truncate font-semibold text-ink-900">
+                                                                {it.nama_barang}{' '}
+                                                                <span className="font-normal text-ink-500">({it.jumlah} unit)</span>
+                                                            </p>
+                                                            <p className="truncate text-[11px] text-ink-500">
+                                                                {it.nomor_pengajuan} • {it.unit_nama}
+                                                            </p>
+                                                        </div>
+                                                        <div className="w-full shrink-0 sm:w-44">
+                                                            <SelectInput
+                                                                value={it.id_vendor ? String(it.id_vendor) : ''}
+                                                                disabled={sedangSimpanVendor === it.id_item_pengadaan}
+                                                                onChange={(e) =>
+                                                                    tetapkanVendorItem(it.id_item_pengadaan, e.target.value)
+                                                                }
+                                                                className="w-full !py-1 text-[11px]"
+                                                            >
+                                                                <option value="">-- Belum ditentukan --</option>
+                                                                {opsiVendor.map((v) => (
+                                                                    <option key={v.id_vendor} value={v.id_vendor}>
+                                                                        {v.nama_vendor}
+                                                                    </option>
+                                                                ))}
+                                                            </SelectInput>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {grup.id_vendor && (
+                                            <div className="mt-3 flex justify-end border-t border-line/60 pt-2.5">
+                                                <PrimaryButton
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setModalTerimaGrup(grup);
+                                                        setCatatanGrup('');
+                                                    }}
+                                                    className="!py-1.5 text-xs"
+                                                >
+                                                    Barang Diterima & Teruskan ke Operator ({grup.pengajuan_ids.length})
+                                                </PrimaryButton>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </IsiKartu>
+                    </Card>
+                )}
+
                 {/* Filter dan Pencarian */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <form onSubmit={handleSearch} className="w-full sm:max-w-xs">
@@ -259,7 +483,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                         />
                     </form>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <SelectInput
                             value={jenis}
                             onChange={handleGantiJenis}
@@ -272,13 +496,30 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                             <option value="pengembalian">Pengembalian Aset</option>
                         </SelectInput>
 
-                        {(q || jenis) && (
+                        {modeKasiDisposisi && (
+                            <SelectInput
+                                value={vendorFilter}
+                                onChange={(e) => setVendorFilter(e.target.value)}
+                                className="text-xs"
+                            >
+                                <option value="">Semua vendor pengadaan</option>
+                                <option value="belum">Belum ditentukan vendor</option>
+                                {opsiVendor.map((v) => (
+                                    <option key={v.id_vendor} value={v.id_vendor}>
+                                        {v.nama_vendor}
+                                    </option>
+                                ))}
+                            </SelectInput>
+                        )}
+
+                        {(q || jenis || vendorFilter) && (
                             <button
                                 type="button"
                                 onClick={() => {
                                     setQ('');
                                     setJenis('');
-                                    terapkanFilter('', '', tabAktif);
+                                    setVendorFilter('');
+                                    terapkanFilter('', '', tabAktif, '');
                                 }}
                                 className="text-xs font-semibold text-brand-600 hover:underline"
                             >
@@ -386,6 +627,18 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                             {targetPengajuan.mutasi_meta.jenis_mutasi}
                                         </span>
                                     )}
+                                    {modeKasiDisposisi && targetPengajuan.bisa_diperiksa && targetPengajuan.jenis_pengajuan === 'pengadaan' && (
+                                        <SecondaryButton
+                                            type="button"
+                                            onClick={() => {
+                                                setItemTargetVendor(null);
+                                                setModalVendorBuka(true);
+                                            }}
+                                            className="!px-2.5 !py-1 text-[11px]"
+                                        >
+                                            + Vendor Baru
+                                        </SecondaryButton>
+                                    )}
                                 </div>
 
                                 {(!targetPengajuan.items || targetPengajuan.items.length === 0) ? (
@@ -442,6 +695,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                                 <tr className="border-b border-line text-ink-500">
                                                     <th className="pb-1.5 font-semibold">No</th>
                                                     <th className="pb-1.5 font-semibold">Nama Barang & Spesifikasi</th>
+                                                    <th className="pb-1.5 font-semibold">Vendor Pemasok</th>
                                                     <th className="pb-1.5 font-semibold text-center">Jumlah</th>
                                                     <th className="pb-1.5 font-semibold text-right">Estimasi Satuan</th>
                                                     <th className="pb-1.5 font-semibold text-right">Subtotal</th>
@@ -453,7 +707,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                                     return (
                                                         <tr key={item.id || idx} className={ditolakFakultas ? 'opacity-55 bg-surface/50' : ''}>
                                                             <td className="py-2 text-ink-500">{idx + 1}</td>
-                                                            <td className="py-2">
+                                                            <td className="py-2 pr-2">
                                                                 <p className={`font-medium ${ditolakFakultas ? 'line-through text-ink-500' : 'text-ink-900'}`}>
                                                                     {item.nama_barang}
                                                                 </p>
@@ -464,6 +718,37 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                                                 {item.kategori && (
                                                                     <span className="mt-0.5 inline-block text-[10px] text-ink-400">
                                                                         Kategori: {item.kategori}
+                                                                    </span>
+                                                                )}
+                                                                {item.foto_url && (
+                                                                    <div className="mt-1.5">
+                                                                        <a href={item.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
+                                                                            <img src={item.foto_url} alt={`Foto ${item.nama_barang}`} className="h-14 w-14 rounded object-cover border border-line group-hover:opacity-90" />
+                                                                            <span className="block text-[10px] text-brand-600 group-hover:underline mt-0.5">Lihat foto ↗</span>
+                                                                        </a>
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                            <td className="py-2 pr-2">
+                                                                {modeKasiDisposisi && targetPengajuan.bisa_diperiksa && !ditolakFakultas ? (
+                                                                    <SelectInput
+                                                                        value={item.id_vendor ? String(item.id_vendor) : ''}
+                                                                        disabled={sedangSimpanVendor === item.id}
+                                                                        onChange={(e) =>
+                                                                            tetapkanVendorItem(item.id, e.target.value)
+                                                                        }
+                                                                        className="w-40 !py-1 text-[11px]"
+                                                                    >
+                                                                        <option value="">-- Pilih vendor --</option>
+                                                                        {opsiVendor.map((v) => (
+                                                                            <option key={v.id_vendor} value={v.id_vendor}>
+                                                                                {v.nama_vendor}
+                                                                            </option>
+                                                                        ))}
+                                                                    </SelectInput>
+                                                                ) : (
+                                                                    <span className="text-[11px] font-medium text-ink-700">
+                                                                        {item.nama_vendor || 'Belum ditentukan'}
                                                                     </span>
                                                                 )}
                                                             </td>
@@ -606,15 +891,25 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                 </div>
                             )}
 
-                            {/* Form Disposisi Kasi Aset */}
+                            {/* Form Disposisi / Konfirmasi Barang Diterima Kasi Aset */}
                             {targetPengajuan.bisa_diperiksa ? (
                                 <form id="form-keputusan-operator" onSubmit={simpanKeputusan} className="space-y-4">
-                                    <Alert nada="info">
-                                        Pengajuan ini telah disetujui Dekan, diverifikasi Wakil Dekan II, dan dikonfirmasi Kepala Kantor. Teruskan ke Operator Aset Fakultas untuk dieksekusi, atau klik <strong>Eksekusi Langsung</strong> bila ingin Anda eksekusi sendiri.
-                                    </Alert>
+                                    {targetPengajuan.jenis_pengajuan === 'pengadaan' ? (
+                                        <Alert nada="info">
+                                            Tetapkan vendor pemasok untuk pengelompokan pembelian pada tabel di atas. Setelah barang datang dan diserahkan kepada Kasi Aset, klik <strong>Barang Diterima & Teruskan ke Operator</strong> agar Operator Aset Fakultas dapat melakukan pengecekan fisik dan distribusi.
+                                        </Alert>
+                                    ) : (
+                                        <Alert nada="info">
+                                            Pengajuan ini telah disetujui Dekan, diverifikasi Wakil Dekan II, dan dikonfirmasi Kepala Kantor. Teruskan ke Operator Aset Fakultas untuk dieksekusi, atau klik <strong>Eksekusi Langsung</strong> bila ingin Anda eksekusi sendiri.
+                                        </Alert>
+                                    )}
 
                                     <Field
-                                        label="Catatan disposisi Kasi Aset ke Operator (Opsional)"
+                                        label={
+                                            targetPengajuan.jenis_pengajuan === 'pengadaan'
+                                                ? 'Catatan penerimaan barang untuk Operator (Opsional)'
+                                                : 'Catatan disposisi Kasi Aset ke Operator (Opsional)'
+                                        }
                                         error={formPemeriksaan.errors.catatan}
                                     >
                                         <textarea
@@ -623,7 +918,11 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                             onChange={(e) =>
                                                 formPemeriksaan.setData('catatan', e.target.value)
                                             }
-                                            placeholder="Tuliskan instruksi teknis eksekusi bagi Operator Aset Fakultas..."
+                                            placeholder={
+                                                targetPengajuan.jenis_pengajuan === 'pengadaan'
+                                                    ? 'Contoh: Barang sudah tiba di ruang Kasi Aset lengkap dengan faktur, silakan Operator lakukan pengecekan fisik & distribusi...'
+                                                    : 'Tuliskan instruksi teknis eksekusi bagi Operator Aset Fakultas...'
+                                            }
                                             className="w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
                                         />
                                     </Field>
@@ -645,7 +944,7 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                     >
                                         Batal
                                     </SecondaryButton>
-                                    {targetPengajuan.url_eksekusi && (
+                                    {targetPengajuan.url_eksekusi && targetPengajuan.jenis_pengajuan !== 'pengadaan' && (
                                         <a
                                             href={targetPengajuan.url_eksekusi}
                                             className="inline-flex items-center rounded-lg border border-brand-600 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50"
@@ -658,7 +957,9 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                         form="form-keputusan-operator"
                                         disabled={formPemeriksaan.processing}
                                     >
-                                        Disposisikan ke Operator
+                                        {targetPengajuan.jenis_pengajuan === 'pengadaan'
+                                            ? 'Barang Diterima & Teruskan ke Operator'
+                                            : 'Disposisikan ke Operator'}
                                     </PrimaryButton>
                                 </>
                             ) : (
@@ -683,6 +984,62 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                     </div>
                 )}
             </Modal>
+
+            {/* Modal Konfirmasi Barang Diterima per Grup Vendor */}
+            <Modal
+                show={!!modalTerimaGrup}
+                onClose={() => !prosesGrup && setModalTerimaGrup(null)}
+                maxWidth="lg"
+            >
+                {modalTerimaGrup && (
+                    <form onSubmit={kirimTerimaGrupVendor} className="p-6 space-y-4">
+                        <div>
+                            <h3 className="text-base font-bold text-ink-900">
+                                Konfirmasi Barang Diterima dari Vendor
+                            </h3>
+                            <p className="mt-1 text-xs text-ink-600">
+                                Vendor: <strong>{modalTerimaGrup.nama_vendor}</strong> ({modalTerimaGrup.pengajuan_ids.length} pengajuan, {modalTerimaGrup.total_unit} unit).
+                            </p>
+                        </div>
+
+                        <Alert nada="info">
+                            Seluruh pengajuan dalam grup vendor ini akan ditandai bahwa barang telah diterima oleh Kasi Aset dan otomatis diteruskan ke Operator Aset Fakultas untuk pengecekan fisik serta distribusi.
+                        </Alert>
+
+                        <Field label="Catatan serah terima ke Operator (Opsional)">
+                            <textarea
+                                rows={3}
+                                value={catatanGrup}
+                                onChange={(e) => setCatatanGrup(e.target.value)}
+                                placeholder="Contoh: Barang dari vendor sudah tiba lengkap beserta surat jalan, silakan Operator lakukan pengecekan fisik..."
+                                className="w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
+                            />
+                        </Field>
+
+                        <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+                            <SecondaryButton
+                                type="button"
+                                disabled={prosesGrup}
+                                onClick={() => setModalTerimaGrup(null)}
+                            >
+                                Batal
+                            </SecondaryButton>
+                            <PrimaryButton type="submit" disabled={prosesGrup}>
+                                {prosesGrup ? 'Memproses...' : 'Barang Diterima & Teruskan ke Operator'}
+                            </PrimaryButton>
+                        </div>
+                    </form>
+                )}
+            </Modal>
+
+            <ModalVendorBaru
+                show={modalVendorBuka}
+                onClose={() => {
+                    setModalVendorBuka(false);
+                    setItemTargetVendor(null);
+                }}
+                onCreated={handleVendorBaruDibuat}
+            />
         </AuthenticatedLayout>
     );
 }

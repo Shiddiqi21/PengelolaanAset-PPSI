@@ -37,9 +37,13 @@ class PenerimaanController extends Controller
     {
         $ruanganByNomor = Ruangan::query()->pluck('id_ruangan', 'nomor_ruangan');
 
+        $statusSiapTerima = $request->user()->isKasiAset()
+            ? ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses']
+            : ['disetujui_pimpinan', 'diproses'];
+
         $pengajuanList = Pengajuan::query()
             ->where('jenis_pengajuan', 'pengadaan')
-            ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'])
+            ->whereIn('status', $statusSiapTerima)
             ->with([
                 'pemohon.unit',
                 'itemPengadaan.kategori',
@@ -220,8 +224,12 @@ class PenerimaanController extends Controller
             if (! $isHibah) {
                 $pengajuan = Pengajuan::with(['itemPengadaan', 'riwayatStatus'])->lockForUpdate()->findOrFail($request->id_pengajuan);
 
-                if (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true)) {
-                    abort(422, 'Pengajuan belum didisposisikan atau tidak sedang dalam proses penerimaan.');
+                $statusDiizinkan = $user->isKasiAset()
+                    ? ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses']
+                    : ['disetujui_pimpinan', 'diproses'];
+
+                if (! in_array($pengajuan->status, $statusDiizinkan, true)) {
+                    abort(422, 'Barang pengadaan harus dikonfirmasi diterima oleh Kasi Aset terlebih dahulu sebelum dapat diperiksa oleh Operator.');
                 }
             }
 
@@ -266,18 +274,7 @@ class PenerimaanController extends Controller
                 'waktu_monitoring_kasi' => $user->isKasiAset() ? now() : null,
             ]);
 
-            $tahunTerima = date('Y', strtotime($request->tanggal_terima));
-            $prefix = "FTI-{$tahunTerima}-";
-            $latestAset = Aset::query()
-                ->where('kode_aset', 'like', "{$prefix}%")
-                ->orderByDesc('kode_aset')
-                ->lockForUpdate()
-                ->first();
-
-            $lastNumber = 0;
-            if ($latestAset && preg_match('/' . preg_quote($prefix, '/') . '(\d+)/', $latestAset->kode_aset, $matches)) {
-                $lastNumber = (int) $matches[1];
-            }
+            $tahunTerima = (int) date('Y', strtotime($request->tanggal_terima));
 
             // ALUR A: PENERIMAAN LANGSUNG BARANG HIBAH (TANPA PENGAJUAN)
             if ($isHibah) {
@@ -303,12 +300,7 @@ class PenerimaanController extends Controller
 
                     if ($registrasiAset && $hasilVerifikasi === 'sesuai' && $jumlahDiterima > 0) {
                         for ($i = 0; $i < $jumlahDiterima; $i++) {
-                            $lastNumber++;
-                            $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
-                            while (Aset::where('kode_aset', $kodeAset)->exists()) {
-                                $lastNumber++;
-                                $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
-                            }
+                            $kodeAset = Aset::buatKodeAset((int) $itemData['id_kategori'], $tahunTerima);
 
                             $spesifikasiLengkap = trim($spesifikasiDiterima . "\n[Metode Perolehan: {$penerimaan->metode_perolehan}]");
 
@@ -385,12 +377,7 @@ class PenerimaanController extends Controller
 
                 if ($registrasiAset && $hasilVerifikasi === 'sesuai' && $jumlahDiterima > 0) {
                     for ($i = 0; $i < $jumlahDiterima; $i++) {
-                        $lastNumber++;
-                        $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
-                        while (Aset::where('kode_aset', $kodeAset)->exists()) {
-                            $lastNumber++;
-                            $kodeAset = sprintf('%s%04d', $prefix, $lastNumber);
-                        }
+                        $kodeAset = Aset::buatKodeAset((int) $itemPengadaan->id_kategori, $tahunTerima);
 
                         $spesifikasiLengkap = trim(($spesifikasiDiterima ?: $itemPengadaan->spesifikasi) . " [Metode Perolehan: {$penerimaan->metode_perolehan}]");
 

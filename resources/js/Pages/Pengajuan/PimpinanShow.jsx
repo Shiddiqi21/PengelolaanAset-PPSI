@@ -24,12 +24,41 @@ function formatRupiah(angka) {
 
 export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peranPimpinan = 'dekan' }) {
     const isWadek2 = peranPimpinan === 'wadek2';
+    const isPengadaan = pengajuan.jenis_pengajuan === 'pengadaan';
     const ditolakOlehDekan = pengajuan.status === 'ditolak_dekan';
+    const bolehMemutuskan = Boolean(dapatDiputuskan);
+    const modePilihItemWadek = isWadek2 && bolehMemutuskan && !ditolakOlehDekan && isPengadaan;
+
+    const semuaIdItemPengadaan = isPengadaan
+        ? (pengajuan.items || [])
+              .filter((it) => it.status_persetujuan !== 'ditolak')
+              .map((it) => it.id)
+        : [];
 
     const formKeputusan = useForm({
         keputusan: ditolakOlehDekan ? 'tolak' : 'setujui',
         catatan: '',
+        item_disetujui: semuaIdItemPengadaan,
     });
+
+    const toggleItemDipilih = (idItem) => {
+        const saatIni = formKeputusan.data.item_disetujui || [];
+        const ada = saatIni.includes(idItem);
+        const baru = ada ? saatIni.filter((x) => x !== idItem) : [...saatIni, idItem];
+        formKeputusan.setData('item_disetujui', baru);
+    };
+
+    const toggleSemuaItem = () => {
+        const semuaId = (pengajuan.items || []).map((it) => it.id);
+        const saatIni = formKeputusan.data.item_disetujui || [];
+        formKeputusan.setData('item_disetujui', saatIni.length === semuaId.length ? [] : semuaId);
+    };
+
+    const totalEstimasiDipilih = modePilihItemWadek
+        ? (pengajuan.items || [])
+              .filter((it) => (formKeputusan.data.item_disetujui || []).includes(it.id))
+              .reduce((acc, it) => acc + (Number(it.subtotal) || 0), 0)
+        : pengajuan.total_estimasi;
 
     const handleKirimKeputusan = (e) => {
         e.preventDefault();
@@ -48,8 +77,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
             waktu: r.waktu,
         };
     });
-
-    const bolehMemutuskan = Boolean(dapatDiputuskan);
 
     const totalNilaiPerolehan =
         pengajuan.total_nilai_perolehan ||
@@ -374,12 +401,35 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                     ) : (
                         <Card
                             judul="Rincian barang & usulan anggaran"
-                            deskripsi={`Daftar barang yang dimohonkan persetujuan (${pengajuan.items.length} item).`}
+                            deskripsi={
+                                modePilihItemWadek
+                                    ? `Centang barang yang disetujui Wakil Dekan II (${(formKeputusan.data.item_disetujui || []).length} dari ${pengajuan.items.length} item dipilih). Barang yang tidak dicentang tidak akan diteruskan untuk dibeli.`
+                                    : `Daftar barang yang dimohonkan persetujuan (${pengajuan.items.length} item).`
+                            }
                         >
+                            {formKeputusan.errors.item_disetujui && (
+                                <div className="px-4 pt-3">
+                                    <Alert nada="bahaya">{formKeputusan.errors.item_disetujui}</Alert>
+                                </div>
+                            )}
                             <div className="overflow-x-auto px-4 pb-4">
                                 <table className="min-w-full text-sm">
                                     <thead>
                                         <tr className="border-b border-line text-left text-xs font-semibold text-ink-500">
+                                            {modePilihItemWadek && (
+                                                <th className="py-2.5 pr-2 text-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={
+                                                            pengajuan.items.length > 0 &&
+                                                            (formKeputusan.data.item_disetujui || []).length === pengajuan.items.length
+                                                        }
+                                                        onChange={toggleSemuaItem}
+                                                        className="rounded border-line text-brand-600 focus:ring-brand-600"
+                                                        title="Pilih / Batal pilih semua barang"
+                                                    />
+                                                </th>
+                                            )}
                                             <th className="py-2.5 pr-3">No</th>
                                             <th className="py-2.5 px-3">Kategori</th>
                                             <th className="py-2.5 px-3">Nama Barang / Aset</th>
@@ -389,34 +439,72 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-line">
-                                        {pengajuan.items.map((it, idx) => (
-                                            <tr key={it.id ?? idx} className="align-top">
-                                                <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
-                                                <td className="py-3 px-3">
-                                                    <Badge nada="netral">{it.kategori}</Badge>
-                                                </td>
-                                                <td className="py-3 px-3 font-semibold text-ink-900">
-                                                    {it.nama_barang}
-                                                </td>
-                                                <td className="py-3 px-3 text-xs text-ink-600">
-                                                    {it.spesifikasi}
-                                                </td>
-                                                <td className="py-3 px-3 text-center font-medium text-ink-900">
-                                                    {it.jumlah}
-                                                </td>
-                                                <td className="py-3 pl-3 text-right font-medium text-ink-900">
-                                                    {formatRupiah(it.subtotal)}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                        {pengajuan.items.map((it, idx) => {
+                                            const terpilih = modePilihItemWadek
+                                                ? (formKeputusan.data.item_disetujui || []).includes(it.id)
+                                                : it.status_persetujuan !== 'ditolak';
+                                            return (
+                                                <tr
+                                                    key={it.id ?? idx}
+                                                    className={`align-top ${!terpilih ? 'bg-surface/60 opacity-60' : ''}`}
+                                                >
+                                                    {modePilihItemWadek && (
+                                                        <td className="py-3 pr-2 text-center">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={terpilih}
+                                                                onChange={() => toggleItemDipilih(it.id)}
+                                                                className="rounded border-line text-brand-600 focus:ring-brand-600"
+                                                            />
+                                                        </td>
+                                                    )}
+                                                    <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
+                                                    <td className="py-3 px-3">
+                                                        <Badge nada="netral">{it.kategori}</Badge>
+                                                    </td>
+                                                    <td className="py-3 px-3">
+                                                        <p className={`font-semibold ${terpilih ? 'text-ink-900' : 'line-through text-ink-500'}`}>
+                                                            {it.nama_barang}
+                                                        </p>
+                                                        {isPengadaan && !terpilih && (
+                                                            <Badge nada="bahaya" className="mt-1">
+                                                                Tidak dipilih Wadek II
+                                                            </Badge>
+                                                        )}
+                                                        {isPengadaan && !modePilihItemWadek && terpilih && pengajuan.items.some((x) => x.status_persetujuan === 'ditolak') && (
+                                                            <Badge nada="sukses" className="mt-1">
+                                                                Disetujui Wadek II
+                                                            </Badge>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 px-3 text-xs text-ink-600">
+                                                        <div>{it.spesifikasi}</div>
+                                                        {it.foto_url && (
+                                                            <div className="mt-2">
+                                                                <a href={it.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
+                                                                    <img src={it.foto_url} alt={`Foto ${it.nama_barang}`} className="h-16 w-16 rounded object-cover border border-line group-hover:opacity-90" />
+                                                                    <span className="block text-[10px] text-brand-600 group-hover:underline mt-0.5">Lihat foto barang ↗</span>
+                                                                </a>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 px-3 text-center font-medium text-ink-900">
+                                                        {it.jumlah}
+                                                    </td>
+                                                    <td className="py-3 pl-3 text-right font-medium text-ink-900">
+                                                        {formatRupiah(it.subtotal)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                     <tfoot>
                                         <tr className="border-t-2 border-line font-bold text-ink-900">
-                                            <td colSpan={5} className="py-3 text-right">
-                                                Total Komitmen Anggaran:
+                                            <td colSpan={modePilihItemWadek ? 6 : 5} className="py-3 text-right">
+                                                {modePilihItemWadek ? 'Total Estimasi Barang Dipilih:' : 'Total Komitmen Anggaran:'}
                                             </td>
                                             <td className="py-3 pl-3 text-right text-brand-700">
-                                                {formatRupiah(pengajuan.total_estimasi)}
+                                                {formatRupiah(totalEstimasiDipilih)}
                                             </td>
                                         </tr>
                                     </tfoot>
@@ -508,7 +596,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                                         className="mt-0.5 text-brand-600 focus:ring-brand-600"
                                                     />
                                                     <p className="text-sm font-semibold text-ink-900">
-                                                        {isWadek2 ? 'Verifikasi Diterima' : 'Setujui Pengajuan'}
+                                                        {isWadek2 ? 'Setujui & Disposisikan ke Kepala Kantor' : 'Disposisikan ke Wakil Dekan II'}
                                                     </p>
                                                 </label>
 
@@ -561,7 +649,11 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                     <div className="flex justify-end gap-3 pt-2">
                                         {formKeputusan.data.keputusan === 'setujui' && !ditolakOlehDekan ? (
                                             <PrimaryButton type="submit" disabled={formKeputusan.processing}>
-                                                {isWadek2 ? 'Terima & Teruskan ke Kepala Kantor' : 'Setujui & Arahkan ke Wadek II'}
+                                                {isWadek2
+                                                    ? modePilihItemWadek
+                                                        ? `Setujui (${(formKeputusan.data.item_disetujui || []).length} Barang) & Disposisikan ke Kepala Kantor`
+                                                        : 'Setujui & Disposisikan ke Kepala Kantor'
+                                                    : 'Disposisikan ke Wakil Dekan II'}
                                             </PrimaryButton>
                                         ) : (
                                             <DangerButton type="submit" disabled={formKeputusan.processing}>

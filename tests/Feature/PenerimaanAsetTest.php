@@ -210,7 +210,7 @@ class PenerimaanAsetTest extends TestCase
         $this->assertCount(2, $unitAset);
         $this->assertEquals(0, PenempatanAset::count());
         foreach ($unitAset as $aset) {
-            $this->assertMatchesRegularExpression('/^FTI-2026-\d{4}$/', $aset->kode_aset);
+            $this->assertMatchesRegularExpression('/^FTI-[A-Z0-9]+-\d{4}-2026$/', $aset->kode_aset);
             $this->assertEquals('baik', $aset->kondisi);
             $this->assertEquals('aktif', $aset->status_aset);
             $this->assertEquals(12000000.0, (float) $aset->harga_perolehan);
@@ -751,7 +751,24 @@ class PenerimaanAsetTest extends TestCase
         $this->assertEquals('disetujui', $itemDisetujui->fresh()->status_persetujuan);
         $this->assertEquals('ditolak', $itemDitolak->fresh()->status_persetujuan);
 
-        // Di halaman penerimaan Operator, hanya item yang disetujui Fakultas yang tampil
+        // Sebelum Kasi Aset menekan "Barang Diterima & Teruskan ke Operator", Operator belum melihat pengadaan di /penerimaan
+        $this->actingAs($operator)
+            ->get(route('penerimaan.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Penerimaan/Index')
+                ->has('daftarPengajuan', 0)
+            );
+
+        // Kasi Aset mengonfirmasi barang diterima dan meneruskan ke Operator
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+                'catatan' => 'Barang Server Rack Mount telah tiba dan diterima Kasi Aset.',
+            ])
+            ->assertRedirect(route('kasi-aset.disposisi'));
+
+        // Setelah Kasi Aset konfirmasi barang diterima, Operator melihat pengadaan di /penerimaan (hanya item yang disetujui Fakultas)
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()

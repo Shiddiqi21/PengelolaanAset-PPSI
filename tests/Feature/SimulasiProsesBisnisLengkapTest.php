@@ -172,10 +172,11 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
                     'id_kategori' => $this->katKmp->id_kategori,
                     'nama_barang' => 'Laptop ThinkPad X1 Carbon',
                     'spesifikasi' => 'Core i7, RAM 16GB, SSD 1TB',
+                    'foto_barang' => UploadedFile::fake()->create('thinkpad.jpg', 50, 'image/jpeg'),
                     'jumlah' => 1,
                     'harga_satuan' => 22000000,
                 ]],
-                'lampiran' => [UploadedFile::fake()->create('usulan-laptop.pdf', 120, 'application/pdf')],
+                'lampiran' => [UploadedFile::fake()->create('surat-pengajuan-laptop.pdf', 120, 'application/pdf')],
             ])
             ->assertRedirect(route('pegawai.riwayat-pengajuan'));
 
@@ -350,10 +351,11 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
                     'id_kategori' => $this->katElk->id_kategori,
                     'nama_barang' => 'Switch Manageable 24 Port',
                     'spesifikasi' => 'Gigabit PoE+',
+                    'foto_barang' => UploadedFile::fake()->create('switch_24p.jpg', 50, 'image/jpeg'),
                     'jumlah' => 1,
                     'harga_satuan' => 7500000,
                 ]],
-                'lampiran' => [UploadedFile::fake()->create('rab-switch.pdf', 80, 'application/pdf')],
+                'lampiran' => [UploadedFile::fake()->create('surat-pengajuan-switch.pdf', 80, 'application/pdf')],
             ])
             ->assertRedirect(route('pemohon.pengajuan'));
 

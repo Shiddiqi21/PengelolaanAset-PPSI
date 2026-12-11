@@ -311,8 +311,12 @@ class PengajuanStatusService
                 $pengajuan->itemPerbaikan()->update(['status_perbaikan' => 'disetujui']);
             }
 
-            $riwayatCatatan = 'Disposisi Kasi Aset ke Operator: '
-                . ($catatan ?: 'Pengajuan diteruskan ke Operator Aset Fakultas untuk dieksekusi.');
+            $isPengadaan = $pengajuan->jenis_pengajuan === 'pengadaan';
+            $riwayatCatatan = $isPengadaan
+                ? 'Barang Diterima Kasi Aset & Diteruskan ke Operator: '
+                    . ($catatan ?: 'Barang pengadaan telah diterima oleh Kasi Aset dan diteruskan ke Operator Aset Fakultas untuk pengecekan fisik dan distribusi.')
+                : 'Disposisi Kasi Aset ke Operator: '
+                    . ($catatan ?: 'Pengajuan diteruskan ke Operator Aset Fakultas untuk dieksekusi.');
 
             RiwayatStatusPengajuan::query()->create([
                 'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -326,7 +330,9 @@ class PengajuanStatusService
                 'disposisi_kasi_aset',
                 'pengajuan',
                 $pengajuan->id_pengajuan,
-                "Didisposisikan oleh Kasi Aset ke Operator. Catatan: {$catatan}",
+                $isPengadaan
+                    ? "Barang pengadaan diterima Kasi Aset dan diteruskan ke Operator. Catatan: {$catatan}"
+                    : "Didisposisikan oleh Kasi Aset ke Operator. Catatan: {$catatan}",
                 $idPengguna
             );
         });

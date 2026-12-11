@@ -30,9 +30,16 @@ class PengadaanController extends Controller
     /**
      * Tampilkan formulir pengajuan pengadaan aset baru.
      */
-    public function create(Request $request): Response
+    public function create(Request $request): Response|RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
+
+        $belumFeedback = FeedbackPengadaanController::pengadaanBelumFeedbackUntuk($user)->count();
+        if ($belumFeedback > 0) {
+            return redirect()
+                ->route('feedback-pengadaan.index')
+                ->with('warning', "Anda memiliki {$belumFeedback} pengadaan selesai yang belum diisi feedback. Harap isi feedback terlebih dahulu sebelum mengajukan pengadaan berikutnya.");
+        }
 
         $kategoriAset = KategoriAset::query()
             ->select(['id_kategori', 'kode_kategori', 'nama_kategori'])
@@ -69,6 +76,14 @@ class PengadaanController extends Controller
     public function store(StorePengadaanRequest $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
+
+        $belumFeedback = FeedbackPengadaanController::pengadaanBelumFeedbackUntuk($user)->count();
+        if ($belumFeedback > 0) {
+            return redirect()
+                ->route('feedback-pengadaan.index')
+                ->with('warning', "Anda memiliki {$belumFeedback} pengadaan selesai yang belum diisi feedback. Harap isi feedback terlebih dahulu sebelum mengajukan pengadaan berikutnya.");
+        }
+
         $status = $request->input('aksi') === 'draft' ? 'draft' : 'diajukan';
 
         DB::transaction(function () use ($request, $user, $status) {
@@ -109,17 +124,23 @@ class PengadaanController extends Controller
             ]);
 
             // 2. Simpan rincian item pengadaan
-            foreach ($request->input('items', []) as $item) {
+            foreach ($request->input('items', []) as $idx => $item) {
                 $jumlah = (int) $item['jumlah'];
                 $hargaSatuan = (float) $item['harga_satuan'];
                 $estimasiAnggaran = $jumlah * $hargaSatuan;
 
+                $fotoPath = null;
+                if ($request->hasFile("items.{$idx}.foto_barang")) {
+                    $fotoPath = $request->file("items.{$idx}.foto_barang")->store('dokumen/pengadaan/foto', 'public');
+                }
+
                 ItemPengadaan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_kategori' => $item['id_kategori'],
-                    'id_vendor' => ! empty($item['id_vendor']) ? (int) $item['id_vendor'] : null,
+                    'id_vendor' => null,
                     'nama_barang' => $item['nama_barang'],
                     'spesifikasi' => $item['spesifikasi'],
+                    'foto_barang_path' => $fotoPath,
                     'jumlah' => $jumlah,
                     'estimasi_anggaran' => $estimasiAnggaran,
                 ]);
@@ -304,6 +325,8 @@ class PengadaanController extends Controller
                         'id_vendor' => $it->id_vendor ? (string) $it->id_vendor : '',
                         'nama_barang' => $it->nama_barang,
                         'spesifikasi' => $it->spesifikasi,
+                        'foto_barang_path' => $it->foto_barang_path,
+                        'foto_url' => $it->foto_barang_path ? route('pengadaan.foto', $it->id_item_pengadaan, false) : null,
                         'jumlah' => $jumlah,
                         'harga_satuan' => $hargaSatuan,
                     ];
@@ -350,7 +373,7 @@ class PengadaanController extends Controller
 
             if (($sisaDokumenLama + $dokumenBaruCount) < 1) {
                 return back()->withErrors([
-                    'lampiran' => 'Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.',
+                    'lampiran' => 'Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.',
                 ]);
             }
         }
@@ -395,23 +418,45 @@ class PengadaanController extends Controller
             }
             $pengajuan->update($dataUpdatePengajuan);
 
-            // 2. Perbarui rincian item pengadaan
+            // 2. Perbarui rincian item pengadaan (pertahankan foto lama bila tidak diganti)
+            $fotoLamaTersimpan = ItemPengadaan::query()
+                ->where('id_pengajuan', $pengajuan->id_pengajuan)
+                ->whereNotNull('foto_barang_path')
+                ->pluck('foto_barang_path')
+                ->all();
+
             ItemPengadaan::query()->where('id_pengajuan', $pengajuan->id_pengajuan)->delete();
 
-            foreach ($request->input('items', []) as $item) {
+            $fotoDipakai = [];
+            foreach ($request->input('items', []) as $idx => $item) {
                 $jumlah = (int) $item['jumlah'];
                 $hargaSatuan = (float) $item['harga_satuan'];
                 $estimasiAnggaran = $jumlah * $hargaSatuan;
 
+                $fotoPath = null;
+                if ($request->hasFile("items.{$idx}.foto_barang")) {
+                    $fotoPath = $request->file("items.{$idx}.foto_barang")->store('dokumen/pengadaan/foto', 'public');
+                } elseif (! empty($item['foto_barang_lama']) && in_array($item['foto_barang_lama'], $fotoLamaTersimpan, true)) {
+                    $fotoPath = $item['foto_barang_lama'];
+                    $fotoDipakai[] = $fotoPath;
+                }
+
                 ItemPengadaan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_kategori' => $item['id_kategori'],
-                    'id_vendor' => ! empty($item['id_vendor']) ? (int) $item['id_vendor'] : null,
+                    'id_vendor' => null,
                     'nama_barang' => $item['nama_barang'],
                     'spesifikasi' => $item['spesifikasi'],
+                    'foto_barang_path' => $fotoPath,
                     'jumlah' => $jumlah,
                     'estimasi_anggaran' => $estimasiAnggaran,
                 ]);
+            }
+
+            foreach ($fotoLamaTersimpan as $pathLama) {
+                if (! in_array($pathLama, $fotoDipakai, true) && Storage::disk('public')->exists($pathLama)) {
+                    Storage::disk('public')->delete($pathLama);
+                }
             }
 
             // 3. Catat riwayat status
