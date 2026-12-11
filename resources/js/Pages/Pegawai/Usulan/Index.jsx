@@ -1,4 +1,3 @@
-import ModalVendorBaru from '@/Components/ModalVendorBaru';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -51,8 +50,8 @@ export default function Index({
     asetUnit = [],
     daftarRuangan = [],
     daftarPengguna = [],
-    daftarVendor = [],
     riwayatUsulan = [],
+    jumlahBelumFeedback = 0,
 }) {
     const berkasInputRef = useRef(null);
     const berkasMutasiInputRef = useRef(null);
@@ -63,9 +62,6 @@ export default function Index({
     const [konfirmasiKirim, setKonfirmasiKirim] = useState(null);
     const [cariAsetMutasi, setCariAsetMutasi] = useState('');
     const [cariAsetPenghapusan, setCariAsetPenghapusan] = useState('');
-    const [opsiVendor, setOpsiVendor] = useState(daftarVendor);
-    const [modalVendorBuka, setModalVendorBuka] = useState(false);
-    const [indeksItemVendor, setIndeksItemVendor] = useState(null);
 
     // 1. Form Usulan Pengadaan ke Kepala Unit
     const formPengadaan = useForm({
@@ -76,26 +72,16 @@ export default function Index({
         items: [
             {
                 id_kategori: kategoriAset[0]?.id_kategori ? String(kategoriAset[0].id_kategori) : '',
-                id_vendor: '',
                 nama_barang: '',
                 spesifikasi: '',
+                foto_barang: null,
+                foto_preview: null,
                 jumlah: 1,
                 harga_satuan: '',
             },
         ],
         lampiran: [],
     });
-
-    const handleVendorBaruDibuat = (vendorBaru) => {
-        setOpsiVendor((prev) => {
-            const ada = prev.some((v) => String(v.id_vendor) === String(vendorBaru.id_vendor));
-            return ada ? prev : [...prev, vendorBaru].sort((a, b) => a.nama_vendor.localeCompare(b.nama_vendor));
-        });
-        if (indeksItemVendor !== null) {
-            perbaruiBarang(indeksItemVendor, 'id_vendor', String(vendorBaru.id_vendor));
-        }
-        setIndeksItemVendor(null);
-    };
 
     // 2. Form Usulan Perbaikan ke Kepala Unit (Multi-Aset & Foto Kerusakan)
     const formPerbaikan = useForm({
@@ -137,10 +123,40 @@ export default function Index({
                 id_kategori: kategoriAset[0]?.id_kategori ? String(kategoriAset[0].id_kategori) : '',
                 nama_barang: '',
                 spesifikasi: '',
+                foto_barang: null,
+                foto_preview: null,
                 jumlah: 1,
                 harga_satuan: '',
             },
         ]);
+    };
+
+    const handlePilihFotoBarang = (indeks, e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const itemBaru = [...formPengadaan.data.items];
+        if (itemBaru[indeks]?.foto_preview) {
+            URL.revokeObjectURL(itemBaru[indeks].foto_preview);
+        }
+        itemBaru[indeks] = {
+            ...itemBaru[indeks],
+            foto_barang: file,
+            foto_preview: URL.createObjectURL(file),
+        };
+        formPengadaan.setData('items', itemBaru);
+    };
+
+    const hapusFotoBarang = (indeks) => {
+        const itemBaru = [...formPengadaan.data.items];
+        if (itemBaru[indeks]?.foto_preview) {
+            URL.revokeObjectURL(itemBaru[indeks].foto_preview);
+        }
+        itemBaru[indeks] = {
+            ...itemBaru[indeks],
+            foto_barang: null,
+            foto_preview: null,
+        };
+        formPengadaan.setData('items', itemBaru);
     };
 
     const hapusBarang = (indeks) => {
@@ -579,6 +595,17 @@ export default function Index({
                 </div>
             </PageHeader>
 
+            {jenisForm === 'pengadaan' && jumlahBelumFeedback > 0 && (
+                <div className="mb-4">
+                    <Alert nada="peringatan">
+                        Anda memiliki <strong>{jumlahBelumFeedback} pengadaan selesai</strong> yang belum diisi feedback. Harap lengkapi feedback terlebih dahulu sebelum mengajukan usulan pengadaan baru.{' '}
+                        <a href={route('feedback-pengadaan.index')} className="font-bold underline">
+                            Isi Feedback Sekarang →
+                        </a>
+                    </Alert>
+                </div>
+            )}
+
             {/* Indikator Sub-Langkah Pengajuan */}
             {jenisForm === 'pengadaan' && (
                 <div className="mb-6 rounded-kartu border border-line bg-white p-4">
@@ -827,42 +854,6 @@ export default function Index({
                                                 </div>
 
                                                 <Field
-                                                    label="Vendor pemasok"
-                                                    wajib
-                                                    error={formPengadaan.errors[`items.${index}.id_vendor`]}
-                                                >
-                                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                                        <div className="flex-1">
-                                                            <SelectInput
-                                                                value={item.id_vendor || ''}
-                                                                onChange={(e) =>
-                                                                    perbaruiBarang(index, 'id_vendor', e.target.value)
-                                                                }
-                                                                className="w-full"
-                                                                required
-                                                            >
-                                                                <option value="">-- Pilih vendor pemasok --</option>
-                                                                {opsiVendor.map((v) => (
-                                                                    <option key={v.id_vendor} value={v.id_vendor}>
-                                                                        {v.nama_vendor}
-                                                                    </option>
-                                                                ))}
-                                                            </SelectInput>
-                                                        </div>
-                                                        <SecondaryButton
-                                                            type="button"
-                                                            onClick={() => {
-                                                                setIndeksItemVendor(index);
-                                                                setModalVendorBuka(true);
-                                                            }}
-                                                            className="shrink-0 whitespace-nowrap !py-2 text-xs"
-                                                        >
-                                                            + Vendor Baru
-                                                        </SecondaryButton>
-                                                    </div>
-                                                </Field>
-
-                                                <Field
                                                     label="Spesifikasi teknis"
                                                     error={formPengadaan.errors[`items.${index}.spesifikasi`]}
                                                 >
@@ -922,6 +913,52 @@ export default function Index({
                                                         </div>
                                                     </Field>
                                                 </div>
+
+                                                <Field
+                                                    label="Foto barang (referensi / contoh produk)"
+                                                    wajib
+                                                    error={formPengadaan.errors[`items.${index}.foto_barang`]}
+                                                >
+                                                    <div className="flex flex-wrap items-center gap-3">
+                                                        {item.foto_preview ? (
+                                                            <div className="relative inline-block">
+                                                                <img
+                                                                    src={item.foto_preview}
+                                                                    alt={`Foto ${item.nama_barang || 'barang'}`}
+                                                                    className="h-20 w-20 rounded-lg border border-line object-cover"
+                                                                />
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => hapusFotoBarang(index)}
+                                                                    className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-bahaya-600 text-[10px] font-bold text-white shadow hover:bg-bahaya-700"
+                                                                    title="Hapus foto barang"
+                                                                >
+                                                                    ×
+                                                                </button>
+                                                            </div>
+                                                        ) : null}
+                                                        <div>
+                                                            <input
+                                                                type="file"
+                                                                accept=".jpg,.jpeg,.png"
+                                                                id={`pegawai-foto-barang-${index}`}
+                                                                onChange={(e) => handlePilihFotoBarang(index, e)}
+                                                                className="hidden"
+                                                            />
+                                                            <label
+                                                                htmlFor={`pegawai-foto-barang-${index}`}
+                                                                className="inline-flex cursor-pointer items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm transition hover:bg-surface"
+                                                            >
+                                                                {item.foto_barang ? 'Ganti foto barang' : '+ Unggah foto barang'}
+                                                            </label>
+                                                            <p className="mt-1 text-[11px] text-ink-500">
+                                                                {item.foto_barang
+                                                                    ? `${item.foto_barang.name} (${formatUkuranBerkas(item.foto_barang.size)})`
+                                                                    : 'Wajib JPG/JPEG/PNG, maks. 5 MB.'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </Field>
                                             </div>
                                         </div>
                                     ))}
@@ -943,9 +980,10 @@ export default function Index({
                                 </IsiKartu>
                             </Card>
 
-                            {/* 3. Kartu Lampiran RAB dan Dokumen */}
+                            {/* 3. Kartu Surat Pengajuan */}
                             <Card
-                                judul="Lampiran RAB dan spesifikasi"
+                                judul="Surat Pengajuan *"
+                                deskripsi="Wajib mengunggah berkas Surat Pengajuan resmi."
                             >
                                 <IsiKartu className="space-y-4">
                                     <input
@@ -984,6 +1022,10 @@ export default function Index({
                                             Format didukung: PDF, JPG, JPEG, PNG • Maksimal 10 MB per berkas
                                         </p>
                                     </label>
+
+                                    {formPengadaan.errors.lampiran && (
+                                        <Alert nada="bahaya">{formPengadaan.errors.lampiran}</Alert>
+                                    )}
 
                                     {formPengadaan.data.lampiran.length > 0 && (
                                         <div className="space-y-2">
@@ -1931,14 +1973,6 @@ export default function Index({
                             : eksekusiKirimPenghapusan
                 }
                 onTutup={() => setKonfirmasiKirim(null)}
-            />
-            <ModalVendorBaru
-                show={modalVendorBuka}
-                onClose={() => {
-                    setModalVendorBuka(false);
-                    setIndeksItemVendor(null);
-                }}
-                onCreated={handleVendorBaruDibuat}
             />
         </AuthenticatedLayout>
     );

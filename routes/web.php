@@ -60,7 +60,7 @@ Route::middleware(['auth', 'aktif'])->group(function () {
 
     Route::get('/panduan', [PanduanController::class, 'index'])->name('panduan');
     Route::post('/referensi/vendor/cepat', [ReferensiController::class, 'storeVendorCepat'])
-        ->middleware('role:pemohon,pegawai,operator,kasi-aset,kepala-kantor')
+        ->middleware('role:operator,kasi-aset,kepala-kantor')
         ->name('referensi.vendor.cepat');
 
     // Galeri komponen UI untuk tim pengembang. Hanya tersedia di environment local.

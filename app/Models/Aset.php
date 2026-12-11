@@ -35,6 +35,55 @@ class Aset extends Model
         ];
     }
 
+    /**
+     * Hasilkan kode aset seragam: FTI-{Kode Kelompok Aset}-{Nomor Urut 4 digit}-{Tahun}
+     * Contoh: FTI-KMP-0001-2026
+     */
+    public static function buatKodeAset(?int $idKategori = null, ?int $tahun = null): string
+    {
+        $tahunFinal = $tahun ?: now()->year;
+        $kodeKelompok = 'AST';
+
+        if ($idKategori) {
+            $kodeKat = KategoriAset::query()
+                ->where('id_kategori', $idKategori)
+                ->value('kode_kategori');
+
+            if (is_string($kodeKat) && trim($kodeKat) !== '') {
+                $bersih = preg_replace('/[^A-Za-z0-9]/', '', strtoupper(trim($kodeKat)));
+                if ($bersih !== '') {
+                    $kodeKelompok = $bersih;
+                }
+            }
+        }
+
+        $polaSql = "FTI-{$kodeKelompok}-%-{$tahunFinal}";
+        $polaRegex = '/^FTI-' . preg_quote($kodeKelompok, '/') . '-(\d+)-' . $tahunFinal . '$/';
+
+        $kodeAda = self::query()
+            ->where('kode_aset', 'like', $polaSql)
+            ->pluck('kode_aset');
+
+        $maksUrut = 0;
+        foreach ($kodeAda as $kode) {
+            if (preg_match($polaRegex, (string) $kode, $m)) {
+                $angka = (int) $m[1];
+                if ($angka > $maksUrut) {
+                    $maksUrut = $angka;
+                }
+            }
+        }
+
+        $urut = $maksUrut + 1;
+        $kandidat = sprintf('FTI-%s-%04d-%d', $kodeKelompok, $urut, $tahunFinal);
+        while (self::query()->where('kode_aset', $kandidat)->exists()) {
+            $urut++;
+            $kandidat = sprintf('FTI-%s-%04d-%d', $kodeKelompok, $urut, $tahunFinal);
+        }
+
+        return $kandidat;
+    }
+
     public function kategori()
     {
         return $this->belongsTo(KategoriAset::class, 'id_kategori', 'id_kategori');

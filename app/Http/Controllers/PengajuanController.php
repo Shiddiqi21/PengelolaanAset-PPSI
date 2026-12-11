@@ -195,7 +195,14 @@ class PengajuanController extends Controller
         if ($pengajuan->jenis_pengajuan === 'pengadaan' && $pengajuan->dokumen()->count() < 1) {
             return redirect()->route('pemohon.pengajuan.show', $pengajuan->id_pengajuan)
                 ->withErrors([
-                    'status' => 'Pengajuan tidak dapat dikirim karena belum ada dokumen lampiran (RAB/spesifikasi). Silakan klik Edit pengajuan untuk mengunggah berkas terlebih dahulu.',
+                    'status' => 'Pengajuan tidak dapat dikirim karena Surat Pengajuan belum diunggah. Silakan klik Edit pengajuan untuk mengunggah berkas terlebih dahulu.',
+                ]);
+        }
+
+        if ($pengajuan->jenis_pengajuan === 'pengadaan' && $pengajuan->itemPengadaan()->whereNull('foto_barang_path')->exists()) {
+            return redirect()->route('pemohon.pengajuan.show', $pengajuan->id_pengajuan)
+                ->withErrors([
+                    'status' => 'Pengajuan tidak dapat dikirim karena masih ada item barang yang belum memiliki foto barang. Silakan klik Edit pengajuan untuk melengkapi foto barang.',
                 ]);
         }
 
@@ -431,6 +438,7 @@ class PengajuanController extends Controller
                 ->orderBy('nama_vendor')
                 ->get(),
             'riwayatUsulan' => $riwayatUsulan,
+            'jumlahBelumFeedback' => FeedbackPengadaanController::pengadaanBelumFeedbackUntuk($user)->count(),
         ]);
     }
 
@@ -441,6 +449,13 @@ class PengajuanController extends Controller
     {
         $user = $request->user()->load(['unit', 'subUnit']);
 
+        $belumFeedback = FeedbackPengadaanController::pengadaanBelumFeedbackUntuk($user)->count();
+        if ($belumFeedback > 0) {
+            return redirect()
+                ->route('feedback-pengadaan.index')
+                ->with('warning', "Anda memiliki {$belumFeedback} pengadaan selesai yang belum diisi feedback. Harap isi feedback terlebih dahulu sebelum mengusulkan pengadaan berikutnya.");
+        }
+
         $validated = $request->validate([
             'perihal' => ['required', 'string', 'max:200'],
             'sumber_dana' => ['nullable', 'string', 'max:100'],
@@ -448,17 +463,23 @@ class PengajuanController extends Controller
             'alasan' => ['required', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id_kategori' => ['required', 'integer', 'exists:kategori_aset,id_kategori'],
-            'items.*.id_vendor' => ['nullable', 'integer', 'exists:vendor,id_vendor'],
             'items.*.nama_barang' => ['required', 'string', 'max:150'],
             'items.*.spesifikasi' => ['required', 'string'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0'],
-            'lampiran' => ['nullable', 'array'],
+            'items.*.foto_barang' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'lampiran' => ['required', 'array', 'min:1'],
             'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ], [
             'perihal.required' => 'Perihal usulan kebutuhan wajib diisi.',
             'alasan.required' => 'Alasan kebutuhan wajib diisi.',
             'items.required' => 'Minimal satu barang harus diisi.',
+            'items.*.foto_barang.required' => 'Foto barang wajib diunggah untuk setiap item usulan pengadaan.',
+            'items.*.foto_barang.image' => 'Foto barang harus berupa gambar (JPG, JPEG, atau PNG).',
+            'items.*.foto_barang.mimes' => 'Foto barang harus berformat JPG, JPEG, atau PNG.',
+            'items.*.foto_barang.max' => 'Ukuran foto barang maksimal 5 MB.',
+            'lampiran.required' => 'Surat Pengajuan wajib diunggah.',
+            'lampiran.min' => 'Surat Pengajuan wajib diunggah.',
         ]);
 
         $pengajuan = DB::transaction(function () use ($request, $user, $validated) {
@@ -513,16 +534,20 @@ class PengajuanController extends Controller
                 'status' => 'draft',
             ]);
 
-            foreach ($validated['items'] as $item) {
+            foreach ($validated['items'] as $idx => $item) {
                 $jumlah = (int) $item['jumlah'];
                 $harga = (float) $item['harga_satuan'];
+                $fotoPath = $request->hasFile("items.{$idx}.foto_barang")
+                    ? $request->file("items.{$idx}.foto_barang")->store('dokumen/pengadaan/foto', 'public')
+                    : null;
 
                 ItemPengadaan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_kategori' => $item['id_kategori'],
-                    'id_vendor' => ! empty($item['id_vendor']) ? (int) $item['id_vendor'] : null,
+                    'id_vendor' => null,
                     'nama_barang' => $item['nama_barang'],
                     'spesifikasi' => $item['spesifikasi'],
+                    'foto_barang_path' => $fotoPath,
                     'jumlah' => $jumlah,
                     'estimasi_anggaran' => $jumlah * $harga,
                 ]);
@@ -1096,9 +1121,114 @@ class PengajuanController extends Controller
             $validated['catatan'] ?? ''
         );
 
+        $pesanSukses = $pengajuan->jenis_pengajuan === 'pengadaan'
+            ? "Barang pengadaan {$pengajuan->nomor_pengajuan} dikonfirmasi diterima oleh Kasi Aset dan diteruskan ke Operator untuk pengecekan & distribusi."
+            : "Pengajuan {$pengajuan->nomor_pengajuan} berhasil didisposisikan ke Operator Aset Fakultas untuk dieksekusi.";
+
         return redirect()
             ->route('kasi-aset.disposisi')
-            ->with('status', "Pengajuan {$pengajuan->nomor_pengajuan} berhasil didisposisikan ke Operator Aset Fakultas untuk dieksekusi.");
+            ->with('status', $pesanSukses);
+    }
+
+    /**
+     * Tetapkan / perbarui vendor untuk item pengadaan oleh Kasi Aset (status diteruskan_kasi)
+     * agar Kasi Aset dapat mengelompokkan pengadaan lintas unit dalam 1 vendor.
+     */
+    public function tetapkanVendorKasi(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'item_ids' => ['required', 'array', 'min:1'],
+            'item_ids.*' => ['integer', 'exists:item_pengadaan,id_item_pengadaan'],
+            'id_vendor' => ['nullable', 'integer', 'exists:vendor,id_vendor'],
+        ], [
+            'item_ids.required' => 'Pilih minimal satu item pengadaan.',
+            'id_vendor.exists' => 'Vendor yang dipilih tidak ditemukan.',
+        ]);
+
+        $items = ItemPengadaan::query()
+            ->with('pengajuan')
+            ->whereIn('id_item_pengadaan', $validated['item_ids'])
+            ->get();
+
+        $diperbarui = 0;
+        foreach ($items as $item) {
+            if (
+                $item->pengajuan
+                && $item->pengajuan->jenis_pengajuan === 'pengadaan'
+                && $item->pengajuan->status === 'diteruskan_kasi'
+            ) {
+                $item->update(['id_vendor' => $validated['id_vendor'] ?: null]);
+                $diperbarui++;
+            }
+        }
+
+        if ($diperbarui === 0) {
+            return back()->withErrors([
+                'item_ids' => 'Tidak ada item pengadaan berstatus menunggu Kasi Aset yang dapat diperbarui vendornya.',
+            ]);
+        }
+
+        $namaVendor = $validated['id_vendor']
+            ? (Vendor::find($validated['id_vendor'])?->nama_vendor ?? 'Vendor terpilih')
+            : 'Belum ditentukan';
+
+        return back()->with('status', "Vendor untuk {$diperbarui} item pengadaan berhasil ditetapkan: {$namaVendor}.");
+    }
+
+    /**
+     * Konfirmasi "Barang Diterima" oleh Kasi Aset sekaligus untuk seluruh pengajuan pengadaan
+     * dalam satu grup vendor, lalu meneruskannya ke Operator untuk pengecekan & distribusi.
+     */
+    public function terimaBarangGrupVendorKasi(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'id_vendor' => ['required', 'integer', 'exists:vendor,id_vendor'],
+            'pengajuan_ids' => ['required', 'array', 'min:1'],
+            'pengajuan_ids.*' => ['integer', 'exists:pengajuan,id_pengajuan'],
+            'catatan' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'id_vendor.required' => 'Pilih vendor terlebih dahulu sebelum mengonfirmasi penerimaan barang.',
+            'pengajuan_ids.required' => 'Tidak ada pengajuan yang dipilih untuk dikonfirmasi.',
+        ]);
+
+        $vendor = Vendor::findOrFail($validated['id_vendor']);
+
+        $daftarPengajuan = Pengajuan::query()
+            ->whereIn('id_pengajuan', $validated['pengajuan_ids'])
+            ->where('jenis_pengajuan', 'pengadaan')
+            ->where('status', 'diteruskan_kasi')
+            ->whereHas('itemPengadaan', function ($q) use ($vendor) {
+                $q->where('id_vendor', $vendor->id_vendor)
+                    ->where(function ($sub) {
+                        $sub->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak');
+                    });
+            })
+            ->get();
+
+        if ($daftarPengajuan->isEmpty()) {
+            return back()->withErrors([
+                'pengajuan_ids' => 'Tidak ada pengajuan pengadaan pada grup vendor tersebut yang siap dikonfirmasi.',
+            ]);
+        }
+
+        $catatanBase = trim((string) ($validated['catatan'] ?? ''));
+        $catatanLengkap = $catatanBase !== ''
+            ? "{$catatanBase} [Barang Diterima Kasi - Grup Vendor: {$vendor->nama_vendor}]"
+            : "Barang dari Vendor {$vendor->nama_vendor} telah diterima Kasi Aset dan diteruskan ke Operator untuk pengecekan fisik serta distribusi.";
+
+        foreach ($daftarPengajuan as $pengajuan) {
+            $this->statusService->catatDisposisiKasiAset(
+                $pengajuan,
+                $request->user()->id_pengguna,
+                $catatanLengkap
+            );
+        }
+
+        $jumlah = $daftarPengajuan->count();
+
+        return redirect()
+            ->route('kasi-aset.disposisi')
+            ->with('status', "Barang untuk {$jumlah} pengajuan pengadaan (Vendor: {$vendor->nama_vendor}) dikonfirmasi diterima dan diteruskan ke Operator.");
     }
 
     /**
@@ -1153,6 +1283,24 @@ class PengajuanController extends Controller
             }
         }
 
+        if ($modeKasiDisposisi && $request->filled('vendor')) {
+            $vendorFilter = $request->query('vendor');
+            $query->where('jenis_pengajuan', 'pengadaan');
+            if ($vendorFilter === 'belum') {
+                $query->whereHas('itemPengadaan', function ($qItem) {
+                    $qItem->where(function ($sub) {
+                        $sub->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak');
+                    })->whereNull('id_vendor');
+                });
+            } elseif (is_numeric($vendorFilter)) {
+                $query->whereHas('itemPengadaan', function ($qItem) use ($vendorFilter) {
+                    $qItem->where(function ($sub) {
+                        $sub->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak');
+                    })->where('id_vendor', (int) $vendorFilter);
+                });
+            }
+        }
+
         if ($request->filled('q')) {
             $keyword = '%' . $request->q . '%';
             $query->where(function ($q) use ($keyword) {
@@ -1194,6 +1342,15 @@ class PengajuanController extends Controller
             $penghapusanMeta = $isPengembalian ? $this->ekstrakPenghapusanMeta($p) : null;
             $items = $this->formatItemsByJenis($p, $mutasiMeta);
             $totalNilaiPerolehan = $isPengembalian ? (float) $items->sum('harga_perolehan') : 0.0;
+            $vendorLabels = $p->jenis_pengajuan === 'pengadaan'
+                ? $p->itemPengadaan
+                    ->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak')
+                    ->map(fn ($it) => $it->vendor?->nama_vendor)
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all()
+                : [];
 
             return [
                 'id_pengajuan' => $p->id_pengajuan,
@@ -1207,6 +1364,7 @@ class PengajuanController extends Controller
                 'keterangan' => $p->keterangan ?? '-',
                 'total_estimasi' => $totalEstimasi,
                 'total_nilai_perolehan' => $totalNilaiPerolehan,
+                'vendor_labels' => $vendorLabels,
                 'bisa_diperiksa' => $bisaDisposisiKasi,
                 'bisa_dieksekusi' => $bisaDieksekusi,
                 'url_eksekusi' => $urlEksekusi,
@@ -1233,14 +1391,82 @@ class PengajuanController extends Controller
             }
         }
 
+        $daftarVendor = [];
+        $grupVendorPengadaan = [];
+
+        if ($modeKasiDisposisi) {
+            $daftarVendor = Vendor::query()
+                ->orderBy('nama_vendor')
+                ->get(['id_vendor', 'nama_vendor', 'kontak']);
+
+            $pengadaanMenungguKasi = Pengajuan::query()
+                ->with(['pemohon.unit', 'itemPengadaan.kategori', 'itemPengadaan.vendor'])
+                ->where('jenis_pengajuan', 'pengadaan')
+                ->where('status', 'diteruskan_kasi')
+                ->orderByDesc('tanggal_pengajuan')
+                ->orderByDesc('id_pengajuan')
+                ->get();
+
+            $grupMap = [];
+            foreach ($pengadaanMenungguKasi as $p) {
+                foreach ($p->itemPengadaan as $item) {
+                    if (($item->status_persetujuan ?? 'disetujui') === 'ditolak') {
+                        continue;
+                    }
+
+                    $key = $item->id_vendor ? (string) $item->id_vendor : 'belum';
+                    if (! isset($grupMap[$key])) {
+                        $grupMap[$key] = [
+                            'vendor_key' => $key,
+                            'id_vendor' => $item->id_vendor,
+                            'nama_vendor' => $item->vendor?->nama_vendor ?? 'Belum ditentukan vendor',
+                            'kontak_vendor' => $item->vendor?->kontak,
+                            'pengajuan_ids' => [],
+                            'total_estimasi' => 0,
+                            'total_unit' => 0,
+                            'items' => [],
+                        ];
+                    }
+
+                    if (! in_array($p->id_pengajuan, $grupMap[$key]['pengajuan_ids'], true)) {
+                        $grupMap[$key]['pengajuan_ids'][] = $p->id_pengajuan;
+                    }
+
+                    $grupMap[$key]['total_estimasi'] += (float) $item->estimasi_anggaran;
+                    $grupMap[$key]['total_unit'] += (int) $item->jumlah;
+                    $grupMap[$key]['items'][] = [
+                        'id_item_pengadaan' => $item->id_item_pengadaan,
+                        'id_pengajuan' => $p->id_pengajuan,
+                        'nomor_pengajuan' => $p->nomor_pengajuan,
+                        'pemohon_nama' => $p->pemohon?->nama_lengkap ?? '-',
+                        'unit_nama' => $p->pemohon?->unit?->nama_unit ?? '-',
+                        'kategori' => $item->kategori?->nama_kategori ?? '-',
+                        'nama_barang' => $item->nama_barang,
+                        'spesifikasi' => $item->spesifikasi,
+                        'jumlah' => (int) $item->jumlah,
+                        'estimasi_anggaran' => (float) $item->estimasi_anggaran,
+                        'id_vendor' => $item->id_vendor,
+                    ];
+                }
+            }
+
+            $grupVendorPengadaan = collect($grupMap)
+                ->sortBy(fn ($g) => ($g['vendor_key'] === 'belum' ? 'zzzz_' : 'aaaa_') . strtolower($g['nama_vendor']))
+                ->values()
+                ->all();
+        }
+
         return Inertia::render('Pengajuan/PemeriksaanIndex', [
             'daftarPemeriksaan' => $daftarPemeriksaan,
             'detailAktif' => $detailAktif,
             'tabAktif' => $tab,
             'modeKasiDisposisi' => $modeKasiDisposisi,
+            'daftarVendor' => $daftarVendor,
+            'grupVendorPengadaan' => $grupVendorPengadaan,
             'filters' => [
                 'q' => $request->q ?? '',
                 'jenis' => $request->jenis ?? '',
+                'vendor' => $request->vendor ?? '',
                 'tab' => $tab,
             ],
         ]);
@@ -1817,6 +2043,8 @@ class PengajuanController extends Controller
                     'string',
                     'max:1000',
                 ],
+                'item_disetujui' => ['nullable', 'array'],
+                'item_disetujui.*' => ['integer'],
             ], [
                 'keputusan.required' => 'Pilih hasil verifikasi Wakil Dekan II.',
                 'keputusan.in' => 'Pilihan verifikasi tidak valid.',
@@ -1825,17 +2053,49 @@ class PengajuanController extends Controller
             ]);
 
             $keputusanWadek = $pengajuan->status === 'ditolak_dekan' ? 'tolak' : $validated['keputusan'];
+            $catatanWadek = trim((string) ($validated['catatan'] ?? ''));
+
+            if (
+                $keputusanWadek === 'setujui'
+                && $pengajuan->jenis_pengajuan === 'pengadaan'
+                && $request->has('item_disetujui')
+            ) {
+                $semuaItem = $pengajuan->itemPengadaan()->get();
+                $semuaIdValid = $semuaItem->pluck('id_item_pengadaan')->map(fn ($id) => (int) $id)->all();
+                $idDipilih = collect($validated['item_disetujui'] ?? [])
+                    ->map(fn ($id) => (int) $id)
+                    ->filter(fn ($id) => in_array($id, $semuaIdValid, true))
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                if (count($semuaIdValid) > 0 && count($idDipilih) === 0) {
+                    return back()->withErrors([
+                        'item_disetujui' => 'Pilih minimal satu barang yang disetujui Wakil Dekan II untuk diteruskan ke Kepala Kantor.',
+                    ]);
+                }
+
+                foreach ($semuaItem as $item) {
+                    $statusItem = in_array((int) $item->id_item_pengadaan, $idDipilih, true)
+                        ? 'disetujui'
+                        : 'ditolak';
+                    $item->update(['status_persetujuan' => $statusItem]);
+                }
+
+                $infoSeleksi = 'Item disetujui Wakil Dekan II: ' . count($idDipilih) . ' dari ' . count($semuaIdValid) . ' barang.';
+                $catatanWadek = $catatanWadek !== '' ? "{$catatanWadek} [{$infoSeleksi}]" : $infoSeleksi;
+            }
 
             $this->statusService->catatVerifikasiWadek2(
                 $pengajuan,
                 $user->id_pengguna,
                 $keputusanWadek,
-                $validated['catatan'] ?? ''
+                $catatanWadek
             );
 
             $pesan = $keputusanWadek === 'setujui'
-                ? 'Pengajuan diverifikasi diterima oleh Wakil Dekan II dan diteruskan ke Kepala Kantor.'
-                : 'Hasil penolakan/revisi telah diverifikasi Wakil Dekan II dan diteruskan ke Kepala Kantor untuk dikembalikan ke Ketua Departemen.';
+                ? 'Pengajuan disetujui Wakil Dekan II dan didisposisikan ke Kepala Kantor untuk diteruskan ke Kasi Aset.'
+                : 'Pengajuan ditolak Wakil Dekan II dan didisposisikan ke Kepala Kantor untuk dikembalikan ke Ketua Departemen.';
 
             return redirect()->route('pimpinan.persetujuan')->with('status', $pesan);
         }
@@ -1972,6 +2232,40 @@ class PengajuanController extends Controller
     }
 
     /**
+     * Tampilkan pratinjau foto barang item pengadaan secara aman (terotorisasi).
+     */
+    public function lihatFotoPengadaan(Request $request, ItemPengadaan $itemPengadaan): BinaryFileResponse|StreamedResponse
+    {
+        $user = $request->user();
+        $pengajuan = $itemPengadaan->pengajuan;
+
+        $berhak = $this->berhakAksesLampiranPengajuan(
+            user: $user,
+            pengajuan: $pengajuan,
+        );
+
+        if (! $berhak) {
+            abort(403, 'Anda tidak memiliki hak akses untuk membuka foto barang ini.');
+        }
+
+        $path = $itemPengadaan->foto_barang_path;
+        $disk = Storage::disk('public');
+
+        if (! $path || ! $disk->exists($path)) {
+            abort(404, 'Berkas foto barang tidak ditemukan di penyimpanan server.');
+        }
+
+        $fullPath = $disk->path($path);
+        $mimeType = $disk->mimeType($path) ?: 'application/octet-stream';
+        $namaFile = basename($path);
+
+        return response()->file($fullPath, [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="' . addslashes($namaFile) . '"',
+        ]);
+    }
+
+    /**
      * Unduh atau pratinjau berkas dokumen lampiran pengajuan.
      */
     public function unduhDokumen(Request $request, Dokumen $dokumen): BinaryFileResponse|StreamedResponse
@@ -2042,6 +2336,7 @@ class PengajuanController extends Controller
                 'nama_vendor' => $item->vendor?->nama_vendor,
                 'nama_barang' => $item->nama_barang,
                 'spesifikasi' => $item->spesifikasi,
+                'foto_url' => $item->foto_barang_path ? route('pengadaan.foto', $item->id_item_pengadaan, false) : null,
                 'jumlah' => $item->jumlah,
                 'harga_satuan' => $item->jumlah > 0 ? (float) $item->estimasi_anggaran / $item->jumlah : (float) $item->estimasi_anggaran,
                 'subtotal' => (float) $item->estimasi_anggaran,
@@ -2338,6 +2633,7 @@ class PengajuanController extends Controller
                 'nama_vendor' => $item->vendor?->nama_vendor,
                 'nama_barang' => $item->nama_barang,
                 'spesifikasi' => $item->spesifikasi,
+                'foto_url' => $item->foto_barang_path ? route('pengadaan.foto', $item->id_item_pengadaan, false) : null,
                 'jumlah' => $item->jumlah,
                 'harga_satuan' => $item->jumlah > 0 ? (float) $item->estimasi_anggaran / $item->jumlah : (float) $item->estimasi_anggaran,
                 'subtotal' => (float) $item->estimasi_anggaran,

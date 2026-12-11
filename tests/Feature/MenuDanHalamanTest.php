@@ -32,7 +32,7 @@ class MenuDanHalamanTest extends TestCase
             ]],
             'kasi aset' => [PeranNama::KASI_ASET, '/kasi-aset', [
                 'Dashboard',
-                'Monitoring penerimaan', 'Disposisi pengajuan',
+                'Monitoring penerimaan', 'Disposisi pengajuan', 'Evaluasi vendor',
                 'Penerimaan aset', 'Mutasi aset', 'Pengembalian & tindak lanjut', 'Perbaikan aset', 'Pemeliharaan',
                 'Master aset', 'Lokasi & penanggung jawab', 'Arsip BAST', 'Laporan & rekonsiliasi',
             ]],
@@ -42,9 +42,9 @@ class MenuDanHalamanTest extends TestCase
             'pemohon' => [PeranNama::PEMOHON, '/pemohon', [
                 'Dashboard',
                 'Daftar aset unit', 'Riwayat perpindahan',
-                'Daftar pengajuan', 'Pengajuan pengadaan', 'Pengajuan perbaikan', 'Pengajuan mutasi', 'Pengajuan pengembalian',
+                'Daftar pengajuan', 'Pengajuan pengadaan', 'Pengajuan perbaikan', 'Pengajuan mutasi', 'Pengajuan pengembalian', 'Feedback pengadaan',
             ]],
-            'pegawai' => [PeranNama::PEGAWAI, '/pegawai', ['Dashboard', 'Aset tanggung jawab pribadi', 'Usulan aset ke unit', 'Riwayat pengajuan saya']],
+            'pegawai' => [PeranNama::PEGAWAI, '/pegawai', ['Dashboard', 'Aset tanggung jawab pribadi', 'Usulan aset ke unit', 'Riwayat pengajuan saya', 'Feedback pengadaan']],
             'teknisi' => [PeranNama::TEKNISI, '/teknisi', ['Dashboard', 'Tugas perbaikan', 'Riwayat pekerjaan']],
         ];
     }
