@@ -281,14 +281,12 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                     {/* Kartu 1: Aset Asal & Pilihan Barang */}
                     <Card
                         judul="1. Aset asal & identitas usulan"
-                        deskripsi="Pilih aset unit yang akan dipindahkan dan tentukan jenis mutasinya."
                     >
                         <IsiKartu className="space-y-4">
                             <Field
                                 label="Perihal pengajuan mutasi"
                                 wajib
                                 error={errors.perihal}
-                                petunjuk="Contoh: Pemindahan Komputer Lab ke Ruang Riset Dosen"
                             >
                                 <TextInput
                                     value={data.perihal}
@@ -441,7 +439,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                     {/* Kartu 2: Tujuan & Alasan Pemindahan */}
                     <Card
                         judul="2. Tujuan dan alasan pemindahan"
-                        deskripsi="Tentukan ruangan baru, penanggung jawab baru, serta pertimbangan mutasi aset."
                     >
                         <IsiKartu className="space-y-4">
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -449,7 +446,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                                     label="Lokasi ruangan tujuan"
                                     wajib
                                     error={errors.id_ruangan_tujuan}
-                                    petunjuk="Pilih ruangan penempatan baru"
                                 >
                                     <SelectInput
                                         value={data.id_ruangan_tujuan}
@@ -468,7 +464,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                                 <Field
                                     label="Penanggung jawab baru (opsional)"
                                     error={errors.id_pengguna_pj_tujuan}
-                                    petunjuk="Kosongkan jika tetap atau ditentukan saat eksekusi"
                                 >
                                     <SelectInput
                                         value={data.id_pengguna_pj_tujuan}
@@ -489,7 +484,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                                 label="Alasan & pertimbangan mutasi"
                                 wajib
                                 error={errors.alasan_mutasi}
-                                petunjuk="Jelaskan kebutuhan operasional dan urgensi pemindahan aset tersebut"
                             >
                                 <textarea
                                     rows={4}
@@ -505,7 +499,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                     {/* Kartu 3: Dokumen Pendukung */}
                     <Card
                         judul="3. Dokumen persetujuan penerima / pendukung"
-                        deskripsi="Unggah berkas berita acara kesediaan, surat permohonan, atau memo disposisi (Wajib saat mengirim pengajuan)."
                     >
                         <IsiKartu className="space-y-4">
                             <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line p-6 text-center hover:border-brand-400">

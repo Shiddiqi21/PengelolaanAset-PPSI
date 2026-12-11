@@ -133,7 +133,6 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                         <Field
                             label="Peran"
                             error={errors.peran}
-                            petunjuk="Satu akun boleh memiliki beberapa peran. Menu sidebar mengikuti semua peran yang dipilih."
                             className="sm:col-span-2"
                         >
                             <CheckboxGroup
@@ -147,7 +146,6 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                             label="Peran utama"
                             htmlFor="id_peran"
                             error={errors.id_peran}
-                            petunjuk="Peran utama menentukan halaman awal setelah masuk dan urutan menu."
                             className="sm:col-span-2"
                         >
                             <SelectInput
@@ -191,7 +189,6 @@ export default function Form({ mode, akun, peran, unit, subUnit }) {
                             label="Sub unit / Laboratorium"
                             htmlFor="id_sub_unit"
                             error={errors.id_sub_unit}
-                            petunjuk="Opsional — boleh dikosongkan bila pengguna tidak terikat sub unit tertentu."
                         >
                             <SelectInput
                                 id="id_sub_unit"

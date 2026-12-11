@@ -33,8 +33,8 @@ class AsetController extends Controller
             'status' => ['nullable', 'in:aktif,dalam_perbaikan,dihapus,dimutasi,disimpan_gudang,dilelang'],
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
-            'lokasi' => ['nullable', 'integer'],
-            'pj' => ['nullable', 'integer'],
+            'lokasi' => ['nullable', 'string', 'regex:/^(\d+|belum_ditempatkan)$/'],
+            'pj' => ['nullable', 'string', 'regex:/^(\d+|sudah_ada|belum_ada)$/'],
         ]);
 
         $aset = $this->bangunQueryFilter($filter)
@@ -98,8 +98,8 @@ class AsetController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
-            'lokasi' => ['nullable', 'integer'],
-            'pj' => ['nullable', 'integer'],
+            'lokasi' => ['nullable', 'string', 'regex:/^(\d+|belum_ditempatkan)$/'],
+            'pj' => ['nullable', 'string', 'regex:/^(\d+|sudah_ada|belum_ada)$/'],
         ]);
 
         $user = $request->user();
@@ -1128,8 +1128,8 @@ class AsetController extends Controller
             'status' => ['nullable', 'in:aktif,dalam_perbaikan,dihapus,dimutasi,disimpan_gudang,dilelang'],
             'kategori' => ['nullable', 'integer'],
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
-            'lokasi' => ['nullable', 'integer'],
-            'pj' => ['nullable', 'integer'],
+            'lokasi' => ['nullable', 'string', 'regex:/^(\d+|belum_ditempatkan)$/'],
+            'pj' => ['nullable', 'string', 'regex:/^(\d+|sudah_ada|belum_ada)$/'],
         ]);
 
         $baris = $this->bangunQueryFilter($filter)
@@ -1813,9 +1813,27 @@ class AsetController extends Controller
             ->when($filter['kategori'] ?? null, fn (Builder $query, $kategori) => $query->where('id_kategori', (int) $kategori))
             ->when($filter['kondisi'] ?? null, fn (Builder $query, string $kondisi) => $query->where('kondisi', $kondisi))
             ->when($filter['lokasi'] ?? null, function (Builder $query, $lokasi) {
+                if ($lokasi === 'belum_ditempatkan') {
+                    $query->whereDoesntHave('penempatanAktif');
+
+                    return;
+                }
+
                 $query->whereHas('penempatanAktif', fn (Builder $q) => $q->where('id_ruangan', (int) $lokasi));
             })
             ->when($filter['pj'] ?? null, function (Builder $query, $pj) {
+                if ($pj === 'sudah_ada') {
+                    $query->whereHas('penempatanAktif', fn (Builder $q) => $q->whereNotNull('id_pengguna_pj'));
+
+                    return;
+                }
+
+                if ($pj === 'belum_ada') {
+                    $query->whereDoesntHave('penempatanAktif', fn (Builder $q) => $q->whereNotNull('id_pengguna_pj'));
+
+                    return;
+                }
+
                 $query->whereHas('penempatanAktif', fn (Builder $q) => $q->where('id_pengguna_pj', (int) $pj));
             });
     }

@@ -253,14 +253,12 @@ export default function Create({ pemohon, daftarAset = [] }) {
                     {/* Kartu 1: Aset yang Diusulkan */}
                     <Card
                         judul="1. Aset yang diusulkan"
-                        deskripsi="Pilih aset unit yang memenuhi kriteria penghapusan beserta dasar usulannya."
                     >
                         <IsiKartu className="space-y-4">
                             <Field
                                 label="Perihal usulan penghapusan"
                                 wajib
                                 error={errors.perihal}
-                                petunjuk="Contoh: Usulan Penghapusan PC Rusak Berat Lab Komputer"
                             >
                                 <TextInput
                                     value={data.perihal}
@@ -274,7 +272,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                 label="Dasar usulan penghapusan"
                                 wajib
                                 error={errors.dasar_usulan}
-                                petunjuk="Kategori pertimbangan utama pelepasan aset"
                             >
                                 <SelectInput
                                     value={data.dasar_usulan}
@@ -349,8 +346,8 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                                             <div className="flex items-center gap-2">
                                                                 <span className="font-semibold text-ink-900">{aset.nama_barang}</span>
                                                                 <Badge nada="netral">{aset.kode_aset}</Badge>
-                                                                <Badge nada={aset.kondisi === 'rusak_berat' ? 'bahaya' : 'peringatan'}>
-                                                                    {aset.kondisi}
+                                                                <Badge nada={aset.kondisi === 'rusak_berat' ? 'bahaya' : aset.kondisi === 'baik' ? 'sukses' : 'peringatan'}>
+                                                                    {aset.kondisi === 'rusak_berat' ? 'Rusak Berat' : aset.kondisi === 'kurang_baik' ? 'Rusak Ringan' : 'Baik'}
                                                                 </Badge>
                                                             </div>
                                                             <p className="mt-0.5 text-ink-500">
@@ -391,7 +388,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                                 <div className="mt-2 space-y-0.5 border-t border-line pt-2 text-[11px] text-ink-600">
                                                     <p>Lokasi penyimpanan: <strong>{aset.ruangan_nama}</strong></p>
                                                     <p>Tahun perolehan: <strong>{aset.tahun_perolehan}</strong></p>
-                                                    <p>Kondisi saat ini: <span className="capitalize font-semibold text-bahaya-700">{aset.kondisi}</span></p>
+                                                    <p>Kondisi saat ini: <span className="font-semibold text-bahaya-700">{aset.kondisi === 'rusak_berat' ? 'Rusak Berat' : aset.kondisi === 'kurang_baik' ? 'Rusak Ringan' : 'Baik'}</span></p>
                                                     <p>Nilai perolehan: <strong>{formatRupiah(aset.harga_perolehan)}</strong></p>
                                                 </div>
                                             </div>
@@ -405,14 +402,12 @@ export default function Create({ pemohon, daftarAset = [] }) {
                     {/* Kartu 2: Alasan dan Bukti Kondisi */}
                     <Card
                         judul="2. Alasan dan bukti kondisi aset"
-                        deskripsi="Jelaskan kondisi fisik kerusakan aset dan unggah foto fisik pendukung."
                     >
                         <IsiKartu className="space-y-4">
                             <Field
                                 label="Alasan penghapusan & penjelasan kondisi fisik"
                                 wajib
                                 error={errors.alasan_penghapusan}
-                                petunjuk="Uraikan kronologi kerusakan, upaya perbaikan yang pernah dilakukan, atau kajian kelayakan teknis"
                             >
                                 <textarea
                                     rows={4}

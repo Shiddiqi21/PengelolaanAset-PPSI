@@ -1,4 +1,5 @@
 import EmptyState from '@/Components/ui/EmptyState';
+import { motion } from 'motion/react';
 
 /**
  * Tabel data bergaya desain (kepala tabel abu-abu, garis tipis antarbaris).
@@ -31,13 +32,19 @@ export default function DataTable({ kolom, baris, kunciBaris, kosong }) {
                 </thead>
                 <tbody>
                     {baris.map((b, index) => (
-                        <tr key={b[kunciBaris] ?? index} className="border-b border-line align-top last:border-0">
+                        <motion.tr
+                            key={b[kunciBaris] ?? index}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, ease: 'easeOut', delay: Math.min(index, 10) * 0.03 }}
+                            className="border-b border-line align-top last:border-0"
+                        >
                             {kolom.map((k, i) => (
                                 <td key={k.kunci ?? i} className={`px-3 py-4 text-ink-900 ${k.className ?? ''}`}>
                                     {k.render ? k.render(b) : b[k.kunci]}
                                 </td>
                             ))}
-                        </tr>
+                        </motion.tr>
                     ))}
                 </tbody>
             </table>

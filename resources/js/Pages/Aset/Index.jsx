@@ -186,6 +186,15 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
             judul: 'Lokasi',
         },
         {
+            judul: 'Penanggung jawab',
+            render: (b) =>
+                b.penanggung_jawab ? (
+                    <span className="text-ink-900">{b.penanggung_jawab}</span>
+                ) : (
+                    <span className="text-xs font-medium text-amber-700">Belum ada PJ</span>
+                ),
+        },
+        {
             judul: 'Kondisi',
             render: (b) => <StatusText nada={b.kondisi_nada}>{b.kondisi_label}</StatusText>,
         },
@@ -298,7 +307,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                                 terapkan({ q, status, kategori: val, kondisi, lokasi, pj });
                             }}
                             aria-label="Filter kategori"
-                            className="py-2.5 text-sm"
+                            className="w-full py-2.5 text-sm"
                         >
                             <option value="">Semua kategori</option>
                             {opsiKategori.map((k) => (
@@ -317,7 +326,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                                 terapkan({ q, status, kategori, kondisi: val, lokasi, pj });
                             }}
                             aria-label="Filter kondisi"
-                            className="py-2.5 text-sm"
+                            className="w-full py-2.5 text-sm"
                         >
                             <option value="">Semua kondisi</option>
                             <option value="baik">Baik</option>
@@ -334,9 +343,10 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                                 terapkan({ q, status, kategori, kondisi, lokasi: val, pj });
                             }}
                             aria-label="Filter lokasi"
-                            className="py-2.5 text-sm"
+                            className="w-full py-2.5 text-sm"
                         >
                             <option value="">Semua lokasi</option>
+                            <option value="belum_ditempatkan">Belum ditempatkan (Gudang / Menunggu BAST)</option>
                             {opsiLokasi.map((r) => (
                                 <option key={r.id_ruangan} value={r.id_ruangan}>
                                     {r.nama_ruangan ?? r.nomor_ruangan}
@@ -353,9 +363,11 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                                 terapkan({ q, status, kategori, kondisi, lokasi, pj: val });
                             }}
                             aria-label="Filter penanggung jawab"
-                            className="py-2.5 text-sm"
+                            className="w-full py-2.5 text-sm"
                         >
                             <option value="">Semua penanggung jawab</option>
+                            <option value="sudah_ada">Sudah ada penanggung jawab</option>
+                            <option value="belum_ada">Belum ada penanggung jawab</option>
                             {opsiPj.map((u) => (
                                 <option key={u.id_pengguna} value={u.id_pengguna}>
                                     {u.nama_lengkap}
@@ -394,7 +406,6 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
             <div ref={kartuKategoriRef} className="mt-6">
                 <Card
                     judul="Referensi kategori aset"
-                    deskripsi="Kelola klasifikasi jenis aset tetap dan masa manfaat ekonomis (tahun) yang digunakan pada inventaris dan pengajuan pengadaan."
                 >
                     <IsiKartu className="border-b border-line">
                         <form onSubmit={simpanKategori} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">

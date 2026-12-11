@@ -42,6 +42,7 @@ class MutasiController extends Controller
         // Ambil daftar aset aktif yang memiliki penempatan aktif di unit pemohon
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with([
                 'kategori',
@@ -316,6 +317,7 @@ class MutasiController extends Controller
 
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with(['kategori', 'penempatanAktif.ruangan.gedung', 'penempatanAktif.penanggungJawab']);
 

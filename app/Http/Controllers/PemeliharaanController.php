@@ -88,9 +88,10 @@ class PemeliharaanController extends Controller
                 ];
             });
 
-        // Opsi aset aktif untuk jadwal baru
+        // Opsi aset aktif untuk jadwal baru (kecualikan aset dalam perbaikan, disimpan di gudang, dilelang, atau dihapus)
         $daftarAset = Aset::query()
-            ->where('status_aset', '!=', 'dihapus')
+            ->where('status_aset', 'aktif')
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
             ->orderBy('nama_barang')
             ->get(['id_aset', 'kode_aset', 'nama_barang', 'merek_tipe']);
 

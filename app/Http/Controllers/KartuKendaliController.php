@@ -55,6 +55,13 @@ class KartuKendaliController extends Controller
      */
     public function updateIdentitas(Request $request, Ruangan $ruangan): RedirectResponse
     {
+        if (
+            strtoupper((string) $ruangan->nomor_ruangan) === 'MOV-01'
+            || str_contains(strtolower((string) $ruangan->nama_ruangan), 'aset bergerak')
+        ) {
+            abort(422, 'Aset bergerak bukan ruangan fisik dan tidak memiliki Daftar Inventaris Ruangan (DIR).');
+        }
+
         $validated = $request->validate([
             'kode_upb' => ['nullable', 'string', 'max:30'],
             'unit_pemakai' => ['nullable', 'string', 'max:150'],
@@ -82,6 +89,14 @@ class KartuKendaliController extends Controller
     {
         $daftarRuangan = Ruangan::query()
             ->with(['gedung', 'unit', 'subUnit'])
+            ->where(function ($q) {
+                $q->whereNull('nomor_ruangan')
+                    ->orWhereRaw('UPPER(nomor_ruangan) != ?', ['MOV-01']);
+            })
+            ->where(function ($q) {
+                $q->whereNull('nama_ruangan')
+                    ->orWhereRaw('LOWER(nama_ruangan) NOT LIKE ?', ['%aset bergerak%']);
+            })
             ->orderBy('nomor_ruangan')
             ->get()
             ->map(function (Ruangan $r) {
@@ -147,17 +162,30 @@ class KartuKendaliController extends Controller
             : collect();
 
         $pjUser = $penempatan->first()?->penanggungJawab
-            ?? User::where('username', 'pemohon')->first();
-        $namaPj = $pjUser?->nama_lengkap ?? 'Ricky Akbar';
+            ?? User::query()
+                ->where('is_aktif', true)
+                ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PEMOHON))
+                ->first();
+        $namaPj = $pjUser?->nama_lengkap ?? '-';
 
-        // Pejabat penandatangan resmi DIR FTI UNAND:
+        // Pejabat penandatangan resmi DIR FTI UNAND (hanya ambil pejabat yang sedang aktif):
         // Kiri: Penanggung Jawab UAKPB (Wakil Dekan II)
         // Kanan: Penanggung Jawab Ruangan (Kepala Seksi Keuangan & Aset)
         $wadek2 = User::query()
-            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::PIMPINAN_2))
+            ->where('is_aktif', true)
+            ->where(function ($q) {
+                $q->whereHas('peran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_2))
+                    ->orWhereHas('semuaPeran', fn ($sq) => $sq->where('nama_peran', PeranNama::PIMPINAN_2));
+            })
+            ->orderByDesc('id_pengguna')
             ->first();
         $kasiAset = User::query()
-            ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::KASI_ASET))
+            ->where('is_aktif', true)
+            ->where(function ($q) {
+                $q->whereHas('peran', fn ($sq) => $sq->where('nama_peran', PeranNama::KASI_ASET))
+                    ->orWhereHas('semuaPeran', fn ($sq) => $sq->where('nama_peran', PeranNama::KASI_ASET));
+            })
+            ->orderByDesc('id_pengguna')
             ->first();
 
         $penandatangan = [

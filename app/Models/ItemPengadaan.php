@@ -12,8 +12,8 @@ class ItemPengadaan extends Model
     protected $primaryKey = 'id_item_pengadaan';
 
     protected $fillable = [
-        'id_pengajuan', 'id_kategori', 'nama_barang',
-        'spesifikasi', 'jumlah', 'estimasi_anggaran',
+        'id_pengajuan', 'id_kategori', 'id_vendor', 'nama_barang',
+        'spesifikasi', 'jumlah', 'estimasi_anggaran', 'status_persetujuan',
     ];
 
     protected function casts(): array
@@ -32,6 +32,11 @@ class ItemPengadaan extends Model
     public function kategori()
     {
         return $this->belongsTo(KategoriAset::class, 'id_kategori', 'id_kategori');
+    }
+
+    public function vendor()
+    {
+        return $this->belongsTo(Vendor::class, 'id_vendor', 'id_vendor');
     }
 
     public function itemPenerimaan()

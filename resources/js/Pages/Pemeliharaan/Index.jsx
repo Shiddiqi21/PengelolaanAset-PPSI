@@ -157,7 +157,9 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
             render: (b) => (
                 <div>
                     <div className="font-semibold text-ink-900">{b.nama_barang}</div>
-                    <div className="text-xs text-ink-500 font-mono">{b.kode_aset} • {b.merek_tipe}</div>
+                    <div className="text-xs text-ink-500 font-mono">
+                        {b.kode_aset}{b.merek_tipe && b.merek_tipe !== '-' ? ` • ${b.merek_tipe}` : ''}
+                    </div>
                 </div>
             ),
         },
@@ -302,7 +304,7 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                 <option value="">-- Pilih aset tetap --</option>
                                 {daftarAset.map((a) => (
                                     <option key={a.id_aset} value={a.id_aset}>
-                                        [{a.kode_aset}] {a.nama_barang} ({a.merek_tipe})
+                                        [{a.kode_aset}] {a.nama_barang}{a.merek_tipe ? ` (${a.merek_tipe})` : ''}
                                     </option>
                                 ))}
                             </SelectInput>
@@ -312,7 +314,6 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                             label="Jenis Pemeliharaan"
                             htmlFor="jenis_pemeliharaan"
                             error={formTambah.errors.jenis_pemeliharaan}
-                            petunjuk="Contoh: Servis Rutin AC, Pembersihan Debu PC Lab, Kalibrasi Sensor"
                         >
                             <TextInput
                                 id="jenis_pemeliharaan"
@@ -328,7 +329,6 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                             label="Tanggal Jadwal Pelaksanaan"
                             htmlFor="tanggal_jadwal"
                             error={formTambah.errors.tanggal_jadwal}
-                            petunjuk="Tanggal tidak boleh dipilih mundur dari hari ini."
                         >
                             <TextInput
                                 id="tanggal_jadwal"
@@ -450,7 +450,7 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                         <option value="">-- Pilih aset tetap --</option>
                                         {daftarAset.map((a) => (
                                             <option key={a.id_aset} value={a.id_aset}>
-                                                [{a.kode_aset}] {a.nama_barang} ({a.merek_tipe})
+                                                [{a.kode_aset}] {a.nama_barang}{a.merek_tipe ? ` (${a.merek_tipe})` : ''}
                                             </option>
                                         ))}
                                     </SelectInput>
@@ -474,7 +474,6 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                     label="Tanggal Jadwal Pelaksanaan"
                                     htmlFor="tanggal_jadwal_edit"
                                     error={formUpdate.errors.tanggal_jadwal}
-                                    petunjuk="Perubahan tanggal jadwal tidak boleh mundur dari hari ini dan otomatis diperbarui di halaman tugas Teknisi."
                                 >
                                     <TextInput
                                         id="tanggal_jadwal_edit"
@@ -497,7 +496,6 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                     label="Teknisi Pelaksana"
                                     htmlFor="id_pelaksana_edit"
                                     error={formUpdate.errors.id_pelaksana}
-                                    petunjuk="Teknisi yang ditugaskan yang akan mengupdate status sedang dikerjakan / selesai."
                                 >
                                     <SelectInput
                                         id="id_pelaksana_edit"

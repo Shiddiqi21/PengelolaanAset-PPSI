@@ -37,7 +37,6 @@ export default function KepalaKantor({ judul, deskripsi, kpi, banner, pemeriksaa
 
             <Card
                 judul="Prioritas konfirmasi"
-                deskripsi="Pengajuan hasil verifikasi Wakil Dekan II"
                 tautan={{ label: 'Buka daftar pengajuan', href: route('kepala-kantor.pengajuan') }}
                 className="mt-6"
             >

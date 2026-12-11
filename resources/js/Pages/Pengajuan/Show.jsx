@@ -237,6 +237,20 @@ function TabelItem({ pengajuan }) {
     }
 
     // Default: pengadaan, mutasi, penghapusan
+    const adaItemDitolakFakultas =
+        jenis === 'pengadaan' &&
+        (pengajuan.items || []).some((it) => it.status_persetujuan === 'ditolak');
+
+    const totalEstimasiAktif = adaItemDitolakFakultas
+        ? (pengajuan.items || []).reduce(
+              (acc, it) =>
+                  it.status_persetujuan === 'ditolak'
+                      ? acc
+                      : acc + (Number(it.subtotal) || 0),
+              0
+          )
+        : pengajuan.total_estimasi;
+
     return (
         <div className="overflow-x-auto px-4 pb-4">
             <table className="min-w-full text-sm">
@@ -251,42 +265,62 @@ function TabelItem({ pengajuan }) {
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                    {pengajuan.items.map((it, idx) => (
-                        <tr key={it.id ?? idx} className="align-top">
-                            <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
-                            <td className="py-3 px-3">
-                                <Badge nada="netral">{it.kategori}</Badge>
-                            </td>
-                            <td className="py-3 px-3 font-semibold text-ink-900">
-                                {it.nama_barang}
-                            </td>
-                            <td className="py-3 px-3 text-xs text-ink-600">
-                                <div>{it.spesifikasi}</div>
-                                {it.foto_url && (
-                                    <div className="mt-2">
-                                        <a href={it.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
-                                            <img src={it.foto_url} alt="Foto Kerusakan" className="h-16 w-16 rounded object-cover border border-line group-hover:opacity-90" />
-                                            <span className="block text-[10px] text-brand-600 group-hover:underline mt-0.5">Lihat foto ↗</span>
-                                        </a>
-                                    </div>
-                                )}
-                            </td>
-                            <td className="py-3 px-3 text-center font-medium text-ink-900">
-                                {it.jumlah}
-                            </td>
-                            <td className="py-3 pl-3 text-right font-medium text-ink-900">
-                                {formatRupiah(it.subtotal)}
-                            </td>
-                        </tr>
-                    ))}
+                    {pengajuan.items.map((it, idx) => {
+                        const ditolakFakultas =
+                            jenis === 'pengadaan' && it.status_persetujuan === 'ditolak';
+
+                        return (
+                            <tr
+                                key={it.id ?? idx}
+                                className={`align-top ${ditolakFakultas ? 'bg-surface/60 opacity-60' : ''}`}
+                            >
+                                <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
+                                <td className="py-3 px-3">
+                                    <Badge nada="netral">{it.kategori}</Badge>
+                                </td>
+                                <td className="py-3 px-3">
+                                    <p className={`font-semibold ${ditolakFakultas ? 'line-through text-ink-500' : 'text-ink-900'}`}>
+                                        {it.nama_barang}
+                                    </p>
+                                    {ditolakFakultas && (
+                                        <Badge nada="bahaya" className="mt-1">
+                                            Tidak dipilih Fakultas
+                                        </Badge>
+                                    )}
+                                    {adaItemDitolakFakultas && !ditolakFakultas && (
+                                        <Badge nada="sukses" className="mt-1">
+                                            Disetujui Fakultas
+                                        </Badge>
+                                    )}
+                                </td>
+                                <td className="py-3 px-3 text-xs text-ink-600">
+                                    <div>{it.spesifikasi}</div>
+                                    {it.foto_url && (
+                                        <div className="mt-2">
+                                            <a href={it.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
+                                                <img src={it.foto_url} alt="Foto Kerusakan" className="h-16 w-16 rounded object-cover border border-line group-hover:opacity-90" />
+                                                <span className="block text-[10px] text-brand-600 group-hover:underline mt-0.5">Lihat foto ↗</span>
+                                            </a>
+                                        </div>
+                                    )}
+                                </td>
+                                <td className="py-3 px-3 text-center font-medium text-ink-900">
+                                    {it.jumlah}
+                                </td>
+                                <td className="py-3 pl-3 text-right font-medium text-ink-900">
+                                    {formatRupiah(it.subtotal)}
+                                </td>
+                            </tr>
+                        );
+                    })}
                 </tbody>
                 <tfoot>
                     <tr className="border-t-2 border-line font-bold text-ink-900">
                         <td colSpan={5} className="py-3 text-right">
-                            Total Estimasi:
+                            {adaItemDitolakFakultas ? 'Total Estimasi Disetujui Fakultas:' : 'Total Estimasi:'}
                         </td>
                         <td className="py-3 pl-3 text-right text-brand-700">
-                            {formatRupiah(pengajuan.total_estimasi)}
+                            {formatRupiah(totalEstimasiAktif)}
                         </td>
                     </tr>
                 </tfoot>
@@ -477,7 +511,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
             {/* Stepper Progres Status */}
             {pengajuan.status !== 'draft' && (
                 <div className="mb-6">
-                    <Card judul="Progres pengajuan" deskripsi="Posisi pengajuan Anda dalam alur verifikasi dan persetujuan.">
+                    <Card judul="Progres pengajuan">
                         <IsiKartu>
                             <StatusStepper status={pengajuan.status} />
                         </IsiKartu>
@@ -612,7 +646,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
                 {/* Kolom Kiri: Detail Isi Pengajuan (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
                     {/* 1. Informasi Pengajuan */}
-                    <Card judul="Informasi pengajuan" deskripsi="Data permohonan dan unit pengusul.">
+                    <Card judul="Informasi pengajuan">
                         <IsiKartu className="space-y-4">
                             <InfoList
                                 item={[
@@ -807,7 +841,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                     {pengajuan.jenis_pengajuan !== 'perbaikan' && (
                         <Card
                             judul="Dokumen terlampir"
-                            deskripsi="Berkas proposal, RAB, atau spesifikasi teknis pendukung."
                         >
                             <IsiKartu>
                                 {pengajuan.dokumen.length === 0 ? (
@@ -880,7 +913,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                     {catatanTahap.length > 0 && (
                         <Card
                             judul="Catatan persetujuan & verifikasi"
-                            deskripsi="Ringkasan keputusan dan arahan dari pejabat terkait."
                         >
                             <IsiKartu className="space-y-3">
                                 {catatanTahap.map((item) => (
@@ -1008,7 +1040,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                     {/* Lini Masa Pelacakan Status */}
                     <Card
                         judul="Lini masa status"
-                        deskripsi="Jejak verifikasi dan riwayat penanganan."
                     >
                         <IsiKartu>
                             <Timeline item={timelineItems} />

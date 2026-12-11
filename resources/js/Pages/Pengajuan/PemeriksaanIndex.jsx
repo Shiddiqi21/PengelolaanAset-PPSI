@@ -131,7 +131,8 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
         formPemeriksaan.post(endpoint, {
             preserveScroll: true,
             onSuccess: () => {
-                tutupModal();
+                setModalBuka(false);
+                setTargetPengajuan(null);
             },
         });
     };
@@ -139,8 +140,13 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
     const kolom = [
         {
             kunci: 'nomor_pengajuan',
-            judul: 'Nomor Pengajuan',
-            className: 'font-semibold text-ink-900 whitespace-nowrap',
+            judul: 'Nomor & Tanggal',
+            render: (b) => (
+                <div className="whitespace-nowrap">
+                    <p className="font-semibold text-ink-900">{b.nomor_pengajuan}</p>
+                    <p className="text-[11px] text-ink-500">{b.tanggal_pengajuan}</p>
+                </div>
+            ),
         },
         {
             kunci: 'pemohon_nama',
@@ -157,22 +163,17 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
             render: (b) => <Badge nada="netral">{b.jenis_label}</Badge>,
         },
         {
-            kunci: 'tanggal_pengajuan',
-            judul: 'Tanggal',
-            className: 'whitespace-nowrap text-ink-600',
-        },
-        {
             kunci: 'keterangan_singkat',
-            judul: 'Perihal Pengajuan',
-            className: 'max-w-xs truncate',
+            judul: 'Perihal',
+            className: 'max-w-[11rem] truncate',
         },
         {
-            judul: 'Estimasi Nilai',
+            judul: 'Estimasi',
             render: (b) => (
-                ['mutasi', 'penghapusan', 'pengembalian'].includes(b.jenis_pengajuan) ? (
-                    <span className="text-xs text-ink-500">Non-anggaran</span>
+                ['mutasi', 'penghapusan', 'pengembalian', 'perbaikan'].includes(b.jenis_pengajuan) ? (
+                    <span className="text-xs text-ink-400">-</span>
                 ) : (
-                    <span className="font-medium text-ink-900">{formatRupiah(b.total_estimasi)}</span>
+                    <span className="font-medium text-ink-900 whitespace-nowrap">{formatRupiah(b.total_estimasi)}</span>
                 )
             ),
         },
@@ -447,23 +448,31 @@ export default function PemeriksaanIndex({ daftarPemeriksaan, detailAktif, tabAk
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-line/60">
-                                                {targetPengajuan.items.map((item, idx) => (
-                                                    <tr key={item.id || idx}>
-                                                        <td className="py-2 text-ink-500">{idx + 1}</td>
-                                                        <td className="py-2">
-                                                            <p className="font-medium text-ink-900">{item.nama_barang}</p>
-                                                            <p className="text-[11px] text-ink-500">{item.spesifikasi || '-'}</p>
-                                                            {item.kategori && (
-                                                                <span className="mt-0.5 inline-block text-[10px] text-ink-400">
-                                                                    Kategori: {item.kategori}
-                                                                </span>
-                                                            )}
-                                                        </td>
-                                                        <td className="py-2 text-center font-medium text-ink-900">{item.jumlah} unit</td>
-                                                        <td className="py-2 text-right text-ink-600">{formatRupiah(item.harga_satuan)}</td>
-                                                        <td className="py-2 text-right font-medium text-ink-900">{formatRupiah(item.subtotal)}</td>
-                                                    </tr>
-                                                ))}
+                                                {targetPengajuan.items.map((item, idx) => {
+                                                    const ditolakFakultas = item.status_persetujuan === 'ditolak';
+                                                    return (
+                                                        <tr key={item.id || idx} className={ditolakFakultas ? 'opacity-55 bg-surface/50' : ''}>
+                                                            <td className="py-2 text-ink-500">{idx + 1}</td>
+                                                            <td className="py-2">
+                                                                <p className={`font-medium ${ditolakFakultas ? 'line-through text-ink-500' : 'text-ink-900'}`}>
+                                                                    {item.nama_barang}
+                                                                </p>
+                                                                {ditolakFakultas && (
+                                                                    <Badge nada="bahaya" className="mt-0.5">Tidak dipilih Fakultas</Badge>
+                                                                )}
+                                                                <p className="text-[11px] text-ink-500">{item.spesifikasi || '-'}</p>
+                                                                {item.kategori && (
+                                                                    <span className="mt-0.5 inline-block text-[10px] text-ink-400">
+                                                                        Kategori: {item.kategori}
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td className="py-2 text-center font-medium text-ink-900">{item.jumlah} unit</td>
+                                                            <td className="py-2 text-right text-ink-600">{formatRupiah(item.harga_satuan)}</td>
+                                                            <td className="py-2 text-right font-medium text-ink-900">{formatRupiah(item.subtotal)}</td>
+                                                        </tr>
+                                                    );
+                                                })}
                                             </tbody>
                                         </table>
                                     </div>

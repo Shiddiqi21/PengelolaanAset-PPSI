@@ -51,6 +51,10 @@ class PenggunaController extends Controller
                 'email' => $user->email,
                 'nip' => $user->nip,
                 'peran' => $user->namaSemuaPeran(),
+                'jabatan_kritis_terakhir' => array_map(
+                    fn (Peran $p) => $p->nama_peran,
+                    $user->jabatanKritisTerakhir()
+                ),
                 'unit' => $user->unit?->nama_unit,
                 'sub_unit' => $user->subUnit?->nama_sub_unit,
                 'is_aktif' => $user->is_aktif,
@@ -64,6 +68,18 @@ class PenggunaController extends Controller
                 'status' => $filter['status'] ?? '',
             ],
             'opsiPeran' => Peran::query()->orderBy('nama_peran')->get(['id_peran', 'nama_peran']),
+            'calonPengganti' => User::query()
+                ->with('unit:id_unit,nama_unit')
+                ->where('is_aktif', true)
+                ->orderBy('nama_lengkap')
+                ->get(['id_pengguna', 'nama_lengkap', 'username', 'nip', 'id_unit'])
+                ->map(fn (User $u) => [
+                    'id_pengguna' => $u->id_pengguna,
+                    'nama_lengkap' => $u->nama_lengkap,
+                    'username' => $u->username,
+                    'nip' => $u->nip,
+                    'unit' => $u->unit?->nama_unit,
+                ]),
         ]);
     }
 
@@ -127,12 +143,12 @@ class PenggunaController extends Controller
             ]);
         }
 
-        $idOperator = Peran::query()->where('nama_peran', PeranNama::OPERATOR)->value('id_peran');
-
-        if ($user->adalahOperatorAktifTerakhir() && ! $peranBaru->contains((int) $idOperator)) {
-            return back()->withErrors([
-                'peran' => 'Akun ini operator aktif terakhir. Jadikan akun lain operator sebelum mencabut perannya.',
-            ]);
+        foreach ($user->jabatanKritisTerakhir() as $peranKritis) {
+            if (! $peranBaru->contains((int) $peranKritis->id_peran)) {
+                return back()->withErrors([
+                    'peran' => "Akun ini pemegang aktif terakhir jabatan {$peranKritis->nama_peran}. Tetapkan akun lain ke jabatan tersebut sebelum mencabut perannya.",
+                ]);
+            }
         }
 
         $user->update($request->safe()->except('peran'));
@@ -154,13 +170,79 @@ class PenggunaController extends Controller
             ]);
         }
 
-        if ($user->adalahOperatorAktifTerakhir()) {
-            return back()->withErrors([
-                'status' => 'Akun ini operator aktif terakhir dan tidak dapat dinonaktifkan.',
-            ]);
+        // Bila sedang aktif dan merupakan satu-satunya pemegang aktif jabatan kritis, wajib pilih pejabat pengganti
+        if ($user->is_aktif) {
+            $jabatanKritis = $user->jabatanKritisTerakhir();
+
+            if ($jabatanKritis !== []) {
+                $daftarNamaJabatan = implode(', ', array_map(fn (Peran $p) => $p->nama_peran, $jabatanKritis));
+                $idPengganti = $request->input('id_pengganti');
+
+                if (empty($idPengganti)) {
+                    return back()->withErrors([
+                        'status' => "Akun ini pemegang aktif terakhir jabatan {$daftarNamaJabatan}. Pilih pejabat pengganti terlebih dahulu sebelum menonaktifkan akun.",
+                    ]);
+                }
+
+                $pengganti = User::query()
+                    ->where('id_pengguna', (int) $idPengganti)
+                    ->where('id_pengguna', '!=', $user->id_pengguna)
+                    ->where('is_aktif', true)
+                    ->first();
+
+                if (! $pengganti) {
+                    return back()->withErrors([
+                        'id_pengganti' => 'Pejabat pengganti tidak valid atau sedang tidak aktif.',
+                    ]);
+                }
+
+                DB::transaction(function () use ($user, $pengganti, $jabatanKritis, $daftarNamaJabatan) {
+                    $idPeranPengganti = $pengganti->semuaPeran()->pluck('peran.id_peran')->map(fn ($id) => (int) $id)->all();
+                    if ($pengganti->id_peran && ! in_array((int) $pengganti->id_peran, $idPeranPengganti, true)) {
+                        $idPeranPengganti[] = (int) $pengganti->id_peran;
+                    }
+
+                    foreach ($jabatanKritis as $peranKritis) {
+                        $idPeranPengganti[] = (int) $peranKritis->id_peran;
+                    }
+
+                    // Bila pengganti sebelumnya hanya Pegawai/Dosen biasa, jadikan jabatan kritis pertama sebagai peran utamanya
+                    if ($pengganti->peran?->nama_peran === PeranNama::PEGAWAI) {
+                        $pengganti->update(['id_peran' => $jabatanKritis[0]->id_peran]);
+                    }
+
+                    $this->simpanPeran($pengganti, array_values(array_unique($idPeranPengganti)));
+
+                    $user->update(['is_aktif' => false]);
+
+                    if (config('session.driver') === 'database') {
+                        DB::table(config('session.table', 'sessions'))
+                            ->where('user_id', $user->getAuthIdentifier())
+                            ->delete();
+                    }
+
+                    ActivityLogger::record(
+                        'serah_terima_jabatan',
+                        'pengguna',
+                        $user->id_pengguna,
+                        "Jabatan {$daftarNamaJabatan} dialihkan dari {$user->nama_lengkap} ke {$pengganti->nama_lengkap}, lalu akun {$user->nama_lengkap} dinonaktifkan."
+                    );
+                });
+
+                return back()->with(
+                    'status',
+                    "Jabatan {$daftarNamaJabatan} berhasil dialihkan ke {$pengganti->nama_lengkap} dan akun {$user->nama_lengkap} dinonaktifkan. Seluruh dokumen baru otomatis menyesuaikan pejabat baru."
+                );
+            }
         }
 
         $user->update(['is_aktif' => ! $user->is_aktif]);
+
+        if (! $user->is_aktif && config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->getAuthIdentifier())
+                ->delete();
+        }
 
         return back()->with('status', $user->is_aktif ? 'Akun diaktifkan.' : 'Akun dinonaktifkan.');
     }

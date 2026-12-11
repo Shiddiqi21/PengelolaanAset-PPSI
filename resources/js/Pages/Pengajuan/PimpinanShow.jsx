@@ -130,7 +130,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                     {/* 1. Informasi Usulan */}
                     <Card
                         judul="Informasi usulan & pemohon"
-                        deskripsi="Detail unit pengusul dan identitas usulan aset."
                     >
                         <IsiKartu className="space-y-4">
                             <InfoList
@@ -430,7 +429,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                     {pengajuan.jenis_pengajuan !== 'perbaikan' && (
                         <Card
                             judul="Dokumen pendukung & spesifikasi teknis"
-                            deskripsi="Dokumen penawaran, proposal, atau kajian teknis yang dilampirkan."
                         >
                             <IsiKartu>
                                 {pengajuan.dokumen.length === 0 ? (
@@ -509,16 +507,9 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                                         onChange={(e) => formKeputusan.setData('keputusan', e.target.value)}
                                                         className="mt-0.5 text-brand-600 focus:ring-brand-600"
                                                     />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-ink-900">
-                                                            {isWadek2 ? 'Verifikasi Diterima' : 'Setujui Pengajuan'}
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-ink-500">
-                                                            {isWadek2
-                                                                ? 'Teruskan ke Kepala Kantor untuk diteruskan ke Kasi Aset.'
-                                                                : 'Setujui dan langsung arahkan ke Wakil Dekan II.'}
-                                                        </p>
-                                                    </div>
+                                                    <p className="text-sm font-semibold text-ink-900">
+                                                        {isWadek2 ? 'Verifikasi Diterima' : 'Setujui Pengajuan'}
+                                                    </p>
                                                 </label>
 
                                                 <label
@@ -536,16 +527,9 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                                         onChange={(e) => formKeputusan.setData('keputusan', e.target.value)}
                                                         className="mt-0.5 text-bahaya-600 focus:ring-bahaya-600"
                                                     />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-ink-900">
-                                                            {isWadek2 ? 'Tolak / Minta Revisi' : 'Tolak Pengajuan'}
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-ink-500">
-                                                            {isWadek2
-                                                                ? 'Teruskan ke Kepala Kantor untuk dikembalikan ke Ketua Departemen.'
-                                                                : 'Tetap diarahkan ke Wakil Dekan II lalu ke Kepala Kantor.'}
-                                                        </p>
-                                                    </div>
+                                                    <p className="text-sm font-semibold text-ink-900">
+                                                        {isWadek2 ? 'Tolak / Minta Revisi' : 'Tolak Pengajuan'}
+                                                    </p>
                                                 </label>
                                             </div>
                                         </Field>
@@ -705,7 +689,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                     )}
 
                     {/* Riwayat Proses */}
-                    <Card judul="Riwayat proses" deskripsi="Jejak penanganan berjenjang.">
+                    <Card judul="Riwayat proses">
                         <IsiKartu>
                             <Timeline item={timelineItems} />
                         </IsiKartu>

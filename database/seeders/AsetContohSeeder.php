@@ -33,9 +33,9 @@ class AsetContohSeeder extends Seeder
         $kategori = KategoriAset::query()->pluck('id_kategori', 'kode_kategori');
         $ruangan = Ruangan::query()->pluck('id_ruangan', 'nama_ruangan');
 
-        $admin = User::query()->where('username', 'admin')->first();
-        $pemohon = User::query()->where('username', 'pemohon')->first();
-        $pegawai = User::query()->where('username', 'pegawai')->first();
+        $admin = User::query()->whereIn('username', ['operator', 'admin'])->first();
+        $pemohon = User::query()->whereIn('username', ['kadep_si', 'pemohon'])->first();
+        $pegawai = User::query()->whereIn('username', ['pegawai_si', 'pegawai'])->first();
         $teknisi = User::query()->where('username', 'teknisi')->first();
         $pjDefault = $pemohon?->id_pengguna ?? $pegawai?->id_pengguna ?? User::query()->value('id_pengguna');
 
@@ -320,10 +320,10 @@ class AsetContohSeeder extends Seeder
                         'id_data' => $aset->id_aset,
                         'detail' => json_encode([
                             'judul' => 'Kondisi diperbarui',
-                            'ringkasan' => 'Baik → Rusak ringan • Riki Basra, A.Md',
+                            'ringkasan' => 'Baik → Rusak ringan • Operator Aset',
                             'kegiatan' => 'Pembaruan kondisi rusak ringan',
                             'referensi' => 'PRB-2026-0031',
-                            'pelaksana' => 'Riki Basra, A.Md',
+                            'pelaksana' => 'Operator Aset',
                         ], JSON_UNESCAPED_UNICODE),
                     ]);
 
@@ -338,7 +338,7 @@ class AsetContohSeeder extends Seeder
                             'ringkasan' => 'Pencatatan perolehan aset 2023',
                             'kegiatan' => 'Pencatatan perolehan aset 2023',
                             'referensi' => 'BAST-2023-0042',
-                            'pelaksana' => 'Riki Basra, A.Md',
+                            'pelaksana' => 'Operator Aset',
                         ], JSON_UNESCAPED_UNICODE),
                     ]);
                 }

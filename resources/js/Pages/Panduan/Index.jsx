@@ -141,7 +141,7 @@ export default function Index({ daftarPanduan = [], peranAktifDefault = 'operato
             <div className="grid gap-6 lg:grid-cols-12">
                 {/* Daftar 8 Peran */}
                 <div className="lg:col-span-4">
-                    <Card judul="Pilih panduan peran" deskripsi="Klik peran untuk membaca langkah kerjanya.">
+                    <Card judul="Pilih panduan peran">
                         <div className="divide-y divide-line px-3 pb-3 pt-2">
                             {daftarPanduan.map((item) => {
                                 const aktif = item.kode === panduanAktif?.kode;

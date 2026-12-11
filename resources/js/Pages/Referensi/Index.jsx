@@ -345,7 +345,6 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
                 {/* 1. CRUD VENDOR PEMASOK */}
                 <Card
                     judul="Daftar vendor & pemasok pengadaan"
-                    deskripsi="Mitra rekanan penyedia barang yang dipilih saat verifikasi penerimaan aset baru."
                 >
                     <IsiKartu className="border-b border-line">
                         <form onSubmit={simpanVendor} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">
@@ -419,7 +418,6 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
                 {/* 2. CRUD KATEGORI ASET */}
                 <Card
                     judul="Daftar kategori aset"
-                    deskripsi="Klasifikasi jenis aset tetap yang digunakan pada formulir usulan pengadaan dan master inventaris."
                 >
                     <IsiKartu className="border-b border-line">
                         <form onSubmit={simpanKategori} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">
@@ -478,7 +476,6 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
                 {/* 3. CRUD GEDUNG */}
                 <Card
                     judul="Daftar gedung lingkungan FTI"
-                    deskripsi="Gedung fisik tempat ruangan laboratorium, kelas, dan administrasi berada. Untuk menambah ruangan di dalam gedung, buka menu Lokasi & penanggung jawab."
                 >
                     <IsiKartu className="border-b border-line">
                         <form onSubmit={simpanGedung} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">

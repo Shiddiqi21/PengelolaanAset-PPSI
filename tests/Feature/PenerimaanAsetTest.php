@@ -178,21 +178,23 @@ class PenerimaanAsetTest extends TestCase
         $response = $this->actingAs($operator)
             ->post(route('penerimaan.store'), $payload);
 
+        $penerimaan = PenerimaanAset::where('nomor_nota', 'SJ-VENDOR-001')->first();
+        $this->assertNotNull($penerimaan);
+
         $response->assertRedirect(route('penerimaan.index'));
         $response->assertSessionHas('status');
 
-        // Pastikan tabel penerimaan_aset tercatat termasuk metode_perolehan
+        // Pastikan tabel penerimaan_aset tercatat termasuk metode_perolehan & rencana penempatan (menunggu BAST)
         $this->assertDatabaseHas('penerimaan_aset', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'id_vendor' => $vendor->id_vendor,
+            'id_ruangan_tujuan' => $ruangan->id_ruangan,
+            'id_pengguna_pj_tujuan' => $pj->id_pengguna,
             'id_verifikator' => $operator->id_pengguna,
             'nomor_nota' => 'SJ-VENDOR-001',
             'metode_perolehan' => 'E-Purchasing Katalog Elektronik LKPP',
             'status_monitoring_kasi' => 'menunggu',
         ]);
-
-        $penerimaan = PenerimaanAset::where('nomor_nota', 'SJ-VENDOR-001')->first();
-        $this->assertNotNull($penerimaan);
 
         // Pastikan item_penerimaan tercatat
         $this->assertDatabaseHas('item_penerimaan', [
@@ -203,15 +205,40 @@ class PenerimaanAsetTest extends TestCase
         ]);
 
         // Pastikan unit aset didaftarkan sebanyak jumlah_diterima (2 unit) dengan format FTI-YYYY-XXXX
+        // Namun penempatan_aset BELUM dibuat sebelum BAST disusun
         $unitAset = Aset::where('nama_barang', 'PC All-in-One Core i7')->get();
         $this->assertCount(2, $unitAset);
+        $this->assertEquals(0, PenempatanAset::count());
         foreach ($unitAset as $aset) {
             $this->assertMatchesRegularExpression('/^FTI-2026-\d{4}$/', $aset->kode_aset);
             $this->assertEquals('baik', $aset->kondisi);
             $this->assertEquals('aktif', $aset->status_aset);
             $this->assertEquals(12000000.0, (float) $aset->harga_perolehan);
+            $this->assertNull($aset->penempatanAktif);
+        }
 
-            // Pastikan penempatan_aset juga dibuat
+        // Saat BAST dibuat (meskipun Pihak Kedua adalah Kepala Unit), lokasi & PJ pengusul asli (Pegawai) masuk otomatis
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'jenis_bast' => 'penerimaan',
+                'id_penerimaan' => $penerimaan->id_penerimaan,
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'tanggal_bast' => '2026-03-21',
+                'pihak_pertama' => $vendor->nama_vendor,
+                'pihak_kedua' => $pemohon->nama_lengkap,
+                'keterangan' => 'BAST Penerimaan PC All-in-One',
+                'items' => $unitAset->map(fn ($a) => [
+                    'id_aset' => $a->id_aset,
+                    'kode_aset' => $a->kode_aset,
+                    'nama_barang' => $a->nama_barang,
+                    'jumlah' => 1,
+                    'satuan' => 'unit',
+                    'kondisi' => 'baik',
+                ])->all(),
+            ])
+            ->assertRedirect(route('bast.index'));
+
+        foreach ($unitAset as $aset) {
             $this->assertDatabaseHas('penempatan_aset', [
                 'id_aset' => $aset->id_aset,
                 'id_ruangan' => $ruangan->id_ruangan,
@@ -285,6 +312,7 @@ class PenerimaanAsetTest extends TestCase
                 ],
             ]);
 
+        $penerimaanParsial = PenerimaanAset::where('nomor_nota', 'SJ-PARSIAL-001')->firstOrFail();
         $responseSukses->assertRedirect(route('penerimaan.index'));
 
         // Karena hasil_verifikasi adalah 'kurang', unit aset tidak didaftarkan (hanya didaftarkan bila 'sesuai')
@@ -326,6 +354,7 @@ class PenerimaanAsetTest extends TestCase
                 ],
             ]);
 
+        $penerimaanReject = PenerimaanAset::where('nomor_nota', 'SJ-REJECT-001')->firstOrFail();
         $response->assertRedirect(route('penerimaan.index'));
 
         // Tidak ada unit aset didaftarkan untuk barang yang tidak sesuai
@@ -517,7 +546,7 @@ class PenerimaanAsetTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect(route('penerimaan.index'));
+            ->assertRedirect();
 
         $penerimaan = PenerimaanAset::where('nomor_nota', 'BA-HIBAH-IKA-001')->first();
         $this->assertNotNull($penerimaan);
@@ -636,7 +665,7 @@ class PenerimaanAsetTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect(route('penerimaan.index'));
+            ->assertRedirect();
 
         $penerimaan = PenerimaanAset::where('nomor_nota', 'SJ-BUKTI-001')->firstOrFail();
         $dokumen = Dokumen::query()
@@ -662,5 +691,292 @@ class PenerimaanAsetTest extends TestCase
         $this->actingAs($operator)
             ->get(route('dokumen.unduh', $dokumen->id_dokumen))
             ->assertOk();
+    }
+
+    public function test_kepala_kantor_memilih_sebagian_item_pengadaan_dan_item_ditolak_tidak_masuk_penerimaan(): void
+    {
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $kategori = KategoriAset::query()->firstOrCreate(
+            ['kode_kategori' => 'KOMP'],
+            ['nama_kategori' => 'Komputer & Perangkat TI', 'masa_manfaat_tahun' => 5]
+        );
+
+        $pengajuan = Pengajuan::create([
+            'nomor_pengajuan' => 'PGD-SELEKSI-001',
+            'jenis_pengajuan' => 'pengadaan',
+            'id_pemohon' => $pemohon->id_pengguna,
+            'tanggal_pengajuan' => '2026-04-12',
+            'keterangan' => 'Usulan pengadaan laboratorium oleh Kepala Departemen',
+            'status' => 'disetujui_wadek2',
+        ]);
+
+        $itemDisetujui = ItemPengadaan::create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'Server Rack Mount',
+            'spesifikasi' => 'Xeon Silver, 64GB RAM',
+            'jumlah' => 2,
+            'estimasi_anggaran' => 40000000,
+        ]);
+
+        $itemDitolak = ItemPengadaan::create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'Drone Dokumentasi',
+            'spesifikasi' => 'Kamera 4K',
+            'jumlah' => 1,
+            'estimasi_anggaran' => 15000000,
+        ]);
+
+        // Kepala Kantor gagal jika tidak memilih satu pun barang
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'teruskan_kasi',
+                'catatan' => 'Tes tanpa pilihan item',
+                'item_disetujui' => [],
+            ])
+            ->assertSessionHasErrors('item_disetujui');
+
+        // Kepala Kantor hanya menyetujui Server Rack Mount (item 1) dan tidak memilih Drone (item 2)
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'teruskan_kasi',
+                'catatan' => 'Prioritas perangkat inti lab.',
+                'item_disetujui' => [$itemDisetujui->id_item_pengadaan],
+            ])
+            ->assertRedirect(route('kepala-kantor.pengajuan'));
+
+        $this->assertEquals('disetujui', $itemDisetujui->fresh()->status_persetujuan);
+        $this->assertEquals('ditolak', $itemDitolak->fresh()->status_persetujuan);
+
+        // Di halaman penerimaan Operator, hanya item yang disetujui Fakultas yang tampil
+        $this->actingAs($operator)
+            ->get(route('penerimaan.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Penerimaan/Index')
+                ->where('daftarPengajuan.0.id_pengajuan', $pengajuan->id_pengajuan)
+                ->has('daftarPengajuan.0.item_pengadaan', 1)
+                ->where('daftarPengajuan.0.item_pengadaan.0.id_item_pengadaan', $itemDisetujui->id_item_pengadaan)
+            );
+    }
+
+    public function test_penerimaan_multi_vendor_pada_satu_pengajuan_pengadaan(): void
+    {
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $kategori = KategoriAset::query()->firstOrCreate(
+            ['kode_kategori' => 'KOMP'],
+            ['nama_kategori' => 'Komputer & Perangkat TI', 'masa_manfaat_tahun' => 5]
+        );
+
+        $vendorA = $this->buatVendor('CV Komputer Prima');
+        $vendorB = $this->buatVendor('PT Meubel Jaya');
+
+        $pengajuan = Pengajuan::create([
+            'nomor_pengajuan' => 'PGD-MULTI-VENDOR-001',
+            'jenis_pengajuan' => 'pengadaan',
+            'id_pemohon' => $pemohon->id_pengguna,
+            'tanggal_pengajuan' => '2026-04-15',
+            'keterangan' => 'Pengadaan 10 barang ditangani 2 vendor berbeda',
+            'status' => 'disetujui_pimpinan',
+        ]);
+
+        $itemLaptop = ItemPengadaan::create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'Laptop Lab SI',
+            'spesifikasi' => 'Core i7 16GB',
+            'jumlah' => 6,
+            'estimasi_anggaran' => 90000000,
+            'status_persetujuan' => 'disetujui',
+        ]);
+
+        $itemMeja = ItemPengadaan::create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'Meja Kerja Lab',
+            'spesifikasi' => 'Kayu Jati 120x60',
+            'jumlah' => 4,
+            'estimasi_anggaran' => 8000000,
+            'status_persetujuan' => 'disetujui',
+        ]);
+
+        // Tahap 1: Vendor A hanya mengirim 6 unit Laptop (Meja dikirim 0 / tidak dicentang)
+        $resVendorA = $this->actingAs($operator)
+            ->post(route('penerimaan.store'), [
+                'jenis_penerimaan' => 'pengadaan',
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_vendor' => $vendorA->id_vendor,
+                'metode_perolehan' => 'E-Purchasing',
+                'tanggal_terima' => '2026-04-16',
+                'nomor_nota' => 'NOTA-VENDOR-A-01',
+                'registrasi_aset' => true,
+                'items' => [
+                    [
+                        'id_item_pengadaan' => $itemLaptop->id_item_pengadaan,
+                        'jumlah_diterima' => 6,
+                        'spesifikasi_diterima' => 'Core i7 16GB SSD 512GB',
+                        'hasil_verifikasi' => 'sesuai',
+                    ],
+                    [
+                        'id_item_pengadaan' => $itemMeja->id_item_pengadaan,
+                        'jumlah_diterima' => 0,
+                        'spesifikasi_diterima' => '',
+                        'hasil_verifikasi' => 'sesuai',
+                    ],
+                ],
+            ]);
+
+        $penerimaanA = PenerimaanAset::where('nomor_nota', 'NOTA-VENDOR-A-01')->firstOrFail();
+        $resVendorA->assertRedirect(route('penerimaan.index'));
+
+        // Hanya 1 baris item_penerimaan tercipta untuk Vendor A (Laptop saja), 6 aset laptop teregistrasi, pengajuan masih 'diproses'
+        $this->assertEquals(1, $penerimaanA->itemPenerimaan()->count());
+        $this->assertEquals(6, Aset::where('nama_barang', 'Laptop Lab SI')->count());
+        $this->assertEquals('diproses', $pengajuan->fresh()->status);
+
+        // Tahap 2: Vendor B mengirim 4 unit Meja Kerja Lab -> seluruh kebutuhan 10 unit terpenuhi -> pengajuan 'selesai'
+        $resVendorB = $this->actingAs($operator)
+            ->post(route('penerimaan.store'), [
+                'jenis_penerimaan' => 'pengadaan',
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_vendor' => $vendorB->id_vendor,
+                'metode_perolehan' => 'Pengadaan Langsung',
+                'tanggal_terima' => '2026-04-17',
+                'nomor_nota' => 'NOTA-VENDOR-B-02',
+                'registrasi_aset' => true,
+                'items' => [
+                    [
+                        'id_item_pengadaan' => $itemLaptop->id_item_pengadaan,
+                        'jumlah_diterima' => 0,
+                        'spesifikasi_diterima' => '',
+                        'hasil_verifikasi' => 'sesuai',
+                    ],
+                    [
+                        'id_item_pengadaan' => $itemMeja->id_item_pengadaan,
+                        'jumlah_diterima' => 4,
+                        'spesifikasi_diterima' => 'Kayu Jati 120x60',
+                        'hasil_verifikasi' => 'sesuai',
+                    ],
+                ],
+            ]);
+
+        $penerimaanB = PenerimaanAset::where('nomor_nota', 'NOTA-VENDOR-B-02')->firstOrFail();
+        $resVendorB->assertRedirect(route('penerimaan.index'));
+
+        $this->assertEquals(1, $penerimaanB->itemPenerimaan()->count());
+        $this->assertEquals(4, Aset::where('nama_barang', 'Meja Kerja Lab')->count());
+        $this->assertEquals('selesai', $pengajuan->fresh()->status);
+    }
+
+    public function test_kepala_kantor_mengelompokkan_dan_mendisposisikan_pengadaan_berdasarkan_vendor_yang_sama(): void
+    {
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
+        $kategori = KategoriAset::query()->firstOrCreate(
+            ['kode_kategori' => 'KOMP'],
+            ['nama_kategori' => 'Komputer & Perangkat TI', 'masa_manfaat_tahun' => 5]
+        );
+
+        $vendorA = $this->buatVendor('CV Sentosa Komputer');
+        $vendorB = $this->buatVendor('PT Karya Furnitur');
+
+        $pengajuan1 = Pengajuan::create([
+            'nomor_pengajuan' => 'PGD-GRUP-001',
+            'jenis_pengajuan' => 'pengadaan',
+            'id_pemohon' => $pemohon->id_pengguna,
+            'tanggal_pengajuan' => '2026-04-20',
+            'keterangan' => 'Usulan pengadaan Departemen SI',
+            'status' => 'disetujui_wadek2',
+        ]);
+
+        $item1 = ItemPengadaan::create([
+            'id_pengajuan' => $pengajuan1->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'PC Lab SI',
+            'spesifikasi' => 'Core i7',
+            'jumlah' => 5,
+            'estimasi_anggaran' => 75000000,
+        ]);
+
+        $pengajuan2 = Pengajuan::create([
+            'nomor_pengajuan' => 'PGD-GRUP-002',
+            'jenis_pengajuan' => 'pengadaan',
+            'id_pemohon' => $pemohon->id_pengguna,
+            'tanggal_pengajuan' => '2026-04-21',
+            'keterangan' => 'Usulan pengadaan Departemen TK',
+            'status' => 'disetujui_wadek2',
+        ]);
+
+        $item2 = ItemPengadaan::create([
+            'id_pengajuan' => $pengajuan2->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'Laptop Lab TK',
+            'spesifikasi' => 'Core i7',
+            'jumlah' => 3,
+            'estimasi_anggaran' => 45000000,
+        ]);
+
+        $pengajuan3 = Pengajuan::create([
+            'nomor_pengajuan' => 'PGD-GRUP-003',
+            'jenis_pengajuan' => 'pengadaan',
+            'id_pemohon' => $pemohon->id_pengguna,
+            'tanggal_pengajuan' => '2026-04-21',
+            'keterangan' => 'Usulan pengadaan Meubel',
+            'status' => 'disetujui_wadek2',
+        ]);
+
+        $item3 = ItemPengadaan::create([
+            'id_pengajuan' => $pengajuan3->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'Lemari Arsip',
+            'spesifikasi' => 'Besi 2 pintu',
+            'jumlah' => 2,
+            'estimasi_anggaran' => 6000000,
+        ]);
+
+        // 1. Kepala Kantor menetapkan Vendor A untuk item1 & item2, dan Vendor B untuk item3
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.tetapkan-vendor'), [
+                'item_ids' => [$item1->id_item_pengadaan, $item2->id_item_pengadaan],
+                'id_vendor' => $vendorA->id_vendor,
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.tetapkan-vendor'), [
+                'item_ids' => [$item3->id_item_pengadaan],
+                'id_vendor' => $vendorB->id_vendor,
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals($vendorA->id_vendor, $item1->fresh()->id_vendor);
+        $this->assertEquals($vendorA->id_vendor, $item2->fresh()->id_vendor);
+        $this->assertEquals($vendorB->id_vendor, $item3->fresh()->id_vendor);
+
+        // 2. Filter daftar pengajuan Kepala Kantor berdasarkan Vendor A hanya menampilkan pengajuan1 & pengajuan2
+        $this->actingAs($kepalaKantor)
+            ->get(route('kepala-kantor.pengajuan', ['vendor' => $vendorA->id_vendor]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Pengajuan/KepalaKantorIndex')
+                ->has('daftarPengajuan.data', 2)
+            );
+
+        // 3. Disposisi massal grup Vendor A -> pengajuan1 & pengajuan2 diteruskan ke Kasi Aset, pengajuan3 tetap menunggu
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.disposisi-vendor'), [
+                'id_vendor' => $vendorA->id_vendor,
+                'pengajuan_ids' => [$pengajuan1->id_pengajuan, $pengajuan2->id_pengajuan],
+                'catatan' => 'Gabungkan SPK untuk CV Sentosa Komputer.',
+            ])
+            ->assertRedirect(route('kepala-kantor.pengajuan'));
+
+        $this->assertEquals('diteruskan_kasi', $pengajuan1->fresh()->status);
+        $this->assertEquals('diteruskan_kasi', $pengajuan2->fresh()->status);
+        $this->assertEquals('disetujui_wadek2', $pengajuan3->fresh()->status);
     }
 }

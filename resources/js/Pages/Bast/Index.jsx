@@ -439,11 +439,14 @@ export default function BastIndex({
         daftarBast?.data && daftarBast.data.length > 0 ? daftarBast.data[0] : null
     );
 
-    // Modal Buat / Edit BAST
+    // Modal Buat / Edit BAST (Multi-Step Wizard: 1 = Jenis & Sumber, 2 = Dokumen & Para Pihak, 3 = Rincian Barang)
     const [modalBuatBuka, setModalBuatBuka] = useState(false);
     const [bastDiedit, setBastDiedit] = useState(null);
     const [jenisPilihan, setJenisPilihan] = useState('penerimaan');
     const [transaksiPilihanId, setTransaksiPilihanId] = useState('');
+    const [langkahBast, setLangkahBast] = useState(1);
+    const [validasiLangkahError, setValidasiLangkahError] = useState('');
+    const sudahAutoBukaDariUrl = useRef(false);
 
     // Modal Konfirmasi Hapus Draf BAST
     const [bastUntukHapus, setBastUntukHapus] = useState(null);
@@ -680,12 +683,94 @@ export default function BastIndex({
         return () => clearTimeout(timer);
     }, [q, filterJenis, filterTahun, filterStatus]);
 
+    // Auto-buka wizard BAST jika baru dialihkan dari halaman Penerimaan Barang (?buat=penerimaan|hibah&id_penerimaan=X)
+    useEffect(() => {
+        if (sudahAutoBukaDariUrl.current) return;
+
+        const params = new URLSearchParams(window.location.search);
+        const jenisUrl = params.get('buat');
+        const idPenerimaanUrl = params.get('id_penerimaan');
+
+        if (!jenisUrl) return;
+        sudahAutoBukaDariUrl.current = true;
+
+        const jenisValid = ['penerimaan', 'hibah', 'pengembalian', 'transfer_keluar', 'mutasi', 'penjualan', 'manual'].includes(jenisUrl)
+            ? jenisUrl
+            : 'penerimaan';
+
+        const preset = presetBerdasarkanJenis(jenisValid);
+        const daftarKandidat = transaksiSiapBast[jenisValid] || [];
+        const selected = idPenerimaanUrl
+            ? daftarKandidat.find(
+                  (t) =>
+                      String(t.id_penerimaan) === String(idPenerimaanUrl) ||
+                      String(t.id_referensi) === String(idPenerimaanUrl)
+              )
+            : null;
+
+        setBastDiedit(null);
+        setJenisPilihan(jenisValid);
+        setValidasiLangkahError('');
+
+        if (selected) {
+            setTransaksiPilihanId(String(selected.id_referensi));
+            formBuat.setData({
+                nomor_bast: '',
+                jenis_bast: jenisValid,
+                ...preset,
+                format_template: selected.format_template || preset.format_template,
+                judul_bast: selected.judul_default || preset.judul_bast,
+                id_penerimaan: selected.id_penerimaan || '',
+                id_pengajuan: selected.id_pengajuan || '',
+                tanggal_bast: selected.tanggal || new Date().toISOString().slice(0, 10),
+                pihak_pertama: selected.pihak_pertama_default ?? preset.pihak_pertama,
+                pihak_pertama_nip: selected.pihak_pertama_nip_default ?? preset.pihak_pertama_nip,
+                pihak_pertama_jabatan: selected.pihak_pertama_jabatan_default ?? preset.pihak_pertama_jabatan,
+                pihak_pertama_unit: selected.pihak_pertama_unit_default ?? preset.pihak_pertama_unit,
+                pihak_pertama_selaku: selected.pihak_pertama_selaku_default ?? preset.pihak_pertama_selaku,
+                pihak_kedua: selected.pihak_kedua_default ?? preset.pihak_kedua,
+                pihak_kedua_nip: selected.pihak_kedua_nip_default ?? preset.pihak_kedua_nip,
+                pihak_kedua_jabatan: selected.pihak_kedua_jabatan_default ?? preset.pihak_kedua_jabatan,
+                pihak_kedua_unit: selected.pihak_kedua_unit_default ?? preset.pihak_kedua_unit,
+                pihak_kedua_selaku: selected.pihak_kedua_selaku_default ?? preset.pihak_kedua_selaku,
+                dasar_hukum: selected.dasar_hukum_default || preset.dasar_hukum,
+                keterangan: selected.keterangan_default || '',
+                mengetahui_nama: wadek2.nama,
+                mengetahui_nip: wadek2.nip,
+                mengetahui_jabatan: 'Wakil Dekan II Fakultas Teknologi Informasi Universitas Andalas',
+                items: selected.items && selected.items.length > 0 ? selected.items : [buatItemManualKosong()],
+            });
+            setLangkahBast(2);
+        } else {
+            setTransaksiPilihanId('');
+            formBuat.setData({
+                nomor_bast: '',
+                jenis_bast: jenisValid,
+                id_penerimaan: '',
+                id_pengajuan: '',
+                tanggal_bast: new Date().toISOString().slice(0, 10),
+                keterangan: '',
+                mengetahui_nama: wadek2.nama,
+                mengetahui_nip: wadek2.nip,
+                mengetahui_jabatan: 'Wakil Dekan II Fakultas Teknologi Informasi Universitas Andalas',
+                items: [buatItemManualKosong()],
+                ...preset,
+            });
+            setLangkahBast(1);
+        }
+
+        formBuat.clearErrors();
+        setModalBuatBuka(true);
+    }, [transaksiSiapBast]);
+
     // Buka Modal Buat BAST
     const handleBukaModalBuat = (jenisAwal = 'penerimaan') => {
         const preset = presetBerdasarkanJenis(jenisAwal);
         setBastDiedit(null);
         setJenisPilihan(jenisAwal);
         setTransaksiPilihanId('');
+        setLangkahBast(1);
+        setValidasiLangkahError('');
         formBuat.setData({
             nomor_bast: '',
             jenis_bast: jenisAwal,
@@ -725,6 +810,8 @@ export default function BastIndex({
         setBastDiedit(bast);
         setJenisPilihan(jenis);
         setTransaksiPilihanId('');
+        setLangkahBast(2);
+        setValidasiLangkahError('');
         formBuat.setData({
             nomor_bast: bast.nomor_bast || '',
             jenis_bast: jenis,
@@ -902,22 +989,62 @@ export default function BastIndex({
     // Submit pembuatan atau pembaruan Draf BAST
     const handleSubmitBuat = (e) => {
         e.preventDefault();
-        if (bastDiedit) {
-            formBuat.put(route('bast.update', bastDiedit.id_bast), {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setModalBuatBuka(false);
-                    setBastDiedit(null);
-                },
-            });
+        if (langkahBast < 3) {
+            handleLanjutLangkahBast();
             return;
         }
-        formBuat.post(route('bast.store'), {
+        const opsiSubmit = {
             preserveScroll: true,
             onSuccess: () => {
                 setModalBuatBuka(false);
+                setBastDiedit(null);
+                setLangkahBast(1);
+                setValidasiLangkahError('');
             },
-        });
+            onError: (errs) => {
+                if (
+                    errs.tanggal_bast ||
+                    errs.pihak_pertama ||
+                    errs.pihak_kedua ||
+                    errs.nomor_bast ||
+                    errs.judul_bast ||
+                    errs.format_template
+                ) {
+                    setLangkahBast(2);
+                } else if (errs.items || Object.keys(errs).some((k) => k.startsWith('items.'))) {
+                    setLangkahBast(3);
+                }
+            },
+        };
+
+        if (bastDiedit) {
+            formBuat.put(route('bast.update', bastDiedit.id_bast), opsiSubmit);
+            return;
+        }
+        formBuat.post(route('bast.store'), opsiSubmit);
+    };
+
+    const handleLanjutLangkahBast = () => {
+        setValidasiLangkahError('');
+        if (langkahBast === 1) {
+            setLangkahBast(2);
+            return;
+        }
+        if (langkahBast === 2) {
+            if (!formBuat.data.tanggal_bast) {
+                setValidasiLangkahError('Tanggal BAST wajib diisi sebelum melanjutkan.');
+                return;
+            }
+            if (!String(formBuat.data.pihak_pertama || '').trim()) {
+                setValidasiLangkahError('Nama PIHAK PERTAMA wajib diisi sebelum melanjutkan.');
+                return;
+            }
+            if (!String(formBuat.data.pihak_kedua || '').trim()) {
+                setValidasiLangkahError('Nama PIHAK KEDUA wajib diisi sebelum melanjutkan.');
+                return;
+            }
+            setLangkahBast(3);
+        }
     };
 
     // Buka Modal Unggah Arsip Bertanda Tangan
@@ -1247,8 +1374,8 @@ export default function BastIndex({
                     />
                     <StatCard
                         label="Rincian jenis BAST"
-                        nilai={`${statistik.penerimaan ?? 0}P • ${statistik.hibah ?? 0}H • ${(statistik.pengembalian ?? 0) + (statistik.transfer_keluar ?? 0) + (statistik.penjualan ?? 0)}K`}
-                        keterangan="Pengadaan • Hibah • Kembali/Transfer/Lelang"
+                        nilai={`${statistik.penerimaan ?? 0}P • ${statistik.hibah ?? 0}H • ${statistik.mutasi ?? 0}M • ${(statistik.pengembalian ?? 0) + (statistik.transfer_keluar ?? 0) + (statistik.penjualan ?? 0)}K`}
+                        keterangan="Pengadaan • Hibah • Mutasi • Kembali/Lelang"
                         nada="info"
                     />
                 </StatGrid>
@@ -1258,54 +1385,74 @@ export default function BastIndex({
             <div className="mb-8 space-y-4">
                 <Card>
                     <IsiKartu>
-                        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                            <h3 className="font-bold text-ink-900 text-sm">
-                                Daftar Arsip Berita Acara Serah Terima
-                            </h3>
+                        <div className="mb-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="font-bold text-ink-900 text-sm">
+                                    Daftar Arsip Berita Acara Serah Terima
+                                </h3>
+                                {(q || filterJenis !== 'semua' || filterStatus !== 'semua' || filterTahun !== 'semua') && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setQ('');
+                                            setFilterJenis('semua');
+                                            setFilterStatus('semua');
+                                            setFilterTahun('semua');
+                                        }}
+                                        className="text-xs font-medium text-brand-700 hover:underline"
+                                    >
+                                        Atur ulang filter
+                                    </button>
+                                )}
+                            </div>
 
-                            <div className="flex flex-wrap items-center gap-2">
-                                <SearchInput
-                                    value={q}
-                                    onChange={(e) => setQ(e.target.value)}
-                                    placeholder="Cari nomor BAST, pihak, barang..."
-                                    className="w-full sm:w-64 text-xs"
-                                />
+                            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                                <div className="w-full lg:max-w-xs">
+                                    <SearchInput
+                                        value={q}
+                                        onChange={(e) => setQ(e.target.value)}
+                                        placeholder="Cari nomor BAST, pihak, barang..."
+                                        className="w-full text-xs"
+                                    />
+                                </div>
 
-                                <SelectInput
-                                    value={filterJenis}
-                                    onChange={(e) => setFilterJenis(e.target.value)}
-                                    className="text-xs"
-                                >
-                                    <option value="semua">Semua jenis</option>
-                                    <option value="penerimaan">Serah Terima Pengadaan</option>
-                                    <option value="hibah">Barang Hibah</option>
-                                    <option value="pengembalian">Pengembalian ke Fakultas</option>
-                                    <option value="transfer_keluar">Transfer FTI ↔ Luar FTI</option>
-                                    <option value="mutasi">Mutasi Internal</option>
-                                    <option value="penjualan">Lelang / Penjualan</option>
-                                    <option value="manual">BAST Kustom / Manual</option>
-                                </SelectInput>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <SelectInput
+                                        value={filterJenis}
+                                        onChange={(e) => setFilterJenis(e.target.value)}
+                                        className="w-full sm:w-48 text-xs"
+                                    >
+                                        <option value="semua">Semua jenis</option>
+                                        <option value="penerimaan">Serah Terima Pengadaan</option>
+                                        <option value="hibah">Barang Hibah</option>
+                                        <option value="pengembalian">Pengembalian ke Fakultas</option>
+                                        <option value="transfer_keluar">Transfer FTI ↔ Luar FTI</option>
+                                        <option value="mutasi">Mutasi Internal</option>
+                                        <option value="penjualan">Lelang / Penjualan</option>
+                                        <option value="manual">BAST Kustom / Manual</option>
+                                    </SelectInput>
 
-                                <SelectInput
-                                    value={filterStatus}
-                                    onChange={(e) => setFilterStatus(e.target.value)}
-                                    className="text-xs"
-                                >
-                                    <option value="semua">Semua status</option>
-                                    <option value="draft">Draf (Menunggu tanda tangan)</option>
-                                    <option value="selesai">Selesai (Diarsipkan)</option>
-                                </SelectInput>
+                                    <SelectInput
+                                        value={filterStatus}
+                                        onChange={(e) => setFilterStatus(e.target.value)}
+                                        className="w-full sm:w-44 text-xs"
+                                    >
+                                        <option value="semua">Semua status</option>
+                                        <option value="draft">Draf (Menunggu tanda tangan)</option>
+                                        <option value="selesai">Selesai (Diarsipkan)</option>
+                                    </SelectInput>
 
-                                <SelectInput
-                                    value={filterTahun}
-                                    onChange={(e) => setFilterTahun(e.target.value)}
-                                    className="text-xs"
-                                >
-                                    <option value="semua">Semua tahun</option>
-                                    <option value="2026">2026</option>
-                                    <option value="2025">2025</option>
-                                    <option value="2024">2024</option>
-                                </SelectInput>
+                                    <SelectInput
+                                        value={filterTahun}
+                                        onChange={(e) => setFilterTahun(e.target.value)}
+                                        className="w-full sm:w-32 text-xs"
+                                    >
+                                        <option value="semua">Semua tahun</option>
+                                        <option value="2026">2026</option>
+                                        <option value="2025">2025</option>
+                                        <option value="2024">2024</option>
+                                    </SelectInput>
+                                </div>
                             </div>
                         </div>
 
@@ -1389,11 +1536,17 @@ export default function BastIndex({
                                 return (
                                     <div className="bg-surface/40 p-4 md:p-6">
                                         {isPdf ? (
-                                            <iframe
-                                                src={scanUrl}
-                                                title={`Pratinjau Scan BAST ${bastTerpilih.nomor_bast}`}
-                                                className="w-full h-[780px] rounded border border-line bg-white shadow-xs"
-                                            />
+                                            modalBuatBuka || modalArsipBuka ? (
+                                                <div className="flex h-[240px] items-center justify-center rounded border border-line bg-white text-xs text-ink-500">
+                                                    Pratinjau PDF dijeda sementara modal terbuka.
+                                                </div>
+                                            ) : (
+                                                <iframe
+                                                    src={scanUrl}
+                                                    title={`Pratinjau Scan BAST ${bastTerpilih.nomor_bast}`}
+                                                    className="w-full h-[780px] rounded border border-line bg-white shadow-xs"
+                                                />
+                                            )
                                         ) : isGambar ? (
                                             <div className="flex justify-center">
                                                 <img
@@ -1706,6 +1859,7 @@ export default function BastIndex({
                             onClick={() => {
                                 setModalBuatBuka(false);
                                 setBastDiedit(null);
+                                setValidasiLangkahError('');
                             }}
                             className="text-ink-400 hover:text-ink-700 text-lg"
                         >
@@ -1713,256 +1867,351 @@ export default function BastIndex({
                         </button>
                     </div>
 
-                    <div className="mt-4 space-y-5 max-h-[74vh] overflow-y-auto pr-1 text-xs">
-                        {/* 1. Pilih Jenis / Skenario BAST */}
-                        <div>
-                            <label className="text-xs font-semibold uppercase tracking-wider text-ink-700 block mb-2">
-                                1. Pilih Jenis / Skenario BAST (Preset Otomatis &amp; Dapat Diubah Bebas) *:
-                            </label>
-                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                {[
-                                    {
-                                        id: 'penerimaan',
-                                        label: 'Serah Terima Pengadaan',
-                                        desc: 'Wadek II → Pemohon / Kadep',
-                                    },
-                                    {
-                                        id: 'hibah',
-                                        label: 'Barang Hibah Masuk',
-                                        desc: 'Pemberi Hibah → Wadek II',
-                                    },
-                                    {
-                                        id: 'pengembalian',
-                                        label: 'Pengembalian ke Fakultas',
-                                        desc: 'Kadep / Pemohon → Wadek II',
-                                    },
-                                    {
-                                        id: 'transfer_keluar',
-                                        label: 'Transfer FTI ↔ Luar FTI',
-                                        desc: 'Dekan/Wadek II ↔ Unit Luar FTI',
-                                    },
-                                    {
-                                        id: 'mutasi',
-                                        label: 'Mutasi Internal',
-                                        desc: 'Unit/Ruang Asal → Tujuan',
-                                    },
-                                    {
-                                        id: 'penjualan',
-                                        label: 'Lelang Aset',
-                                        desc: 'Wadek II → Pelaksana/Pemenang',
-                                    },
-                                    {
-                                        id: 'manual',
-                                        label: 'BAST Kustom / Umum',
-                                        desc: 'Semua kolom bebas ketik manual',
-                                    },
-                                ].map((j) => (
-                                    <div
-                                        key={j.id}
-                                        onClick={() => handleGantiJenisBuat(j.id)}
-                                        className={`cursor-pointer rounded-lg border p-2.5 transition-all ${
-                                            jenisPilihan === j.id
-                                                ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-500 font-semibold'
-                                                : 'border-line bg-surface/40 hover:bg-surface'
+                    {/* Stepper 3 Tahap */}
+                    <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface/50 p-2">
+                        {[
+                            { nomor: 1, judul: 'Jenis & Sumber', sub: 'Pilih skenario & transaksi' },
+                            { nomor: 2, judul: 'Dokumen & Para Pihak', sub: 'Nomor, tanggal, pihak 1 & 2' },
+                            { nomor: 3, judul: 'Rincian Barang', sub: `${formBuat.data.items.length} baris aset` },
+                        ].map((st) => {
+                            const aktif = langkahBast === st.nomor;
+                            const selesai = langkahBast > st.nomor;
+                            return (
+                                <button
+                                    key={st.nomor}
+                                    type="button"
+                                    onClick={() => {
+                                        setValidasiLangkahError('');
+                                        setLangkahBast(st.nomor);
+                                    }}
+                                    className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-left transition ${
+                                        aktif
+                                            ? 'bg-white shadow-xs ring-1 ring-brand-500'
+                                            : 'hover:bg-white/70'
+                                    }`}
+                                >
+                                    <span
+                                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                            aktif
+                                                ? 'bg-brand-600 text-white'
+                                                : selesai
+                                                    ? 'bg-emerald-100 text-emerald-700'
+                                                    : 'bg-line/70 text-ink-600'
                                         }`}
                                     >
-                                        <p className="text-xs text-ink-900">{j.label}</p>
-                                        <p className="text-[10px] text-ink-500 mt-0.5">{j.desc}</p>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* 2. Pilih Transaksi Referensi (Opsional — hanya saat buat baru) */}
-                        {!bastDiedit && jenisPilihan !== 'manual' && (
-                            <div>
-                                <Field
-                                    label="2. Ambil Data dari Transaksi Referensi (Opsional — kosongkan jika isi manual)"
-                                    error={formBuat.errors.id_penerimaan || formBuat.errors.id_pengajuan}
-                                >
-                                    <SelectInput
-                                        value={transaksiPilihanId}
-                                        onChange={(e) => handlePilihTransaksi(e.target.value)}
-                                        className="w-full text-xs"
-                                    >
-                                        <option value="">-- Pilih Transaksi Siap BAST (atau isi manual di bawah) --</option>
-                                        {(transaksiSiapBast[jenisPilihan] || []).map((t) => (
-                                            <option key={t.id_referensi} value={t.id_referensi}>
-                                                {t.label}
-                                            </option>
-                                        ))}
-                                    </SelectInput>
-                                </Field>
-                            </div>
-                        )}
-
-                        {/* 3. Format Template, Nomor, Judul, Tanggal */}
-                        <div className="rounded-lg border border-line bg-surface/30 p-4 space-y-3">
-                            <h4 className="font-bold text-ink-800 uppercase tracking-wide text-[11px]">
-                                3. Format Dokumen, Nomor Surat, &amp; Tanggal
-                            </h4>
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                                <Field label="Format Template PDF" error={formBuat.errors.format_template}>
-                                    <SelectInput
-                                        value={formBuat.data.format_template}
-                                        onChange={(e) => formBuat.setData('format_template', e.target.value)}
-                                        className="w-full text-xs"
-                                    >
-                                        <option value="serah_terima">Format 1: BAST Serah Terima (Wadek II ↔ Pemohon)</option>
-                                        <option value="transfer_keluar">Format 2: Transfer Keluar–Masuk (FTI ↔ Luar FTI)</option>
-                                    </SelectInput>
-                                </Field>
-
-                                <Field
-                                    label="Nomor Surat BAST (opsional)"
-                                    error={formBuat.errors.nomor_bast}
-                                >
-                                    <TextInput
-                                        value={formBuat.data.nomor_bast}
-                                        onChange={(e) => formBuat.setData('nomor_bast', e.target.value)}
-                                        placeholder="Kosongkan = Otomatis (atau mis. 32/UN16.15.WDII/PL.15/2026)"
-                                        className="w-full text-xs font-mono"
-                                    />
-                                </Field>
-
-                                <Field
-                                    label="Tanggal BAST *"
-                                    wajib
-                                    error={formBuat.errors.tanggal_bast}
-                                >
-                                    <TextInput
-                                        type="date"
-                                        value={formBuat.data.tanggal_bast}
-                                        onChange={(e) => formBuat.setData('tanggal_bast', e.target.value)}
-                                        className="w-full text-xs"
-                                    />
-                                </Field>
-
-                                <Field label="Judul Dokumen BAST" error={formBuat.errors.judul_bast}>
-                                    <TextInput
-                                        value={formBuat.data.judul_bast}
-                                        onChange={(e) => formBuat.setData('judul_bast', e.target.value)}
-                                        placeholder="BERITA ACARA SERAH TERIMA (BAST)"
-                                        className="w-full text-xs"
-                                    />
-                                </Field>
-                            </div>
-                        </div>
-
-                        {/* 4. Para Pihak Fleksibel + Tombol Tukar Pihak ⇄ */}
-                        <div className="rounded-lg border border-line bg-surface/30 p-4 space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h4 className="font-bold text-ink-800 uppercase tracking-wide text-[11px]">
-                                    4. Identitas Para Pihak (Bisa Pilih Pejabat, Ketik Manual, atau Tukar Arah)
-                                </h4>
-                                <SecondaryButton
-                                    type="button"
-                                    onClick={tukarParaPihak}
-                                    className="!py-1 !px-2.5 text-[11px]"
-                                >
-                                    ⇄ Tukar Pihak Pertama &amp; Pihak Kedua
-                                </SecondaryButton>
-                            </div>
-
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                                {renderBlokPihakForm(1)}
-                                {renderBlokPihakForm(2)}
-                            </div>
-
-                            {/* Opsi Mengetahui Opsional */}
-                            <div className="pt-2 border-t border-line space-y-2">
-                                <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-ink-700">
-                                    <input
-                                        type="checkbox"
-                                        checked={Boolean(formBuat.data.tampilkan_mengetahui)}
-                                        onChange={(e) => formBuat.setData('tampilkan_mengetahui', e.target.checked)}
-                                        className="rounded border-line text-brand-600"
-                                    />
-                                    <span>
-                                        Tambahkan blok tanda tangan <strong>"Mengetahui"</strong> di bawah (opsional — tidak perlu jika Wakil Dekan II / Dekan sudah menjadi Pihak Pertama atau Pihak Kedua)
+                                        {selesai ? '✓' : st.nomor}
                                     </span>
-                                </label>
+                                    <p className={`text-xs font-semibold truncate ${aktif ? 'text-brand-700' : 'text-ink-800'}`}>
+                                        {st.judul}
+                                    </p>
+                                </button>
+                            );
+                        })}
+                    </div>
 
-                                {formBuat.data.tampilkan_mengetahui && (
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-5">
-                                        <Field label="Nama Pejabat Mengetahui">
-                                            <TextInput
-                                                value={formBuat.data.mengetahui_nama}
-                                                onChange={(e) => formBuat.setData('mengetahui_nama', e.target.value)}
-                                                className="w-full text-xs py-1"
-                                            />
+                    {validasiLangkahError && (
+                        <div className="mt-3">
+                            <Alert nada="bahaya">{validasiLangkahError}</Alert>
+                        </div>
+                    )}
+
+                    <div className="mt-4 space-y-5 max-h-[62vh] overflow-y-auto pr-1 text-xs">
+                        {/* TAHAP 1: PILIH JENIS & SUMBER TRANSAKSI BAST */}
+                        {langkahBast === 1 && (
+                            <div className="space-y-5">
+                                <div>
+                                    <label className="text-xs font-semibold uppercase tracking-wider text-ink-700 block mb-2.5">
+                                        Pilih Jenis / Skenario BAST (Preset Otomatis &amp; Dapat Diubah Bebas) *:
+                                    </label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                        {[
+                                            {
+                                                id: 'penerimaan',
+                                                label: 'Serah Terima Pengadaan',
+                                                desc: 'Wadek II → Pemohon / Kadep',
+                                                jumlah: (transaksiSiapBast.penerimaan || []).length,
+                                            },
+                                            {
+                                                id: 'hibah',
+                                                label: 'Barang Hibah Masuk',
+                                                desc: 'Pemberi Hibah → Wadek II',
+                                                jumlah: (transaksiSiapBast.hibah || []).length,
+                                            },
+                                            {
+                                                id: 'pengembalian',
+                                                label: 'Pengembalian ke Fakultas',
+                                                desc: 'Kadep / Pemohon → Wadek II',
+                                                jumlah: (transaksiSiapBast.pengembalian || []).length,
+                                            },
+                                            {
+                                                id: 'transfer_keluar',
+                                                label: 'Transfer FTI ↔ Luar FTI',
+                                                desc: 'Dekan/Wadek II ↔ Unit Luar FTI',
+                                                jumlah: (transaksiSiapBast.transfer_keluar || []).length,
+                                            },
+                                            {
+                                                id: 'mutasi',
+                                                label: 'Mutasi Internal',
+                                                desc: 'Unit/Ruang Asal → Tujuan',
+                                                jumlah: (transaksiSiapBast.mutasi || []).length,
+                                            },
+                                            {
+                                                id: 'penjualan',
+                                                label: 'Lelang Aset',
+                                                desc: 'Wadek II → Pelaksana/Pemenang',
+                                                jumlah: (transaksiSiapBast.penjualan || []).length,
+                                            },
+                                            {
+                                                id: 'manual',
+                                                label: 'BAST Kustom / Umum',
+                                                desc: 'Semua kolom bebas ketik manual',
+                                                jumlah: 0,
+                                            },
+                                        ].map((j) => (
+                                            <div
+                                                key={j.id}
+                                                onClick={() => handleGantiJenisBuat(j.id)}
+                                                className={`cursor-pointer rounded-lg border p-3 transition-all ${
+                                                    jenisPilihan === j.id
+                                                        ? 'border-brand-600 bg-brand-50/70 ring-1 ring-brand-500'
+                                                        : 'border-line bg-white hover:bg-surface/60'
+                                                }`}
+                                            >
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <p className="text-xs font-semibold text-ink-900">{j.label}</p>
+                                                    {j.jumlah > 0 && (
+                                                        <Badge nada="info">{j.jumlah} siap</Badge>
+                                                    )}
+                                                </div>
+                                                <p className="text-[11px] text-ink-500 mt-1">{j.desc}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {!bastDiedit && jenisPilihan !== 'manual' && (
+                                    <div className="rounded-lg border border-line bg-surface/30 p-4">
+                                        <Field
+                                            label="Ambil Data Otomatis dari Transaksi Referensi (Opsional — kosongkan jika ingin isi manual)"
+                                            error={formBuat.errors.id_penerimaan || formBuat.errors.id_pengajuan}
+                                        >
+                                            <SelectInput
+                                                value={transaksiPilihanId}
+                                                onChange={(e) => handlePilihTransaksi(e.target.value)}
+                                                className="w-full text-xs"
+                                            >
+                                                <option value="">-- Pilih Transaksi Siap BAST (atau kosongkan untuk isi manual) --</option>
+                                                {(transaksiSiapBast[jenisPilihan] || []).map((t) => (
+                                                    <option key={t.id_referensi} value={t.id_referensi}>
+                                                        {t.label}
+                                                    </option>
+                                                ))}
+                                            </SelectInput>
                                         </Field>
-                                        <Field label="NIP Mengetahui">
-                                            <TextInput
-                                                value={formBuat.data.mengetahui_nip}
-                                                onChange={(e) => formBuat.setData('mengetahui_nip', e.target.value)}
-                                                className="w-full text-xs py-1 font-mono"
-                                            />
-                                        </Field>
-                                        <Field label="Jabatan Mengetahui">
-                                            <TextInput
-                                                value={formBuat.data.mengetahui_jabatan}
-                                                onChange={(e) => formBuat.setData('mengetahui_jabatan', e.target.value)}
-                                                className="w-full text-xs py-1"
-                                            />
-                                        </Field>
+                                        {(transaksiSiapBast[jenisPilihan] || []).length === 0 && (
+                                            <p className="mt-2 text-[11px] text-ink-500">
+                                                Belum ada transaksi baru pada kategori ini yang belum ber-BAST. Anda tetap dapat melanjutkan untuk menyusun BAST secara manual.
+                                            </p>
+                                        )}
                                     </div>
                                 )}
                             </div>
-                        </div>
+                        )}
 
-                        {/* 5. Dasar Hukum, Keterangan, & Ketentuan */}
-                        <div className="rounded-lg border border-line bg-surface/30 p-4 space-y-3">
-                            <h4 className="font-bold text-ink-800 uppercase tracking-wide text-[11px]">
-                                5. Dasar Hukum, Keterangan, &amp; Ketentuan Tambahan
-                            </h4>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <Field label="Dasar Hukum" error={formBuat.errors.dasar_hukum}>
-                                    <TextInput
-                                        value={formBuat.data.dasar_hukum}
-                                        onChange={(e) => formBuat.setData('dasar_hukum', e.target.value)}
-                                        className="w-full text-xs"
-                                    />
-                                </Field>
-                                <Field label="Keterangan / Metode Perolehan / Catatan Singkat" error={formBuat.errors.keterangan}>
-                                    <TextInput
-                                        value={formBuat.data.keterangan}
-                                        onChange={(e) => formBuat.setData('keterangan', e.target.value)}
-                                        placeholder="Opsional..."
-                                        className="w-full text-xs"
-                                    />
-                                </Field>
+                        {/* TAHAP 2: IDENTITAS DOKUMEN, PARA PIHAK, & DASAR HUKUM */}
+                        {langkahBast === 2 && (
+                            <div className="space-y-4">
+                                {transaksiPilihanId && (
+                                    <Alert nada="sukses">
+                                        Data identitas para pihak dan rincian barang telah diisi otomatis dari transaksi referensi. Silakan periksa atau sesuaikan sebelum lanjut ke Tahap 3.
+                                    </Alert>
+                                )}
+
+                                {/* Format Template, Nomor, Judul, Tanggal */}
+                                <div className="rounded-lg border border-line bg-surface/30 p-4 space-y-3">
+                                    <h4 className="font-bold text-ink-800 uppercase tracking-wide text-[11px]">
+                                        Format Dokumen, Nomor Surat, &amp; Tanggal
+                                    </h4>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                                        <Field label="Format Template PDF" error={formBuat.errors.format_template}>
+                                            <SelectInput
+                                                value={formBuat.data.format_template}
+                                                onChange={(e) => formBuat.setData('format_template', e.target.value)}
+                                                className="w-full text-xs"
+                                            >
+                                                <option value="serah_terima">Format 1: BAST Serah Terima (Wadek II ↔ Pemohon)</option>
+                                                <option value="transfer_keluar">Format 2: Transfer Keluar–Masuk (FTI ↔ Luar FTI)</option>
+                                            </SelectInput>
+                                        </Field>
+
+                                        <Field
+                                            label="Nomor Surat BAST (opsional)"
+                                            error={formBuat.errors.nomor_bast}
+                                        >
+                                            <TextInput
+                                                value={formBuat.data.nomor_bast}
+                                                onChange={(e) => formBuat.setData('nomor_bast', e.target.value)}
+                                                placeholder="Kosongkan = Otomatis"
+                                                className="w-full text-xs font-mono"
+                                            />
+                                        </Field>
+
+                                        <Field
+                                            label="Tanggal BAST *"
+                                            wajib
+                                            error={formBuat.errors.tanggal_bast}
+                                        >
+                                            <TextInput
+                                                type="date"
+                                                value={formBuat.data.tanggal_bast}
+                                                onChange={(e) => formBuat.setData('tanggal_bast', e.target.value)}
+                                                className="w-full text-xs"
+                                            />
+                                        </Field>
+
+                                        <Field label="Judul Dokumen BAST" error={formBuat.errors.judul_bast}>
+                                            <TextInput
+                                                value={formBuat.data.judul_bast}
+                                                onChange={(e) => formBuat.setData('judul_bast', e.target.value)}
+                                                placeholder="BERITA ACARA SERAH TERIMA (BAST)"
+                                                className="w-full text-xs"
+                                            />
+                                        </Field>
+                                    </div>
+                                </div>
+
+                                {/* Para Pihak Fleksibel + Tombol Tukar Pihak ⇄ */}
+                                <div className="rounded-lg border border-line bg-surface/30 p-4 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h4 className="font-bold text-ink-800 uppercase tracking-wide text-[11px]">
+                                            Identitas Para Pihak (Bisa Pilih Pejabat, Ketik Manual, atau Tukar Arah)
+                                        </h4>
+                                        <SecondaryButton
+                                            type="button"
+                                            onClick={tukarParaPihak}
+                                            className="!py-1 !px-2.5 text-[11px]"
+                                        >
+                                            ⇄ Tukar Pihak Pertama &amp; Pihak Kedua
+                                        </SecondaryButton>
+                                    </div>
+
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                        {renderBlokPihakForm(1)}
+                                        {renderBlokPihakForm(2)}
+                                    </div>
+
+                                    {/* Opsi Mengetahui Opsional */}
+                                    <div className="pt-2 border-t border-line space-y-2">
+                                        <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-ink-700">
+                                            <input
+                                                type="checkbox"
+                                                checked={Boolean(formBuat.data.tampilkan_mengetahui)}
+                                                onChange={(e) => formBuat.setData('tampilkan_mengetahui', e.target.checked)}
+                                                className="rounded border-line text-brand-600"
+                                            />
+                                            <span>
+                                                Tambahkan blok tanda tangan <strong>"Mengetahui"</strong> di bawah (opsional)
+                                            </span>
+                                        </label>
+
+                                        {formBuat.data.tampilkan_mengetahui && (
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-5">
+                                                <Field label="Nama Pejabat Mengetahui">
+                                                    <TextInput
+                                                        value={formBuat.data.mengetahui_nama}
+                                                        onChange={(e) => formBuat.setData('mengetahui_nama', e.target.value)}
+                                                        className="w-full text-xs py-1"
+                                                    />
+                                                </Field>
+                                                <Field label="NIP Mengetahui">
+                                                    <TextInput
+                                                        value={formBuat.data.mengetahui_nip}
+                                                        onChange={(e) => formBuat.setData('mengetahui_nip', e.target.value)}
+                                                        className="w-full text-xs py-1 font-mono"
+                                                    />
+                                                </Field>
+                                                <Field label="Jabatan Mengetahui">
+                                                    <TextInput
+                                                        value={formBuat.data.mengetahui_jabatan}
+                                                        onChange={(e) => formBuat.setData('mengetahui_jabatan', e.target.value)}
+                                                        className="w-full text-xs py-1"
+                                                    />
+                                                </Field>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Dasar Hukum, Keterangan, & Ketentuan (Collapsible agar ringkas) */}
+                                <details className="rounded-lg border border-line bg-surface/30 p-4">
+                                    <summary className="cursor-pointer font-bold text-ink-800 uppercase tracking-wide text-[11px] select-none">
+                                        Dasar Hukum, Keterangan, &amp; Ketentuan Tambahan (Opsional — klik untuk ubah)
+                                    </summary>
+                                    <div className="mt-3 space-y-3">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            <Field label="Dasar Hukum" error={formBuat.errors.dasar_hukum}>
+                                                <TextInput
+                                                    value={formBuat.data.dasar_hukum}
+                                                    onChange={(e) => formBuat.setData('dasar_hukum', e.target.value)}
+                                                    className="w-full text-xs"
+                                                />
+                                            </Field>
+                                            <Field label="Keterangan / Metode Perolehan / Catatan Singkat" error={formBuat.errors.keterangan}>
+                                                <TextInput
+                                                    value={formBuat.data.keterangan}
+                                                    onChange={(e) => formBuat.setData('keterangan', e.target.value)}
+                                                    placeholder="Opsional..."
+                                                    className="w-full text-xs"
+                                                />
+                                            </Field>
+                                        </div>
+                                        <Field
+                                            label="Poin Ketentuan Khusus (opsional — tulis 1 poin per baris)"
+                                            error={formBuat.errors.ketentuan}
+                                        >
+                                            <textarea
+                                                rows={3}
+                                                value={formBuat.data.ketentuan}
+                                                onChange={(e) => formBuat.setData('ketentuan', e.target.value)}
+                                                placeholder="Kosongkan untuk ketentuan standar, atau ketik poin-poin ketentuan khusus (1 baris = 1 poin)..."
+                                                className="w-full rounded-md border-line text-xs shadow-xs focus:border-brand-500 focus:ring-brand-500"
+                                            />
+                                        </Field>
+                                    </div>
+                                </details>
                             </div>
-                            <Field
-                                label="Poin Ketentuan Khusus (opsional — tulis 1 poin per baris)"
-                                error={formBuat.errors.ketentuan}
-                            >
-                                <textarea
-                                    rows={3}
-                                    value={formBuat.data.ketentuan}
-                                    onChange={(e) => formBuat.setData('ketentuan', e.target.value)}
-                                    placeholder="Kosongkan untuk ketentuan standar, atau ketik poin-poin ketentuan khusus (1 baris = 1 poin)..."
-                                    className="w-full rounded-md border-line text-xs shadow-xs focus:border-brand-500 focus:ring-brand-500"
-                                />
-                            </Field>
-                        </div>
+                        )}
 
-                        {/* 6. Rincian Barang / BM UNAND */}
-                        <div>
-                            <div className="flex items-center justify-between mb-2">
-                                <label className="text-xs font-semibold uppercase tracking-wider text-ink-700">
-                                    6. Rincian Barang / Aset ({formBuat.data.items.length} baris) *:
-                                </label>
-                                <SecondaryButton type="button" onClick={tambahBarisItemBast} className="!py-1 !px-2.5 text-xs">
-                                    + Tambah Baris Barang
-                                </SecondaryButton>
-                            </div>
+                        {/* TAHAP 3: RINCIAN BARANG / BM UNAND & SIMPAN */}
+                        {langkahBast === 3 && (
+                            <div className="space-y-4">
+                                <div className="rounded-lg border border-line bg-surface/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                                    <div className="space-y-0.5">
+                                        <p className="text-xs font-semibold text-ink-900">
+                                            {formBuat.data.judul_bast || 'BERITA ACARA SERAH TERIMA (BAST)'}
+                                        </p>
+                                        <p className="text-[11px] text-ink-600">
+                                            {formBuat.data.pihak_pertama || '-'} → {formBuat.data.pihak_kedua || '-'} • Tanggal {formBuat.data.tanggal_bast || '-'}
+                                        </p>
+                                    </div>
+                                    <Badge nada="info">{formBuat.data.items.length} baris barang</Badge>
+                                </div>
 
-                            {formBuat.errors.items && (
-                                <p className="text-xs text-rose-600 mb-2">{formBuat.errors.items}</p>
-                            )}
+                                <div>
+                                    <div className="flex items-center justify-between mb-2">
+                                        <label className="text-xs font-semibold uppercase tracking-wider text-ink-700">
+                                            Rincian Barang / Aset ({formBuat.data.items.length} baris) *:
+                                        </label>
+                                        <SecondaryButton type="button" onClick={tambahBarisItemBast} className="!py-1 !px-2.5 text-xs">
+                                            + Tambah Baris Barang
+                                        </SecondaryButton>
+                                    </div>
 
-                            <div className="space-y-3 pb-4">
+                                    {formBuat.errors.items && (
+                                        <p className="text-xs text-rose-600 mb-2">{formBuat.errors.items}</p>
+                                    )}
+
+                                    <div className="space-y-3 pb-2">
                                 {formBuat.data.items.map((it, idx) => (
                                     <div key={idx} className="rounded border border-line bg-white p-3 space-y-2.5 shadow-xs">
                                         <div className="flex items-center justify-between">
@@ -2120,31 +2369,67 @@ export default function BastIndex({
                                         </div>
                                     </div>
                                 ))}
+                                    </div>
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
 
-                    <div className="mt-6 flex justify-end gap-3 border-t border-line pt-4">
-                        <SecondaryButton
-                            type="button"
-                            onClick={() => {
-                                setModalBuatBuka(false);
-                                setBastDiedit(null);
-                            }}
-                            disabled={formBuat.processing}
-                        >
-                            Batal
-                        </SecondaryButton>
-                        <PrimaryButton
-                            type="submit"
-                            disabled={formBuat.processing || formBuat.data.items.length === 0}
-                        >
-                            {formBuat.processing
-                                ? 'Menyimpan...'
-                                : bastDiedit
-                                    ? 'Simpan Perubahan'
-                                    : 'Simpan Draf BAST'}
-                        </PrimaryButton>
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                        <div className="flex items-center gap-2">
+                            <SecondaryButton
+                                type="button"
+                                onClick={() => {
+                                    setModalBuatBuka(false);
+                                    setBastDiedit(null);
+                                    setValidasiLangkahError('');
+                                }}
+                                disabled={formBuat.processing}
+                            >
+                                Batal
+                            </SecondaryButton>
+                            {langkahBast > 1 && (
+                                <SecondaryButton
+                                    type="button"
+                                    onClick={() => {
+                                        setValidasiLangkahError('');
+                                        setLangkahBast((prev) => Math.max(1, prev - 1));
+                                    }}
+                                    disabled={formBuat.processing}
+                                >
+                                    ← Sebelumnya
+                                </SecondaryButton>
+                            )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            {langkahBast < 3 ? (
+                                <PrimaryButton
+                                    key="btn-lanjut-bast"
+                                    type="button"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        handleLanjutLangkahBast();
+                                    }}
+                                >
+                                    {langkahBast === 1
+                                        ? 'Lanjut: Dokumen & Para Pihak →'
+                                        : 'Lanjut: Rincian Barang →'}
+                                </PrimaryButton>
+                            ) : (
+                                <PrimaryButton
+                                    key="btn-simpan-bast"
+                                    type="submit"
+                                    disabled={formBuat.processing || formBuat.data.items.length === 0}
+                                >
+                                    {formBuat.processing
+                                        ? 'Menyimpan...'
+                                        : bastDiedit
+                                            ? 'Simpan Perubahan'
+                                            : 'Simpan Draf BAST'}
+                                </PrimaryButton>
+                            )}
+                        </div>
                     </div>
                 </form>
             </Modal>

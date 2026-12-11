@@ -196,6 +196,55 @@ class PengadaanTest extends TestCase
                 'alasan' => '',
                 'items' => [],
             ])
-            ->assertSessionHasErrors(['perihal', 'sumber_dana', 'alasan', 'items']);
+            ->assertSessionHasErrors(['perihal', 'alasan', 'items']);
+    }
+
+    public function test_pemohon_dapat_menambah_vendor_baru_dan_menyimpan_vendor_pada_pengadaan(): void
+    {
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $kategori = KategoriAset::query()->create([
+            'kode_kategori' => 'KOMP-VND',
+            'nama_kategori' => 'Perangkat TI',
+            'masa_manfaat_tahun' => 4,
+        ]);
+
+        // 1. Pemohon menambahkan vendor baru lewat tombol "+ Vendor Baru" (langsung tersimpan ke DB)
+        $resVendor = $this->actingAs($pemohon)
+            ->postJson(route('referensi.vendor.cepat'), [
+                'nama_vendor' => 'PT Andalas Solusi Mandiri',
+                'kontak' => '081277778888',
+                'alamat' => 'Jl. Khatib Sulaiman No. 10, Padang',
+            ]);
+
+        $resVendor->assertCreated()
+            ->assertJsonPath('vendor.nama_vendor', 'PT Andalas Solusi Mandiri');
+
+        $idVendorBaru = $resVendor->json('vendor.id_vendor');
+        $this->assertDatabaseHas('vendor', [
+            'id_vendor' => $idVendorBaru,
+            'nama_vendor' => 'PT Andalas Solusi Mandiri',
+        ]);
+
+        // 2. Pemohon menyimpan pengajuan pengadaan dengan id_vendor tersebut
+        $this->actingAs($pemohon)
+            ->post('/pemohon/pengajuan/pengadaan', [
+                'aksi' => 'draft',
+                'perihal' => 'Pengadaan Switch Jaringan Baru',
+                'alasan' => 'Perluasan jaringan lab.',
+                'items' => [[
+                    'id_kategori' => $kategori->id_kategori,
+                    'id_vendor' => $idVendorBaru,
+                    'nama_barang' => 'Switch 24 Port Managed',
+                    'spesifikasi' => 'Gigabit PoE+',
+                    'jumlah' => 2,
+                    'harga_satuan' => 4500000,
+                ]],
+            ])
+            ->assertRedirect(route('pemohon.pengajuan'));
+
+        $this->assertDatabaseHas('item_pengadaan', [
+            'nama_barang' => 'Switch 24 Port Managed',
+            'id_vendor' => $idVendorBaru,
+        ]);
     }
 }

@@ -124,7 +124,7 @@ export default function PenerimaanIndex({
         id_kategori: daftarKategori[0]?.id_kategori ? String(daftarKategori[0].id_kategori) : '',
         nama_barang: '',
         merek_tipe: '',
-        harga_satuan: '0',
+        harga_satuan: '',
         jumlah_diterima: 1,
         spesifikasi_diterima: '',
         hasil_verifikasi: 'sesuai',
@@ -143,6 +143,7 @@ export default function PenerimaanIndex({
         bukti_nota: null,
         catatan: '',
         registrasi_aset: true,
+        sesuai_penempatan_pengajuan: true,
         id_ruangan: '',
         id_pengguna_pj: '',
         items: [],
@@ -224,17 +225,45 @@ export default function PenerimaanIndex({
         const id = e.target.value;
         const selected = daftarPengajuan.find((p) => String(p.id_pengajuan) === String(id));
 
+        const vendorUnik = [];
+        if (selected?.item_pengadaan) {
+            selected.item_pengadaan.forEach((it) => {
+                if (it.id_vendor && !vendorUnik.some((v) => String(v.id_vendor) === String(it.id_vendor))) {
+                    vendorUnik.push({
+                        id_vendor: it.id_vendor,
+                        nama_vendor: it.vendor?.nama_vendor || `Vendor #${it.id_vendor}`,
+                    });
+                }
+            });
+        }
+
+        const itemPertamaDenganVendorSisa = selected?.item_pengadaan?.find(
+            (it) => (it.sisa_jumlah ?? it.jumlah) > 0 && it.id_vendor
+        );
+        const vendorDefaultId = itemPertamaDenganVendorSisa?.id_vendor
+            ? String(itemPertamaDenganVendorSisa.id_vendor)
+            : vendorUnik[0]?.id_vendor
+              ? String(vendorUnik[0].id_vendor)
+              : '';
+
+        const isMultiVendor = vendorUnik.length > 1;
+
         const itemBaru = selected
             ? selected.item_pengadaan.map((item) => {
                   const sisa = item.sisa_jumlah ?? item.jumlah;
+                  const cocokVendor = !isMultiVendor || !vendorDefaultId || String(item.id_vendor || '') === vendorDefaultId;
+                  const aktif = sisa > 0 && cocokVendor;
                   return {
                       id_item_pengadaan: item.id_item_pengadaan,
+                      id_vendor: item.id_vendor ? String(item.id_vendor) : '',
                       nama_barang: item.nama_barang,
                       kategori_nama: item.kategori?.nama_kategori || '-',
+                      vendor_nama: item.vendor?.nama_vendor || null,
                       spesifikasi_diminta: item.spesifikasi || '-',
                       jumlah_diminta: item.jumlah,
                       sisa_jumlah: sisa,
-                      jumlah_diterima: sisa > 0 ? sisa : item.jumlah,
+                      dipilih_vendor_ini: aktif,
+                      jumlah_diterima: aktif ? sisa : 0,
                       spesifikasi_diterima: item.spesifikasi || '',
                       hasil_verifikasi: 'sesuai',
                       catatan_kekurangan: '',
@@ -245,11 +274,38 @@ export default function PenerimaanIndex({
         form.setData({
             ...form.data,
             id_pengajuan: id,
+            id_vendor: vendorDefaultId,
+            sesuai_penempatan_pengajuan: true,
             id_ruangan: selected?.id_ruangan_default ? String(selected.id_ruangan_default) : '',
             id_pengguna_pj: selected?.id_pengguna_pj_default ? String(selected.id_pengguna_pj_default) : '',
             items: itemBaru,
         });
         setFormPeringatan(null);
+    };
+
+    // Handler ganti vendor pada pengajuan multi-vendor -> otomatis centang item milik vendor tersebut
+    const handleGantiVendorPengadaan = (idVendorBaru) => {
+        const punyaMappingVendor = form.data.items.some((it) => Boolean(it.id_vendor));
+        if (form.data.jenis_penerimaan === 'pengadaan' && punyaMappingVendor && idVendorBaru) {
+            const nextItems = form.data.items.map((it) => {
+                const cocok = String(it.id_vendor || '') === String(idVendorBaru);
+                const aktif = it.sisa_jumlah > 0 && cocok;
+                return {
+                    ...it,
+                    dipilih_vendor_ini: aktif,
+                    jumlah_diterima: aktif ? it.sisa_jumlah : 0,
+                    hasil_verifikasi: 'sesuai',
+                    catatan_kekurangan: '',
+                };
+            });
+            form.setData({
+                ...form.data,
+                id_vendor: idVendorBaru,
+                items: nextItems,
+            });
+            return;
+        }
+        form.setData('id_vendor', idVendorBaru);
     };
 
     // Handler ubah field per item
@@ -260,12 +316,20 @@ export default function PenerimaanIndex({
             [field]: value,
         };
 
-        // Jika jumlah diterima kurang dari sisa atau jumlah diajukan, otomatis ubah hasil verifikasi jika masih sesuai
-        if (field === 'jumlah_diterima') {
-            const jml = parseInt(value, 10) || 0;
-            if (jml < nextItems[index].sisa_jumlah && nextItems[index].hasil_verifikasi === 'sesuai') {
-                nextItems[index].hasil_verifikasi = 'kurang';
+        if (field === 'dipilih_vendor_ini') {
+            if (!value) {
+                nextItems[index].jumlah_diterima = 0;
+                nextItems[index].hasil_verifikasi = 'sesuai';
+                nextItems[index].catatan_kekurangan = '';
+            } else {
+                const sisa = nextItems[index].sisa_jumlah ?? nextItems[index].jumlah_diminta;
+                nextItems[index].jumlah_diterima = sisa > 0 ? sisa : 1;
             }
+        }
+
+        if (field === 'jumlah_diterima' && form.data.jenis_penerimaan === 'pengadaan') {
+            const jml = parseInt(value, 10) || 0;
+            nextItems[index].dipilih_vendor_ini = jml > 0;
         }
 
         form.setData('items', nextItems);
@@ -330,17 +394,24 @@ export default function PenerimaanIndex({
                 }
             }
         } else {
-            // Cek validasi catatan kekurangan untuk pengadaan
-            for (let i = 0; i < form.data.items.length; i++) {
-                const itm = form.data.items[i];
+            const itemAktif = form.data.items.filter(
+                (itm) => itm.dipilih_vendor_ini || (parseInt(itm.jumlah_diterima, 10) || 0) > 0 || itm.hasil_verifikasi !== 'sesuai'
+            );
+
+            if (itemAktif.length === 0) {
+                setFormPeringatan('Centang minimal satu barang yang diterima dari vendor pada nota ini.');
+                return;
+            }
+
+            // Cek validasi catatan kekurangan untuk item yang dipilih pada nota vendor ini
+            for (let i = 0; i < itemAktif.length; i++) {
+                const itm = itemAktif[i];
                 const isKurang = itm.hasil_verifikasi === 'kurang';
                 const isTidakSesuai = itm.hasil_verifikasi === 'tidak_sesuai';
-                const jmlDiterima = parseInt(itm.jumlah_diterima, 10) || 0;
-                const kurangJumlah = jmlDiterima < itm.jumlah_diminta;
 
-                if ((isKurang || isTidakSesuai || kurangJumlah) && !itm.catatan_kekurangan.trim()) {
+                if ((isKurang || isTidakSesuai) && !itm.catatan_kekurangan.trim()) {
                     setFormPeringatan(
-                        `Catatan kekurangan wajib diisi untuk barang "${itm.nama_barang}" karena berstatus ${itm.hasil_verifikasi} atau jumlah diterima (${jmlDiterima}) kurang dari usulan (${itm.jumlah_diminta}).`
+                        `Catatan kekurangan wajib diisi untuk barang "${itm.nama_barang}" karena hasil verifikasi berstatus ${itm.hasil_verifikasi}.`
                     );
                     return;
                 }
@@ -487,7 +558,14 @@ export default function PenerimaanIndex({
                 const adaBast = r.berita_acara && r.berita_acara.length > 0;
                 return (
                     <a
-                        href={adaBast ? route('bast.index', { q: r.berita_acara[0].nomor_bast }) : route('bast.index')}
+                        href={
+                            adaBast
+                                ? route('bast.index', { q: r.berita_acara[0].nomor_bast })
+                                : route('bast.index', {
+                                      buat: r.jenis_penerimaan === 'hibah' ? 'hibah' : 'penerimaan',
+                                      id_penerimaan: r.id_penerimaan,
+                                  })
+                        }
                         className="inline-block hover:opacity-80"
                         title={adaBast ? 'Lihat BAST di Arsip BAST' : 'Susun BAST untuk penerimaan ini'}
                     >
@@ -573,7 +651,6 @@ export default function PenerimaanIndex({
                 {/* Kartu Form: Pencatatan & Verifikasi Barang Datang */}
                 <Card
                     judul="Pencatatan & verifikasi barang datang"
-                    deskripsi="Pilih usulan pengadaan yang telah disetujui, lalu periksa fisik barang yang diantar oleh vendor pemasok."
                 >
                     <IsiKartu>
                         <form onSubmit={handleSubmit} className="space-y-6">
@@ -588,7 +665,7 @@ export default function PenerimaanIndex({
                                 <button
                                     type="button"
                                     onClick={() => gantiJenisPenerimaan('pengadaan')}
-                                    className={`rounded-lg border p-3.5 text-left transition ${
+                                    className={`rounded-lg border px-4 py-3 text-left transition ${
                                         form.data.jenis_penerimaan === 'pengadaan'
                                             ? 'border-brand-600 bg-brand-50/60 ring-1 ring-brand-600'
                                             : 'border-line bg-white hover:bg-surface'
@@ -597,15 +674,12 @@ export default function PenerimaanIndex({
                                     <p className="text-sm font-bold text-ink-900">
                                         1. Penerimaan Pengadaan (Melalui Pengajuan)
                                     </p>
-                                    <p className="mt-0.5 text-xs text-ink-500">
-                                        Berdasarkan pengajuan pengadaan yang telah disetujui dan didisposisikan ke Operator.
-                                    </p>
                                 </button>
 
                                 <button
                                     type="button"
                                     onClick={() => gantiJenisPenerimaan('hibah')}
-                                    className={`rounded-lg border p-3.5 text-left transition ${
+                                    className={`rounded-lg border px-4 py-3 text-left transition ${
                                         form.data.jenis_penerimaan === 'hibah'
                                             ? 'border-brand-600 bg-brand-50/60 ring-1 ring-brand-600'
                                             : 'border-line bg-white hover:bg-surface'
@@ -614,17 +688,13 @@ export default function PenerimaanIndex({
                                     <p className="text-sm font-bold text-ink-900">
                                         2. Penerimaan Langsung Barang Hibah (Tanpa Pengajuan)
                                     </p>
-                                    <p className="mt-0.5 text-xs text-ink-500">
-                                        Khusus barang hibah yang dapat diterima kapan saja tanpa pengajuan terlebih dahulu, lengkap dengan BAST.
-                                    </p>
                                 </button>
                             </div>
 
-                            {/* Input Wajib Metode Perolehan Barang (Diketik Manual oleh Operator) */}
+                            {/* Input Wajib Metode Perolehan Barang */}
                             <Field
-                                label="Metode perolehan barang (wajib diketik manual)"
+                                label="Metode perolehan barang *"
                                 htmlFor="metode_perolehan"
-                                petunjuk="Ketik manual metode perolehan, misalnya: E-Purchasing, Pengadaan Langsung, Tender, Hibah Alumni FTI, Hibah Kementerian, dll."
                                 error={form.errors.metode_perolehan}
                             >
                                 <TextInput
@@ -641,9 +711,8 @@ export default function PenerimaanIndex({
                             {/* Pilihan Pengajuan (Hanya untuk mode Pengadaan) */}
                             {form.data.jenis_penerimaan === 'pengadaan' && (
                                 <Field
-                                    label="Pilih pengajuan pengadaan disetujui"
+                                    label="Pengajuan pengadaan disetujui"
                                     htmlFor="id_pengajuan"
-                                    petunjuk="Menampilkan pengajuan pengadaan yang telah disetujui dan siap dieksekusi."
                                     error={form.errors.id_pengajuan}
                                 >
                                     <SelectInput
@@ -679,7 +748,13 @@ export default function PenerimaanIndex({
                                         <div>
                                             <p className="text-xs text-ink-500">Status Saat Ini</p>
                                             <Badge nada={pengajuanTerpilih.status === 'disetujui_pimpinan' ? 'peringatan' : 'info'}>
-                                                {pengajuanTerpilih.status}
+                                                {pengajuanTerpilih.status === 'disetujui_pimpinan'
+                                                    ? 'Didisposisikan ke Operator'
+                                                    : pengajuanTerpilih.status === 'diproses'
+                                                      ? 'Sedang Diproses'
+                                                      : pengajuanTerpilih.status === 'diteruskan_kasi'
+                                                        ? 'Diteruskan Kasi Aset'
+                                                        : pengajuanTerpilih.status}
                                             </Badge>
                                         </div>
                                     </div>
@@ -690,14 +765,9 @@ export default function PenerimaanIndex({
                             {form.data.jenis_penerimaan === 'hibah' && (
                                 <div className="space-y-3 rounded-lg border border-brand-200 bg-brand-50/20 p-4">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div>
-                                            <h3 className="text-sm font-semibold text-ink-900">
-                                                Daftar rincian barang hibah diterima
-                                            </h3>
-                                            <p className="text-xs text-ink-500">
-                                                Tambahkan barang hibah yang diterima. Setelah disimpan, aset langsung teregistrasi dan dapat dibuatkan BAST.
-                                            </p>
-                                        </div>
+                                        <h3 className="text-sm font-semibold text-ink-900">
+                                            Daftar rincian barang hibah diterima
+                                        </h3>
                                         <SecondaryButton type="button" onClick={tambahBarisHibah} className="!py-1.5 !px-3 text-xs">
                                             + Tambah Barang Hibah
                                         </SecondaryButton>
@@ -774,11 +844,13 @@ export default function PenerimaanIndex({
                                                     <div className="sm:col-span-2">
                                                         <label className="block text-xs font-medium text-ink-700 mb-1">Nilai Satuan (Rp)</label>
                                                         <TextInput
-                                                            type="number"
-                                                            min="0"
-                                                            placeholder="0"
-                                                            value={item.harga_satuan || '0'}
-                                                            onChange={(e) => updateItem(idx, 'harga_satuan', e.target.value)}
+                                                            type="text"
+                                                            inputMode="numeric"
+                                                            placeholder="Contoh: 5000000"
+                                                            value={item.harga_satuan ?? ''}
+                                                            onChange={(e) =>
+                                                                updateItem(idx, 'harga_satuan', e.target.value.replace(/[^0-9]/g, ''))
+                                                            }
                                                             className="w-full text-xs"
                                                         />
                                                     </div>
@@ -803,21 +875,26 @@ export default function PenerimaanIndex({
                             {/* Tabel Pemeriksaan Item Barang Pengadaan */}
                             {form.data.jenis_penerimaan === 'pengadaan' && form.data.items.length > 0 && (
                                 <div className="space-y-3">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h3 className="text-sm font-semibold text-ink-900">
-                                            Daftar barang & verifikasi fisik
+                                            Daftar barang & verifikasi fisik (mendukung Multi-Vendor)
                                         </h3>
                                         <span className="text-xs text-ink-500">
-                                            {form.data.items.length} item pengadaan
+                                            {form.data.items.filter((i) => i.dipilih_vendor_ini).length} dari {form.data.items.length} item dicatat pada nota vendor ini
                                         </span>
                                     </div>
+
+                                    <Alert nada="info">
+                                        <strong>Penerimaan Multi-Vendor / Bertahap:</strong> Jika satu pengajuan ditangani oleh lebih dari 1 vendor, centang hanya barang (dan ubah jumlahnya bila sebagian) yang dikirim oleh vendor pada nota ini. Sisa barang yang belum diterima tetap terbuka untuk dicatat bersama vendor berikutnya.
+                                    </Alert>
 
                                     <div className="overflow-x-auto rounded-lg border border-line">
                                         <table className="min-w-full text-sm">
                                             <thead className="bg-surface text-left text-xs font-semibold text-ink-600">
                                                 <tr>
+                                                    <th className="px-3 py-3 w-10 text-center">Pilih</th>
                                                     <th className="px-4 py-3">Barang & Kategori</th>
-                                                    <th className="px-4 py-3 text-center">Diajukan</th>
+                                                    <th className="px-4 py-3 text-center">Disetujui</th>
                                                     <th className="px-4 py-3 text-center">Sisa</th>
                                                     <th className="px-4 py-3 w-32">Jml Diterima</th>
                                                     <th className="px-4 py-3 w-40">Hasil Verifikasi</th>
@@ -826,19 +903,44 @@ export default function PenerimaanIndex({
                                             </thead>
                                             <tbody className="divide-y divide-line">
                                                 {form.data.items.map((item, idx) => {
+                                                    const aktif = Boolean(item.dipilih_vendor_ini);
                                                     const isKurang = item.hasil_verifikasi === 'kurang';
                                                     const isTidakSesuai = item.hasil_verifikasi === 'tidak_sesuai';
-                                                    const butuhCatatan =
-                                                        isKurang || isTidakSesuai || parseInt(item.jumlah_diterima, 10) < item.jumlah_diminta;
+                                                    const butuhCatatan = aktif && (isKurang || isTidakSesuai);
 
                                                     return (
-                                                        <tr key={item.id_item_pengadaan} className="align-top hover:bg-surface/50">
+                                                        <tr
+                                                            key={item.id_item_pengadaan}
+                                                            className={`align-top transition ${
+                                                                aktif ? 'hover:bg-surface/50' : 'bg-surface/60 opacity-60'
+                                                            }`}
+                                                        >
+                                                            <td className="px-3 py-3 text-center">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={aktif}
+                                                                    disabled={item.sisa_jumlah <= 0}
+                                                                    onChange={(e) => updateItem(idx, 'dipilih_vendor_ini', e.target.checked)}
+                                                                    title={item.sisa_jumlah <= 0 ? 'Sudah diterima lengkap' : 'Centang jika barang ini dikirim oleh vendor pada nota ini'}
+                                                                    className="mt-1 rounded border-line text-brand-600 focus:ring-brand-600 disabled:opacity-40"
+                                                                />
+                                                            </td>
                                                             <td className="px-4 py-3">
                                                                 <p className="font-semibold text-ink-900">{item.nama_barang}</p>
                                                                 <p className="text-xs text-ink-500">{item.kategori_nama}</p>
+                                                                {item.vendor_nama && (
+                                                                    <Badge nada="info" className="mt-1">
+                                                                        Vendor: {item.vendor_nama}
+                                                                    </Badge>
+                                                                )}
                                                                 <p className="mt-1 text-xs text-ink-600 italic">
                                                                     Minta: {item.spesifikasi_diminta}
                                                                 </p>
+                                                                {item.sisa_jumlah <= 0 && (
+                                                                    <Badge nada="sukses" className="mt-1">
+                                                                        Sudah terpenuhi
+                                                                    </Badge>
+                                                                )}
                                                             </td>
                                                             <td className="px-4 py-3 text-center font-medium text-ink-800">
                                                                 {item.jumlah_diminta}
@@ -850,6 +952,8 @@ export default function PenerimaanIndex({
                                                                 <TextInput
                                                                     type="number"
                                                                     min="0"
+                                                                    max={item.sisa_jumlah > 0 ? item.sisa_jumlah : undefined}
+                                                                    disabled={item.sisa_jumlah <= 0}
                                                                     value={item.jumlah_diterima}
                                                                     onChange={(e) => updateItem(idx, 'jumlah_diterima', e.target.value)}
                                                                     className="w-full text-center text-sm font-semibold"
@@ -857,6 +961,7 @@ export default function PenerimaanIndex({
                                                             </td>
                                                             <td className="px-4 py-3">
                                                                 <SelectInput
+                                                                    disabled={!aktif}
                                                                     value={item.hasil_verifikasi}
                                                                     onChange={(e) => updateItem(idx, 'hasil_verifikasi', e.target.value)}
                                                                     className={`w-full text-xs font-medium ${
@@ -875,7 +980,8 @@ export default function PenerimaanIndex({
                                                             <td className="px-4 py-3 space-y-2">
                                                                 <TextInput
                                                                     type="text"
-                                                                    placeholder="Spesifikasi fisik barang..."
+                                                                    disabled={!aktif}
+                                                                    placeholder={aktif ? 'Spesifikasi fisik barang...' : 'Tidak dikirim pada nota ini'}
                                                                     value={item.spesifikasi_diterima}
                                                                     onChange={(e) => updateItem(idx, 'spesifikasi_diterima', e.target.value)}
                                                                     className="w-full text-xs"
@@ -883,6 +989,7 @@ export default function PenerimaanIndex({
                                                                 <div className="relative">
                                                                     <TextInput
                                                                         type="text"
+                                                                        disabled={!aktif}
                                                                         placeholder={
                                                                             butuhCatatan
                                                                                 ? 'Catatan kekurangan/alasan wajib diisi...'
@@ -912,86 +1019,90 @@ export default function PenerimaanIndex({
                                 </div>
                             )}
 
-                            {/* Metadata Pengiriman & Vendor / Pihak Pemberi Manual */}
-                            <div className="space-y-3">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                        Sumber Penyerah Barang & Dokumen Serah Terima
-                                    </span>
-                                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-brand-700">
-                                        <input
-                                            type="checkbox"
-                                            checked={tanpaVendor}
-                                            onChange={(e) => {
-                                                const checked = e.target.checked;
-                                                setTanpaVendor(checked);
-                                                if (checked) {
-                                                    form.setData('id_vendor', '');
-                                                } else {
-                                                    form.setData('pemberi_barang', '');
-                                                }
-                                            }}
-                                            className="rounded border-line text-brand-600 focus:ring-brand-600"
-                                        />
-                                        Tanpa Vendor Terdaftar (Ketik Pihak Pemberi / Hibah Manual)
-                                    </label>
-                                </div>
+                            {/* Metadata Pengiriman & Vendor / Pihak Pemberi Hibah */}
+                            {(() => {
+                                const isModePengadaan = form.data.jenis_penerimaan === 'pengadaan';
+                                const vendorDalamPengajuan = [];
+                                if (pengajuanTerpilih?.item_pengadaan) {
+                                    pengajuanTerpilih.item_pengadaan.forEach((it) => {
+                                        if (
+                                            it.id_vendor &&
+                                            !vendorDalamPengajuan.some(
+                                                (v) => String(v.id_vendor) === String(it.id_vendor)
+                                            )
+                                        ) {
+                                            vendorDalamPengajuan.push({
+                                                id_vendor: it.id_vendor,
+                                                nama_vendor: it.vendor?.nama_vendor || `Vendor #${it.id_vendor}`,
+                                            });
+                                        }
+                                    });
+                                }
+                                const opsiVendorTampil =
+                                    isModePengadaan && vendorDalamPengajuan.length > 0
+                                        ? vendorDalamPengajuan
+                                        : daftarVendor;
+                                const vendorTerkunci =
+                                    isModePengadaan &&
+                                    (!pengajuanTerpilih || vendorDalamPengajuan.length === 1);
 
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                    {tanpaVendor ? (
-                                        <Field
-                                            label="Pihak pemberi barang / pemberi hibah (manual)"
-                                            htmlFor="pemberi_barang"
-                                            error={form.errors.pemberi_barang}
-                                            petunjuk="Akan otomatis menjadi Pihak Pertama pada BAST (tetap bisa diedit)."
-                                        >
-                                            <TextInput
-                                                id="pemberi_barang"
-                                                type="text"
-                                                placeholder="Contoh: Ikatan Alumni FTI Unand / Kementerian Komdigi"
-                                                value={form.data.pemberi_barang}
-                                                onChange={(e) => form.setData('pemberi_barang', e.target.value)}
-                                                className="w-full"
-                                            />
-                                        </Field>
-                                    ) : (
-                                        <Field
-                                            label="Vendor pemasok"
-                                            htmlFor="id_vendor"
-                                            error={form.errors.id_vendor}
-                                            petunjuk={
-                                                <span>
-                                                    Vendor belum terdaftar?{' '}
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            kartuVendorRef.current?.scrollIntoView({
-                                                                behavior: 'smooth',
-                                                                block: 'center',
-                                                            })
-                                                        }
-                                                        className="font-semibold text-brand-700 hover:underline"
-                                                    >
-                                                        + Tambah vendor di bawah
-                                                    </button>
+                                return (
+                                    <div className="space-y-3">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+                                                Sumber Penyerah Barang & Dokumen Serah Terima
+                                            </span>
+                                            {isModePengadaan && (
+                                                <span className="text-[11px] text-ink-500">
+                                                    {vendorDalamPengajuan.length > 1
+                                                        ? `Multi-vendor (${vendorDalamPengajuan.length} vendor pada pengajuan ini)`
+                                                        : 'Vendor mengikuti data pengajuan pengadaan'}
                                                 </span>
-                                            }
-                                        >
-                                            <SelectInput
-                                                id="id_vendor"
-                                                value={form.data.id_vendor}
-                                                onChange={(e) => form.setData('id_vendor', e.target.value)}
-                                                className="w-full"
-                                            >
-                                                <option value="">-- Pilih vendor pemasok --</option>
-                                                {daftarVendor.map((v) => (
-                                                    <option key={v.id_vendor} value={v.id_vendor}>
-                                                        {v.nama_vendor}
-                                                    </option>
-                                                ))}
-                                            </SelectInput>
-                                        </Field>
-                                    )}
+                                            )}
+                                        </div>
+
+                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                            {!isModePengadaan ? (
+                                                <Field
+                                                    label="Pihak pemberi hibah"
+                                                    htmlFor="pemberi_barang"
+                                                    error={form.errors.pemberi_barang}
+                                                >
+                                                    <TextInput
+                                                        id="pemberi_barang"
+                                                        type="text"
+                                                        placeholder="Contoh: Ikatan Alumni FTI Unand / Kementerian Komdigi"
+                                                        value={form.data.pemberi_barang}
+                                                        onChange={(e) => form.setData('pemberi_barang', e.target.value)}
+                                                        className="w-full"
+                                                    />
+                                                </Field>
+                                            ) : (
+                                                <Field
+                                                    label="Vendor pemasok"
+                                                    htmlFor="id_vendor"
+                                                    error={form.errors.id_vendor}
+                                                >
+                                                    <SelectInput
+                                                        id="id_vendor"
+                                                        disabled={vendorTerkunci}
+                                                        value={form.data.id_vendor}
+                                                        onChange={(e) => handleGantiVendorPengadaan(e.target.value)}
+                                                        className="w-full"
+                                                    >
+                                                        <option value="">
+                                                            {!pengajuanTerpilih
+                                                                ? '-- Pilih pengajuan terlebih dahulu --'
+                                                                : '-- Pilih vendor pemasok --'}
+                                                        </option>
+                                                        {opsiVendorTampil.map((v) => (
+                                                            <option key={v.id_vendor} value={v.id_vendor}>
+                                                                {v.nama_vendor}
+                                                            </option>
+                                                        ))}
+                                                    </SelectInput>
+                                                </Field>
+                                            )}
 
                                     <Field
                                         label={form.data.jenis_penerimaan === 'hibah' ? 'Nomor surat hibah / tanda terima' : 'Nomor nota / surat jalan'}
@@ -1025,9 +1136,9 @@ export default function PenerimaanIndex({
 
                                 {form.data.jenis_penerimaan === 'pengadaan' && (
                                     <Field
-                                        label="Unggah Bukti Nota / Surat Jalan (opsional)"
+                                        label="Bukti Nota / Surat Jalan (opsional)"
                                         htmlFor="bukti_nota"
-                                        petunjuk="Format PDF, JPG, atau PNG (maksimal 5 MB). Opsional sebagai bukti fisik nota atau surat jalan penerimaan pengadaan."
+                                        petunjuk="PDF, JPG, atau PNG (maks. 5 MB)"
                                         error={form.errors.bukti_nota}
                                     >
                                         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -1065,7 +1176,9 @@ export default function PenerimaanIndex({
                                         )}
                                     </Field>
                                 )}
-                            </div>
+                                    </div>
+                                );
+                            })()}
 
                             {/* Catatan Umum */}
                             <Field
@@ -1099,9 +1212,38 @@ export default function PenerimaanIndex({
 
                                 {form.data.registrasi_aset && (
                                     <div className="space-y-3 pt-2 border-t border-line/70">
-                                        {pengajuanTerpilih && (
+                                        {form.data.jenis_penerimaan === 'pengadaan' && (
+                                            <label className="flex items-center gap-2 cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={form.data.sesuai_penempatan_pengajuan}
+                                                    onChange={(e) => {
+                                                        const aktif = e.target.checked;
+                                                        if (aktif && pengajuanTerpilih) {
+                                                            form.setData({
+                                                                ...form.data,
+                                                                sesuai_penempatan_pengajuan: true,
+                                                                id_ruangan: pengajuanTerpilih.id_ruangan_default
+                                                                    ? String(pengajuanTerpilih.id_ruangan_default)
+                                                                    : '',
+                                                                id_pengguna_pj: pengajuanTerpilih.id_pengguna_pj_default
+                                                                    ? String(pengajuanTerpilih.id_pengguna_pj_default)
+                                                                    : '',
+                                                            });
+                                                        } else {
+                                                            form.setData('sesuai_penempatan_pengajuan', aktif);
+                                                        }
+                                                    }}
+                                                    className="rounded border-line text-brand-600 focus:ring-brand-600"
+                                                />
+                                                <span className="text-xs font-medium text-ink-800">
+                                                    Sesuaikan ruangan & penanggung jawab dengan data pengajuan
+                                                </span>
+                                            </label>
+                                        )}
+                                        {pengajuanTerpilih && form.data.sesuai_penempatan_pengajuan ? (
                                             <div className="rounded-lg border border-brand-200 bg-brand-50/70 px-3.5 py-2.5 text-xs text-brand-900">
-                                                <strong>Otomatis Sesuai Data Pengajuan:</strong> Ruangan penempatan (
+                                                <strong>Rencana Penempatan (Aktif Setelah BAST):</strong> Mengikuti data pengajuan — Ruangan (
                                                 <span className="font-semibold">
                                                     {pengajuanTerpilih.lokasi_default_label || 'Sesuai Unit Pengusul'}
                                                 </span>
@@ -1109,18 +1251,25 @@ export default function PenerimaanIndex({
                                                 <span className="font-semibold">
                                                     {pengajuanTerpilih.nama_pj_default || pengajuanTerpilih.pemohon?.nama_lengkap}
                                                 </span>
-                                                ) telah diisi otomatis mengikuti informasi pada pengajuan. Anda tetap dapat menyesuaikannya bila diperlukan.
+                                                ). Akan otomatis ditetapkan ke Master Aset setelah BAST dibuat.
+                                            </div>
+                                        ) : (
+                                            <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+                                                <strong>Menunggu BAST:</strong> Rencana ruangan dan penanggung jawab yang Anda pilih akan disimpan terlebih dahulu dan otomatis diterapkan ke Master Aset setelah BAST dibuat.
                                             </div>
                                         )}
                                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         <Field
-                                            label="Ruangan penempatan awal (sesuai pengajuan)"
+                                            label="Ruangan penempatan awal (opsional)"
                                             htmlFor="id_ruangan"
-                                            petunjuk="Otomatis terisi sesuai lokasi tujuan pada pengajuan."
                                             error={form.errors.id_ruangan}
                                         >
                                             <SelectInput
                                                 id="id_ruangan"
+                                                disabled={
+                                                    form.data.jenis_penerimaan === 'pengadaan' &&
+                                                    form.data.sesuai_penempatan_pengajuan
+                                                }
                                                 value={form.data.id_ruangan}
                                                 onChange={(e) => form.setData('id_ruangan', e.target.value)}
                                                 className="w-full"
@@ -1135,13 +1284,16 @@ export default function PenerimaanIndex({
                                         </Field>
 
                                         <Field
-                                            label="Penanggung jawab awal (sesuai pengajuan)"
+                                            label="Penanggung jawab awal"
                                             htmlFor="id_pengguna_pj"
-                                            petunjuk="Otomatis terisi sesuai pengusul / Kepala Unit pada pengajuan."
                                             error={form.errors.id_pengguna_pj}
                                         >
                                             <SelectInput
                                                 id="id_pengguna_pj"
+                                                disabled={
+                                                    form.data.jenis_penerimaan === 'pengadaan' &&
+                                                    form.data.sesuai_penempatan_pengajuan
+                                                }
                                                 value={form.data.id_pengguna_pj}
                                                 onChange={(e) => form.setData('id_pengguna_pj', e.target.value)}
                                                 className="w-full"
@@ -1172,7 +1324,6 @@ export default function PenerimaanIndex({
                 {/* Kartu Tabel: Riwayat Verifikasi Penerimaan */}
                 <Card
                     judul="Riwayat verifikasi penerimaan"
-                    deskripsi="Daftar penerimaan fisik barang dari vendor dan status pemeriksaan oleh Operator Aset."
                 >
                     <IsiKartu className="space-y-4">
                         {/* Filter Toolbar */}
@@ -1229,7 +1380,6 @@ export default function PenerimaanIndex({
                 <div ref={kartuVendorRef}>
                     <Card
                         judul="Referensi vendor & pemasok pengadaan"
-                        deskripsi="Kelola daftar mitra rekanan penyedia barang yang dipilih saat verifikasi penerimaan aset baru."
                     >
                         <IsiKartu className="border-b border-line">
                             <form onSubmit={simpanVendor} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">
@@ -1541,7 +1691,7 @@ export default function PenerimaanIndex({
             <ConfirmDialog
                 show={konfirmasiSimpanBuka}
                 judul="Simpan verifikasi penerimaan & registrasi aset?"
-                pesan="Data kedatangan barang dari vendor akan dicatat dan unit yang sesuai akan otomatis teregistrasi ke dalam Master Aset FTI."
+                pesan="Data kedatangan barang akan dicatat dan unit yang sesuai akan teregistrasi di Master Aset. Lokasi ruangan & penanggung jawab akan aktif otomatis setelah BAST dibuat."
                 rincian={
                     pengajuanTerpilih ? (
                         <div className="space-y-1">

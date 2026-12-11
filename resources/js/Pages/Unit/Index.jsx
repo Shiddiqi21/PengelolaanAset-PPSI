@@ -253,7 +253,6 @@ export default function Index({ daftarUnit, daftarSubUnit = [] }) {
             <div className="space-y-6">
                 <Card
                     judul="Daftar unit & departemen"
-                    deskripsi="Unit organisasi tingkat fakultas atau departemen/jurusan di lingkungan FTI Universitas Andalas."
                 >
                     <IsiKartu className="border-b border-line">
                         <form onSubmit={simpanUnit} className="flex flex-wrap items-start gap-3">
@@ -321,7 +320,6 @@ export default function Index({ daftarUnit, daftarSubUnit = [] }) {
 
                 <Card
                     judul="Daftar sub unit & laboratorium"
-                    deskripsi="Bagian, laboratorium, atau tata usaha di bawah masing-masing unit / departemen."
                 >
                     <IsiKartu className="border-b border-line">
                         <form onSubmit={simpanSubUnit} className="flex flex-wrap items-start gap-3">

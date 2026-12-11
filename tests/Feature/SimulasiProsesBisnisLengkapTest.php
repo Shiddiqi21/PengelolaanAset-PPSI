@@ -59,15 +59,15 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
         $this->seed(PeranDanAdminSeeder::class);
         $this->seed(ReferensiSeeder::class);
 
-        $this->operator = User::where('username', 'admin')->firstOrFail();
+        $this->operator = User::where('username', 'operator')->firstOrFail();
         $this->kasiAset = User::where('username', 'kasiaset')->firstOrFail();
-        $this->dekan = User::where('username', 'pimpinan')->firstOrFail();
-        $this->wadek2 = User::where('username', 'husnilkamil')->firstOrFail();
-        $this->kepalaKantor = User::where('username', 'kepala')->firstOrFail();
-        $this->kadepSI = User::where('username', 'pemohon')->firstOrFail();
-        $this->kadepTK = User::where('username', 'tatierlina')->firstOrFail();
-        $this->pegawaiTK = User::where('username', 'pegawai')->firstOrFail();
-        $this->pegawaiSI = User::where('username', 'suryaafnarius')->firstOrFail();
+        $this->dekan = User::where('username', 'dekan')->firstOrFail();
+        $this->wadek2 = User::where('username', 'wadek')->firstOrFail();
+        $this->kepalaKantor = User::where('username', 'kepalakantor')->firstOrFail();
+        $this->kadepSI = User::where('username', 'kadep_si')->firstOrFail();
+        $this->kadepTK = User::where('username', 'kadep_tk')->firstOrFail();
+        $this->pegawaiTK = User::where('username', 'pegawai_tk')->firstOrFail();
+        $this->pegawaiSI = User::where('username', 'pegawai_si')->firstOrFail();
         $this->teknisi = User::where('username', 'teknisi')->firstOrFail();
 
         $this->katKmp = KategoriAset::where('kode_kategori', 'KMP')->firstOrFail();
@@ -224,8 +224,8 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
         $penerimaan = PenerimaanAset::where('nomor_nota', 'NOTA-SIM-001')->firstOrFail();
         $asetBaru = Aset::where('nama_barang', 'Laptop ThinkPad X1 Carbon')->firstOrFail();
         $this->assertSame('aktif', $asetBaru->status_aset);
-        $this->assertSame($this->ruangBergerak->id_ruangan, $asetBaru->penempatanAktif->id_ruangan);
-        $this->assertSame($this->pegawaiTK->id_pengguna, $asetBaru->penempatanAktif->id_pengguna_pj);
+        // Sebelum BAST dibuat, penempatan (ruangan & PJ) belum aktif di Master Aset
+        $this->assertNull($asetBaru->penempatanAktif);
 
         // Kasi Aset memverifikasi monitoring penerimaan
         $this->actingAs($this->kasiAset)
@@ -261,6 +261,12 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
             ->assertRedirect(route('bast.index'));
 
         $bast = BeritaAcara::latest('id_bast')->firstOrFail();
+
+        // Setelah BAST dibuat, lokasi & PJ pengusul asli (Pegawai TK) otomatis ditetapkan
+        $asetBaru->refresh();
+        $this->assertNotNull($asetBaru->penempatanAktif);
+        $this->assertSame($this->ruangBergerak->id_ruangan, $asetBaru->penempatanAktif->id_ruangan);
+        $this->assertSame($this->pegawaiTK->id_pengguna, $asetBaru->penempatanAktif->id_pengguna_pj);
 
         // Cetak PDF BAST
         $this->actingAs($this->operator)
@@ -311,7 +317,7 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
                     'hasil_verifikasi' => 'sesuai',
                 ]],
             ])
-            ->assertRedirect(route('penerimaan.index'));
+            ->assertRedirect();
 
         $hibah = PenerimaanAset::where('nomor_nota', 'HIBAH-SIM-2026')->firstOrFail();
         $this->assertSame('hibah', $hibah->jenis_penerimaan);
@@ -755,7 +761,7 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
                 'nama_lengkap' => 'Dr. Simulasi Baru, M.T.',
                 'username' => 'simulasibaru',
                 'email' => 'simulasibaru@fti.unand.ac.id',
-                'nip' => '199001012020011001',
+                'nip' => '199009092020091099',
                 'id_peran' => $peranPegawai->id_peran,
                 'peran' => [$peranPegawai->id_peran],
                 'id_unit' => $unitSI->id_unit,

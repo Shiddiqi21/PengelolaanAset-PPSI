@@ -254,7 +254,6 @@ export default function Edit({
                     {/* Kartu 1: Aset Asal */}
                     <Card
                         judul="1. Aset asal & identitas usulan"
-                        deskripsi="Perbarui perihal, jenis mutasi, serta aset yang ingin dipindahkan."
                     >
                         <IsiKartu className="space-y-4">
                             <Field
@@ -405,7 +404,6 @@ export default function Edit({
                     {/* Kartu 2: Tujuan & Alasan */}
                     <Card
                         judul="2. Tujuan dan alasan pemindahan"
-                        deskripsi="Perbarui ruangan tujuan, penanggung jawab baru, serta alasan usulan."
                     >
                         <IsiKartu className="space-y-4">
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -466,7 +464,6 @@ export default function Edit({
                     {/* Kartu 3: Dokumen Lampiran */}
                     <Card
                         judul="3. Dokumen persetujuan penerima / pendukung"
-                        deskripsi="Periksa dokumen yang sudah diunggah atau tambahkan berkas baru."
                     >
                         <IsiKartu className="space-y-4">
                             {/* Berkas Tersimpan */}

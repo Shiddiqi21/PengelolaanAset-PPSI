@@ -9,6 +9,7 @@ use App\Models\KategoriAset;
 use App\Models\Pengajuan;
 use App\Models\RiwayatStatusPengajuan;
 use App\Models\Ruangan;
+use App\Models\Vendor;
 use App\Services\PengajuanStatusService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,11 @@ class PengadaanController extends Controller
             ->orderBy('nomor_ruangan')
             ->get();
 
+        $daftarVendor = Vendor::query()
+            ->select(['id_vendor', 'nama_vendor', 'kontak'])
+            ->orderBy('nama_vendor')
+            ->get();
+
         return Inertia::render('Pengadaan/Create', [
             'pemohon' => [
                 'id_pengguna' => $user->id_pengguna,
@@ -53,6 +59,7 @@ class PengadaanController extends Controller
             ],
             'kategoriAset' => $kategoriAset,
             'ruangan' => $ruangan,
+            'daftarVendor' => $daftarVendor,
         ]);
     }
 
@@ -75,8 +82,11 @@ class PengadaanController extends Controller
             $keteranganParts = [
                 "Perihal: {$request->input('perihal')}",
                 "Unit Pengusul: {$unitPengusul}",
-                "Sumber Dana: {$request->input('sumber_dana')}",
             ];
+
+            if ($request->filled('sumber_dana')) {
+                $keteranganParts[] = "Sumber Dana: {$request->input('sumber_dana')}";
+            }
 
             if ($request->filled('id_ruangan')) {
                 $ruangan = Ruangan::find($request->input('id_ruangan'));
@@ -107,6 +117,7 @@ class PengadaanController extends Controller
                 ItemPengadaan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_kategori' => $item['id_kategori'],
+                    'id_vendor' => ! empty($item['id_vendor']) ? (int) $item['id_vendor'] : null,
                     'nama_barang' => $item['nama_barang'],
                     'spesifikasi' => $item['spesifikasi'],
                     'jumlah' => $jumlah,
@@ -217,7 +228,7 @@ class PengadaanController extends Controller
             $sumberDana = trim($m[1]);
         }
         $idRuangan = null;
-        if (preg_match('/^Lokasi Penempatan:\s*([^\s-]+)/m', $pengajuan->keterangan, $m)) {
+        if (preg_match('/^Lokasi Penempatan:\s*(.+?)\s+-\s+/m', $pengajuan->keterangan, $m)) {
             $nomorRuangan = trim($m[1]);
             $r = Ruangan::where('nomor_ruangan', $nomorRuangan)->first();
             if ($r) {
@@ -290,6 +301,7 @@ class PengadaanController extends Controller
                     return [
                         'id_item_pengadaan' => $it->id_item_pengadaan,
                         'id_kategori' => $it->id_kategori,
+                        'id_vendor' => $it->id_vendor ? (string) $it->id_vendor : '',
                         'nama_barang' => $it->nama_barang,
                         'spesifikasi' => $it->spesifikasi,
                         'jumlah' => $jumlah,
@@ -305,6 +317,10 @@ class PengadaanController extends Controller
             ],
             'kategoriAset' => $kategoriAset,
             'ruangan' => $ruangan,
+            'daftarVendor' => Vendor::query()
+                ->select(['id_vendor', 'nama_vendor', 'kontak'])
+                ->orderBy('nama_vendor')
+                ->get(),
         ]);
     }
 
@@ -354,7 +370,9 @@ class PengadaanController extends Controller
                 $keteranganParts[] = 'Pengusul Awal (Pegawai/Dosen): ' . trim($mPengusul[1]);
             }
 
-            $keteranganParts[] = "Sumber Dana: {$request->input('sumber_dana')}";
+            if ($request->filled('sumber_dana')) {
+                $keteranganParts[] = "Sumber Dana: {$request->input('sumber_dana')}";
+            }
 
             if ($request->filled('id_ruangan')) {
                 $ruangan = Ruangan::find($request->input('id_ruangan'));
@@ -388,6 +406,7 @@ class PengadaanController extends Controller
                 ItemPengadaan::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_kategori' => $item['id_kategori'],
+                    'id_vendor' => ! empty($item['id_vendor']) ? (int) $item['id_vendor'] : null,
                     'nama_barang' => $item['nama_barang'],
                     'spesifikasi' => $item['spesifikasi'],
                     'jumlah' => $jumlah,

@@ -158,7 +158,7 @@ class PeranGandaTest extends TestCase
     {
         $operator = $this->akun(PeranNama::OPERATOR);
         $pegawai = $this->peran(PeranNama::PEGAWAI);
-        $lain = $this->akun(PeranNama::PIMPINAN, [PeranNama::OPERATOR]);
+        $lain = $this->akun(PeranNama::PEMOHON, [PeranNama::OPERATOR]);
 
         $this->assertFalse($lain->adalahOperatorAktifTerakhir());
 

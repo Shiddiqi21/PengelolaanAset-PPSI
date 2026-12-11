@@ -1,9 +1,12 @@
+import DangerButton from '@/Components/DangerButton';
+import Modal from '@/Components/Modal';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Badge from '@/Components/ui/Badge';
 import Card from '@/Components/ui/Card';
 import ConfirmDialog from '@/Components/ui/ConfirmDialog';
 import DataTable from '@/Components/ui/DataTable';
 import EmptyState from '@/Components/ui/EmptyState';
+import Field from '@/Components/ui/Field';
 import PageHeader from '@/Components/ui/PageHeader';
 import Pagination from '@/Components/ui/Pagination';
 import SearchInput from '@/Components/ui/SearchInput';
@@ -14,14 +17,37 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import Tabs from './Tabs';
 
-export default function Index({ pengguna, filter, opsiPeran }) {
+export default function Index({ pengguna, filter, opsiPeran, calonPengganti = [] }) {
     const { auth } = usePage().props;
     const [q, setQ] = useState(filter.q);
     const [peran, setPeran] = useState(filter.peran);
     const [status, setStatus] = useState(filter.status);
     const [target, setTarget] = useState(null);
+    const [idPengganti, setIdPengganti] = useState('');
+    const [errorPengganti, setErrorPengganti] = useState('');
     const [memproses, setMemproses] = useState(false);
     const pertamaKali = useRef(true);
+
+    const wajibPilihPengganti = Boolean(
+        target?.is_aktif && (target?.jabatan_kritis_terakhir?.length ?? 0) > 0
+    );
+
+    const daftarCalon = target
+        ? calonPengganti.filter((u) => u.id_pengguna !== target.id_pengguna)
+        : [];
+
+    const bukaTarget = (akun) => {
+        setTarget(akun);
+        setIdPengganti('');
+        setErrorPengganti('');
+    };
+
+    const tutupModal = () => {
+        if (memproses) return;
+        setTarget(null);
+        setIdPengganti('');
+        setErrorPengganti('');
+    };
 
     const adaFilter = q !== '' || peran !== '' || status !== '';
 
@@ -61,16 +87,30 @@ export default function Index({ pengguna, filter, opsiPeran }) {
     };
 
     const ubahStatus = () => {
+        if (!target) return;
+
+        if (wajibPilihPengganti && !idPengganti) {
+            setErrorPengganti('Pilih pejabat pengganti terlebih dahulu sebelum menonaktifkan akun ini.');
+            return;
+        }
+
         setMemproses(true);
+        setErrorPengganti('');
 
         router.patch(
             route('pengguna.status', target.id_pengguna),
-            {},
+            wajibPilihPengganti ? { id_pengganti: idPengganti } : {},
             {
                 preserveScroll: true,
+                onSuccess: () => {
+                    setTarget(null);
+                    setIdPengganti('');
+                },
+                onError: (errors) => {
+                    setErrorPengganti(errors.id_pengganti || errors.status || 'Gagal memproses perubahan status akun.');
+                },
                 onFinish: () => {
                     setMemproses(false);
-                    setTarget(null);
                 },
             }
         );
@@ -123,7 +163,7 @@ export default function Index({ pengguna, filter, opsiPeran }) {
                     {b.id_pengguna !== auth.user.id_pengguna && (
                         <button
                             type="button"
-                            onClick={() => setTarget(b)}
+                            onClick={() => bukaTarget(b)}
                             className={b.is_aktif ? 'text-bahaya-600 hover:underline' : 'text-brand-600 hover:underline'}
                         >
                             {b.is_aktif ? 'Nonaktifkan' : 'Aktifkan'}
@@ -223,7 +263,7 @@ export default function Index({ pengguna, filter, opsiPeran }) {
             </Card>
 
             <ConfirmDialog
-                show={target !== null}
+                show={target !== null && !wajibPilihPengganti}
                 judul={target?.is_aktif ? 'Nonaktifkan akun ini?' : 'Aktifkan akun ini?'}
                 pesan={
                     target?.is_aktif
@@ -234,8 +274,75 @@ export default function Index({ pengguna, filter, opsiPeran }) {
                 nada={target?.is_aktif ? 'bahaya' : 'normal'}
                 memproses={memproses}
                 onKonfirmasi={ubahStatus}
-                onTutup={() => setTarget(null)}
+                onTutup={tutupModal}
             />
+
+            <Modal show={target !== null && wajibPilihPengganti} maxWidth="lg" onClose={tutupModal}>
+                <div className="p-6 space-y-5">
+                    <div className="space-y-1.5">
+                        <h3 className="text-lg font-bold text-ink-900">
+                            Pilih Pejabat Pengganti Wajib
+                        </h3>
+                        <p className="text-sm text-ink-600">
+                            Akun <span className="font-semibold text-ink-900">{target?.nama_lengkap}</span> adalah satu-satunya pemegang aktif jabatan{' '}
+                            <span className="font-semibold text-bahaya-700">
+                                {(target?.jabatan_kritis_terakhir || []).join(', ')}
+                            </span>
+                            . Pilih akun aktif sebagai pengganti agar alur persetujuan dan penandatangan dokumen resmi (BAST, DIR, Laporan) tetap berjalan.
+                        </p>
+                    </div>
+
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+                        Setelah dikonfirmasi, jabatan tersebut otomatis dialihkan ke pejabat pengganti, akun{' '}
+                        <span className="font-semibold">{target?.nama_lengkap}</span> dinonaktifkan, dan seluruh dokumen baru langsung menggunakan nama &amp; NIP pejabat baru.
+                    </div>
+
+                    <Field
+                        label="Pejabat Pengganti"
+                        htmlFor="id_pengganti"
+                        wajib
+                        error={errorPengganti}
+                    >
+                        <SelectInput
+                            id="id_pengganti"
+                            value={idPengganti}
+                            onChange={(e) => {
+                                setIdPengganti(e.target.value);
+                                setErrorPengganti('');
+                            }}
+                            className="w-full"
+                        >
+                            <option value="">-- Pilih pengguna aktif sebagai pengganti --</option>
+                            {daftarCalon.map((u) => (
+                                <option key={u.id_pengguna} value={u.id_pengguna}>
+                                    {u.nama_lengkap} ({u.username}){u.unit ? ` — ${u.unit}` : ''}
+                                </option>
+                            ))}
+                        </SelectInput>
+                    </Field>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                        <Link
+                            href={route('pengguna.create')}
+                            className="text-xs font-semibold text-brand-600 hover:underline"
+                        >
+                            + Buat akun pejabat baru terlebih dahulu
+                        </Link>
+                        <div className="flex items-center gap-2">
+                            <SecondaryButton type="button" onClick={tutupModal} disabled={memproses}>
+                                Batal
+                            </SecondaryButton>
+                            <DangerButton
+                                type="button"
+                                onClick={ubahStatus}
+                                disabled={!idPengganti || memproses}
+                            >
+                                {memproses ? 'Memproses...' : 'Alihkan Jabatan & Nonaktifkan'}
+                            </DangerButton>
+                        </div>
+                    </div>
+                </div>
+            </Modal>
         </AuthenticatedLayout>
     );
 }

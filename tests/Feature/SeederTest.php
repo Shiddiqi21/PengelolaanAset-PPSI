@@ -19,25 +19,25 @@ class SeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(8, Peran::count());
-        $this->assertSame(49, User::count());
-        $this->assertTrue(User::where('username', 'admin')->first()->isOperator());
-        $this->assertSame('Riki Basra, A.Md', User::where('username', 'admin')->first()->nama_lengkap);
+        $this->assertSame(12, User::count());
+        $this->assertTrue(User::where('username', 'operator')->first()->isOperator());
+        $this->assertSame('Operator Aset', User::where('username', 'operator')->first()->nama_lengkap);
         $this->assertTrue(User::where('username', 'kasiaset')->first()->isKasiAset());
-        $this->assertSame('Widya Astuti, SE., M.Si', User::where('username', 'kasiaset')->first()->nama_lengkap);
-        $this->assertSame('198404202010122004', User::where('username', 'kasiaset')->first()->nip);
-        $this->assertTrue(User::where('username', 'pimpinan')->first()->isDekan());
-        $this->assertSame('Prof. Dr. Lusi Susanti, S.T., M.Eng.', User::where('username', 'pimpinan')->first()->nama_lengkap);
-        $this->assertTrue(User::where('username', 'husnilkamil')->first()->isWadek2());
-        $this->assertSame('Husnil Kamil, M.T.', User::where('username', 'husnilkamil')->first()->nama_lengkap);
-        $this->assertSame('Khairisman Fedra, S.Pt', User::where('username', 'kepala')->first()->nama_lengkap);
-        $this->assertSame('Ricky Akbar', User::where('username', 'pemohon')->first()->nama_lengkap);
-        $this->assertSame('Dr. Eng. Tati Erlina', User::where('username', 'tatierlina')->first()->nama_lengkap);
-        $this->assertSame('Dr. Wahyudi, S.T., M.T.', User::where('username', 'wahyudi')->first()->nama_lengkap);
+        $this->assertSame('Kasi Aset', User::where('username', 'kasiaset')->first()->nama_lengkap);
+        $this->assertTrue(User::where('username', 'dekan')->first()->isDekan());
+        $this->assertSame('Dekan', User::where('username', 'dekan')->first()->nama_lengkap);
+        $this->assertTrue(User::where('username', 'wadek')->first()->isWadek2());
+        $this->assertSame('Wakil Dekan II', User::where('username', 'wadek')->first()->nama_lengkap);
+        $this->assertSame('Kepala Kantor', User::where('username', 'kepalakantor')->first()->nama_lengkap);
+        $this->assertSame('Kepala Departemen SI', User::where('username', 'kadep_si')->first()->nama_lengkap);
+        $this->assertSame('Kepala Departemen TK', User::where('username', 'kadep_tk')->first()->nama_lengkap);
+        $this->assertSame('Kepala Departemen IF', User::where('username', 'kadep_if')->first()->nama_lengkap);
+        $this->assertTrue(\Hash::check('password123', User::where('username', 'operator')->first()->password_hash));
 
-        // Akun Kepala Unit ('pemohon' / Ricky Akbar) cukup berperan tunggal Kepala Unit (menu aset pribadi sudah tersedia untuk semua peran).
+        // Akun Kepala Unit ('kadep_si') berperan tunggal Kepala Unit (menu aset pribadi sudah tersedia untuk semua peran).
         $this->assertSame(
             ['Kepala Unit'],
-            User::where('username', 'pemohon')->first()->namaSemuaPeran()
+            User::where('username', 'kadep_si')->first()->namaSemuaPeran()
         );
     }
 

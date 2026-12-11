@@ -178,7 +178,9 @@ export default function TugasIndex({
                         )}
                     </div>
                     <p className="mt-0.5 font-medium text-ink-900">{b.nama_barang}</p>
-                    <p className="text-xs text-ink-500 font-mono">{b.kode_aset} · {b.merek_tipe}</p>
+                    <p className="text-xs text-ink-500 font-mono">
+                        {b.kode_aset}{b.merek_tipe && b.merek_tipe !== '-' ? ` · ${b.merek_tipe}` : ''}
+                    </p>
                 </div>
             ),
         },
@@ -240,7 +242,9 @@ export default function TugasIndex({
             render: (b) => (
                 <div>
                     <p className="font-semibold text-ink-900">{b.nama_barang}</p>
-                    <p className="text-xs text-ink-500 font-mono">{b.kode_aset} · {b.merek_tipe}</p>
+                    <p className="text-xs text-ink-500 font-mono">
+                        {b.kode_aset}{b.merek_tipe && b.merek_tipe !== '-' ? ` · ${b.merek_tipe}` : ''}
+                    </p>
                 </div>
             ),
         },
@@ -317,7 +321,7 @@ export default function TugasIndex({
                 deskripsi="Kelola pelaksanaan perbaikan kerusakan dan realisasi jadwal pemeliharaan aset fakultas yang ditugaskan kepada Anda."
             >
                 <TautanAksi href={route('teknisi.riwayat')}>
-                    Lihat riwayat perbaikan selesai →
+                    Lihat riwayat perbaikan selesai
                 </TautanAksi>
             </PageHeader>
 
@@ -541,7 +545,6 @@ export default function TugasIndex({
                                     label="Analisis / Hasil Pemeriksaan Fisik"
                                     htmlFor="hasil_pemeriksaan"
                                     error={formPerbaikan.errors.hasil_pemeriksaan}
-                                    petunjuk="Tuliskan temuan penyebab kerusakan dari hasil pengecekan teknis Anda."
                                 >
                                     <textarea
                                         id="hasil_pemeriksaan"
@@ -557,7 +560,6 @@ export default function TugasIndex({
                                     label={isPerbaikanSelesai ? 'Tindakan / Hasil Perbaikan (Wajib)' : 'Tindakan / Hasil Perbaikan (Opsional)'}
                                     htmlFor="hasil_perbaikan"
                                     error={formPerbaikan.errors.hasil_perbaikan}
-                                    petunjuk={isPerbaikanSelesai ? 'Wajib diisi — jelaskan tindakan yang dilakukan hingga aset kembali berfungsi.' : undefined}
                                 >
                                     <textarea
                                         id="hasil_perbaikan"
@@ -573,7 +575,6 @@ export default function TugasIndex({
                                     label="Biaya Aktual Komponen / Suku Cadang (Opsional)"
                                     htmlFor="biaya_aktual"
                                     error={formPerbaikan.errors.biaya_aktual}
-                                    petunjuk="Isikan total biaya pembelian suku cadang jika ada."
                                 >
                                     <TextInput
                                         id="biaya_aktual"
@@ -591,7 +592,6 @@ export default function TugasIndex({
                                         label="Kondisi Akhir Aset Pasca Penanganan"
                                         htmlFor="kondisi_akhir"
                                         error={formPerbaikan.errors.kondisi_akhir}
-                                        petunjuk="Tentukan kondisi fisik aset setelah pemeriksaan/perbaikan selesai."
                                     >
                                         <select
                                             id="kondisi_akhir"
@@ -742,7 +742,6 @@ export default function TugasIndex({
                                     label={isPemeliharaanSelesai ? 'Tanggal Pelaksanaan (Wajib)' : 'Tanggal Pelaksanaan'}
                                     htmlFor="tanggal_pelaksanaan"
                                     error={formPemeliharaan.errors.tanggal_pelaksanaan}
-                                    petunjuk="Tanggal riil kegiatan pemeliharaan aset dilaksanakan."
                                 >
                                     <TextInput
                                         id="tanggal_pelaksanaan"
@@ -759,11 +758,6 @@ export default function TugasIndex({
                                     label={isPemeliharaanSelesai ? 'Uraian Pekerjaan Pemeliharaan (Wajib)' : 'Uraian Pekerjaan / Progres'}
                                     htmlFor="uraian_pemeliharaan"
                                     error={formPemeliharaan.errors.uraian}
-                                    petunjuk={
-                                        isPemeliharaanSelesai
-                                            ? 'Wajib diisi — jelaskan tindakan pemeliharaan berkala yang telah diselesaikan (mis. pembersihan filter, pelumasan mesin, update firmware).'
-                                            : 'Tuliskan catatan progres atau temuan awal pemeriksaan berkala.'
-                                    }
                                 >
                                     <textarea
                                         id="uraian_pemeliharaan"
@@ -781,7 +775,6 @@ export default function TugasIndex({
                                     label="Biaya Pemeliharaan / Penggantian Bahan (Opsional)"
                                     htmlFor="biaya_pemeliharaan"
                                     error={formPemeliharaan.errors.biaya}
-                                    petunjuk="Isikan total biaya suku cadang/bahan habis pakai (jika ada pembelian). Biaya tidak boleh bernilai negatif."
                                 >
                                     <TextInput
                                         id="biaya_pemeliharaan"

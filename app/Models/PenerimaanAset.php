@@ -15,6 +15,8 @@ class PenerimaanAset extends Model
     protected $fillable = [
         'id_pengajuan',
         'id_vendor',
+        'id_ruangan_tujuan',
+        'id_pengguna_pj_tujuan',
         'id_verifikator',
         'jenis_penerimaan',
         'metode_perolehan',
@@ -44,6 +46,16 @@ class PenerimaanAset extends Model
     public function vendor()
     {
         return $this->belongsTo(Vendor::class, 'id_vendor', 'id_vendor');
+    }
+
+    public function ruanganTujuan()
+    {
+        return $this->belongsTo(Ruangan::class, 'id_ruangan_tujuan', 'id_ruangan');
+    }
+
+    public function penggunaPjTujuan()
+    {
+        return $this->belongsTo(User::class, 'id_pengguna_pj_tujuan', 'id_pengguna');
     }
 
     public function verifikator()

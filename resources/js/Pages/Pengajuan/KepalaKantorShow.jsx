@@ -7,10 +7,12 @@ import Card, { IsiKartu } from '@/Components/ui/Card';
 import Field from '@/Components/ui/Field';
 import InfoList from '@/Components/ui/InfoList';
 import PageHeader from '@/Components/ui/PageHeader';
+import SelectInput from '@/Components/ui/SelectInput';
 import Timeline from '@/Components/ui/Timeline';
 import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 function formatRupiah(angka) {
     if (!angka || angka === 0) return 'Rp 0';
@@ -22,15 +24,117 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function KepalaKantorShow({ pengajuan }) {
+export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
+    const { flash } = usePage().props;
     const diterimaWadek2 = pengajuan.status === 'disetujui_wadek2';
     const ditolakWadek2 = pengajuan.status === 'ditolak_wadek2';
     const bisaDiproses = diterimaWadek2 || ditolakWadek2;
+    const isPengadaan = pengajuan.jenis_pengajuan === 'pengadaan';
+
+    const semuaIdItemPengadaan = isPengadaan
+        ? (pengajuan.items || []).map((it) => it.id).filter(Boolean)
+        : [];
+
+    const vendorAwalMap = isPengadaan
+        ? Object.fromEntries(
+              (pengajuan.items || []).map((it) => [it.id, it.id_vendor ? String(it.id_vendor) : ''])
+          )
+        : {};
+
+    const [vendorMassal, setVendorMassal] = useState('');
+    const [menyimpanVendor, setMenyimpanVendor] = useState(false);
 
     const formRekomendasi = useForm({
         keputusan: diterimaWadek2 ? 'teruskan_kasi' : 'kembalikan',
         catatan: '',
+        item_disetujui: isPengadaan && diterimaWadek2 ? semuaIdItemPengadaan : undefined,
+        item_vendor: isPengadaan && diterimaWadek2 ? vendorAwalMap : undefined,
     });
+
+    const ubahVendorItem = (idItem, idVendor) => {
+        formRekomendasi.setData('item_vendor', {
+            ...(formRekomendasi.data.item_vendor || {}),
+            [idItem]: idVendor,
+        });
+    };
+
+    const terapkanVendorMassal = (idVendor) => {
+        setVendorMassal(idVendor);
+        if (!idVendor) return;
+        const mapBaru = { ...(formRekomendasi.data.item_vendor || {}) };
+        daftarIdDipilih.forEach((idItem) => {
+            mapBaru[idItem] = idVendor;
+        });
+        formRekomendasi.setData('item_vendor', mapBaru);
+    };
+
+    const simpanVendorSementara = () => {
+        if (!vendorMassal) return;
+        setMenyimpanVendor(true);
+        router.post(
+            route('kepala-kantor.pengajuan.tetapkan-vendor'),
+            {
+                item_ids: daftarIdDipilih,
+                id_vendor: Number(vendorMassal),
+            },
+            {
+                preserveScroll: true,
+                onFinish: () => setMenyimpanVendor(false),
+            }
+        );
+    };
+
+    const modePilihItem =
+        isPengadaan &&
+        diterimaWadek2 &&
+        formRekomendasi.data.keputusan === 'teruskan_kasi';
+
+    const daftarIdDipilih = Array.isArray(formRekomendasi.data.item_disetujui)
+        ? formRekomendasi.data.item_disetujui
+        : semuaIdItemPengadaan;
+
+    const semuaItemDipilih =
+        semuaIdItemPengadaan.length > 0 &&
+        daftarIdDipilih.length === semuaIdItemPengadaan.length;
+
+    const toggleItemDipilih = (id) => {
+        const saatIni = Array.isArray(formRekomendasi.data.item_disetujui)
+            ? formRekomendasi.data.item_disetujui
+            : semuaIdItemPengadaan;
+
+        if (saatIni.includes(id)) {
+            formRekomendasi.setData(
+                'item_disetujui',
+                saatIni.filter((item) => item !== id)
+            );
+        } else {
+            formRekomendasi.setData('item_disetujui', [...saatIni, id]);
+        }
+    };
+
+    const togglePilihSemuaItem = () => {
+        formRekomendasi.setData(
+            'item_disetujui',
+            semuaItemDipilih ? [] : [...semuaIdItemPengadaan]
+        );
+    };
+
+    const totalEstimasiDipilih = isPengadaan
+        ? (pengajuan.items || []).reduce((acc, it) => {
+              const aktif = modePilihItem
+                  ? daftarIdDipilih.includes(it.id)
+                  : (it.status_persetujuan || 'disetujui') !== 'ditolak';
+              return aktif ? acc + (Number(it.subtotal) || 0) : acc;
+          }, 0)
+        : pengajuan.total_estimasi;
+
+    const jumlahItemDisetujui = isPengadaan
+        ? (pengajuan.items || []).filter((it) =>
+              modePilihItem
+                  ? daftarIdDipilih.includes(it.id)
+                  : (it.status_persetujuan || 'disetujui') !== 'ditolak'
+          ).length
+        : 0;
 
     const handleKirimRekomendasi = (e) => {
         e.preventDefault();
@@ -91,13 +195,18 @@ export default function KepalaKantorShow({ pengajuan }) {
                 </div>
             </PageHeader>
 
+            {flash?.status && (
+                <div className="mb-4">
+                    <Alert nada="sukses">{flash.status}</Alert>
+                </div>
+            )}
+
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                 {/* Kolom Kiri: Detail & Form Rekomendasi (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
                     {/* 1. Informasi Usulan */}
                     <Card
                         judul="Informasi usulan & pemohon"
-                        deskripsi="Detail kebutuhan unit pengusul dan waktu pengajuan."
                     >
                         <IsiKartu className="space-y-4">
                             <InfoList
@@ -342,49 +451,166 @@ export default function KepalaKantorShow({ pengajuan }) {
                     ) : (
                         <Card
                             judul="Rincian kebutuhan & spesifikasi"
-                            deskripsi={`Daftar barang yang diusulkan (${pengajuan.items.length} item).`}
+                            deskripsi={
+                                modePilihItem
+                                    ? `Centang barang dari usulan departemen yang disetujui Fakultas untuk ditindaklanjuti (${jumlahItemDisetujui} dari ${pengajuan.items.length} item dipilih).`
+                                    : `Daftar barang yang diusulkan (${pengajuan.items.length} item).`
+                            }
                         >
+                            {modePilihItem && (
+                                <div className="px-4 pt-3 space-y-3">
+                                    <Alert nada="info">
+                                        Kepala Kantor dapat memilih sebagian atau seluruh barang usulan Kepala Departemen yang akan ditindaklanjuti Fakultas serta menetapkan <strong>Vendor</strong> per barang (dapat juga dikelompokkan per vendor di halaman Daftar Pengajuan sebelum didisposisikan).
+                                    </Alert>
+                                    {daftarVendor.length > 0 && (
+                                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface/50 px-3 py-2">
+                                            <span className="text-xs font-medium text-ink-700">
+                                                Terapkan 1 vendor ke semua item terpilih:
+                                            </span>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <SelectInput
+                                                    value={vendorMassal}
+                                                    onChange={(e) => terapkanVendorMassal(e.target.value)}
+                                                    className="w-56 text-xs"
+                                                >
+                                                    <option value="">-- Pilih vendor cepat --</option>
+                                                    {daftarVendor.map((v) => (
+                                                        <option key={v.id_vendor} value={v.id_vendor}>
+                                                            {v.nama_vendor}
+                                                        </option>
+                                                    ))}
+                                                </SelectInput>
+                                                {vendorMassal && daftarIdDipilih.length > 0 && (
+                                                    <SecondaryButton
+                                                        type="button"
+                                                        onClick={simpanVendorSementara}
+                                                        disabled={menyimpanVendor}
+                                                        className="!py-1.5 text-xs"
+                                                    >
+                                                        {menyimpanVendor ? 'Menyimpan...' : 'Simpan Vendor (Kelompokkan Dulu)'}
+                                                    </SecondaryButton>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {formRekomendasi.errors.item_disetujui && (
+                                        <p className="mt-2 text-xs font-medium text-bahaya-600">
+                                            {formRekomendasi.errors.item_disetujui}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
                             <div className="overflow-x-auto px-4 pb-4">
                                 <table className="min-w-full text-sm">
                                     <thead>
                                         <tr className="border-b border-line text-left text-xs font-semibold text-ink-500">
+                                            {modePilihItem && (
+                                                <th className="py-2.5 pr-2 w-10">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={semuaItemDipilih}
+                                                        onChange={togglePilihSemuaItem}
+                                                        title="Pilih semua barang"
+                                                        className="rounded border-line text-brand-600 focus:ring-brand-600"
+                                                    />
+                                                </th>
+                                            )}
                                             <th className="py-2.5 pr-3">No</th>
                                             <th className="py-2.5 px-3">Kategori</th>
                                             <th className="py-2.5 px-3">Nama Barang / Aset</th>
                                             <th className="py-2.5 px-3">Spesifikasi</th>
+                                            {isPengadaan && <th className="py-2.5 px-3">Vendor</th>}
                                             <th className="py-2.5 px-3 text-center">Jumlah</th>
                                             <th className="py-2.5 pl-3 text-right">Estimasi Anggaran</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-line">
-                                        {pengajuan.items.map((it, idx) => (
-                                            <tr key={it.id ?? idx} className="align-top">
-                                                <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
-                                                <td className="py-3 px-3">
-                                                    <Badge nada="netral">{it.kategori}</Badge>
-                                                </td>
-                                                <td className="py-3 px-3 font-semibold text-ink-900">
-                                                    {it.nama_barang}
-                                                </td>
-                                                <td className="py-3 px-3 text-xs text-ink-600">
-                                                    {it.spesifikasi}
-                                                </td>
-                                                <td className="py-3 px-3 text-center font-medium text-ink-900">
-                                                    {it.jumlah}
-                                                </td>
-                                                <td className="py-3 pl-3 text-right font-medium text-ink-900">
-                                                    {formatRupiah(it.subtotal)}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                        {pengajuan.items.map((it, idx) => {
+                                            const terpilih = modePilihItem
+                                                ? daftarIdDipilih.includes(it.id)
+                                                : (it.status_persetujuan || 'disetujui') !== 'ditolak';
+
+                                            return (
+                                                <tr
+                                                    key={it.id ?? idx}
+                                                    className={`align-top transition ${
+                                                        !terpilih ? 'bg-surface/60 opacity-60' : ''
+                                                    }`}
+                                                >
+                                                    {modePilihItem && (
+                                                        <td className="py-3 pr-2">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={terpilih}
+                                                                onChange={() => toggleItemDipilih(it.id)}
+                                                                className="mt-0.5 rounded border-line text-brand-600 focus:ring-brand-600"
+                                                            />
+                                                        </td>
+                                                    )}
+                                                    <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
+                                                    <td className="py-3 px-3">
+                                                        <Badge nada="netral">{it.kategori}</Badge>
+                                                    </td>
+                                                    <td className="py-3 px-3">
+                                                        <p className={`font-semibold ${terpilih ? 'text-ink-900' : 'line-through text-ink-500'}`}>
+                                                            {it.nama_barang}
+                                                        </p>
+                                                        {isPengadaan && !terpilih && (
+                                                            <Badge nada="bahaya" className="mt-1">
+                                                                Tidak dipilih Fakultas
+                                                            </Badge>
+                                                        )}
+                                                        {isPengadaan && !modePilihItem && !bisaDiproses && terpilih && pengajuan.items.some((x) => x.status_persetujuan === 'ditolak') && (
+                                                            <Badge nada="sukses" className="mt-1">
+                                                                Disetujui Fakultas
+                                                            </Badge>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 px-3 text-xs text-ink-600">
+                                                        {it.spesifikasi}
+                                                    </td>
+                                                    {isPengadaan && (
+                                                        <td className="py-3 px-3">
+                                                            {modePilihItem ? (
+                                                                <SelectInput
+                                                                    disabled={!terpilih}
+                                                                    value={formRekomendasi.data.item_vendor?.[it.id] || ''}
+                                                                    onChange={(e) => ubahVendorItem(it.id, e.target.value)}
+                                                                    className="w-44 text-xs"
+                                                                >
+                                                                    <option value="">Belum ditentukan</option>
+                                                                    {daftarVendor.map((v) => (
+                                                                        <option key={v.id_vendor} value={v.id_vendor}>
+                                                                            {v.nama_vendor}
+                                                                        </option>
+                                                                    ))}
+                                                                </SelectInput>
+                                                            ) : it.nama_vendor ? (
+                                                                <Badge nada="info">{it.nama_vendor}</Badge>
+                                                            ) : (
+                                                                <span className="text-xs text-ink-400">-</span>
+                                                            )}
+                                                        </td>
+                                                    )}
+                                                    <td className="py-3 px-3 text-center font-medium text-ink-900">
+                                                        {it.jumlah}
+                                                    </td>
+                                                    <td className="py-3 pl-3 text-right font-medium text-ink-900">
+                                                        {formatRupiah(it.subtotal)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                     <tfoot>
                                         <tr className="border-t-2 border-line font-bold text-ink-900">
-                                            <td colSpan={5} className="py-3 text-right">
-                                                Total Estimasi:
+                                            <td colSpan={(modePilihItem ? 6 : 5) + (isPengadaan ? 1 : 0)} className="py-3 text-right">
+                                                {modePilihItem
+                                                    ? `Total Estimasi Dipilih (${jumlahItemDisetujui}/${pengajuan.items.length} item):`
+                                                    : 'Total Estimasi Disetujui:'}
                                             </td>
                                             <td className="py-3 pl-3 text-right text-brand-700">
-                                                {formatRupiah(pengajuan.total_estimasi)}
+                                                {formatRupiah(totalEstimasiDipilih)}
                                             </td>
                                         </tr>
                                     </tfoot>
@@ -397,7 +623,6 @@ export default function KepalaKantorShow({ pengajuan }) {
                     {pengajuan.jenis_pengajuan !== 'perbaikan' && (
                         <Card
                             judul="Dokumen pendukung / RAB"
-                            deskripsi="Berkas penawaran harga, spesifikasi teknis, atau proposal."
                         >
                             <IsiKartu>
                                 {pengajuan.dokumen.length === 0 ? (
@@ -470,14 +695,9 @@ export default function KepalaKantorShow({ pengajuan }) {
                                                         onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
                                                         className="mt-0.5 text-brand-600 focus:ring-brand-600"
                                                     />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-ink-900">
-                                                            Konfirmasi & Teruskan ke Kasi Aset
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-ink-500">
-                                                            Teruskan pengajuan yang diterima ke Kasi Aset untuk didisposisikan ke Operator.
-                                                        </p>
-                                                    </div>
+                                                    <p className="text-sm font-semibold text-ink-900">
+                                                        Konfirmasi & Teruskan ke Kasi Aset
+                                                    </p>
                                                 </label>
 
                                                 <label
@@ -495,14 +715,9 @@ export default function KepalaKantorShow({ pengajuan }) {
                                                         onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
                                                         className="mt-0.5 text-warn-700 focus:ring-warn-700"
                                                     />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-ink-900">
-                                                            Kembalikan Revisi ke Ketua Departemen
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-ink-500">
-                                                            Kembalikan ke draf unit untuk dilengkapi/direvisi.
-                                                        </p>
-                                                    </div>
+                                                    <p className="text-sm font-semibold text-ink-900">
+                                                        Kembalikan Revisi ke Ketua Departemen
+                                                    </p>
                                                 </label>
                                             </div>
                                         ) : (
@@ -522,14 +737,9 @@ export default function KepalaKantorShow({ pengajuan }) {
                                                         onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
                                                         className="mt-0.5 text-warn-700 focus:ring-warn-700"
                                                     />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-ink-900">
-                                                            Kembalikan ke Ketua Departemen (Revisi)
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-ink-500">
-                                                            Ketua Departemen dapat memperbaiki dan mengajukan ulang usulan.
-                                                        </p>
-                                                    </div>
+                                                    <p className="text-sm font-semibold text-ink-900">
+                                                        Kembalikan ke Ketua Departemen (Revisi)
+                                                    </p>
                                                 </label>
 
                                                 <label
@@ -547,14 +757,9 @@ export default function KepalaKantorShow({ pengajuan }) {
                                                         onChange={(e) => formRekomendasi.setData('keputusan', e.target.value)}
                                                         className="mt-0.5 text-bahaya-600 focus:ring-bahaya-600"
                                                     />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-ink-900">
-                                                            Konfirmasi Penolakan Final
-                                                        </p>
-                                                        <p className="mt-0.5 text-xs text-ink-500">
-                                                            Tutup pengajuan sebagai ditolak sesuai keputusan Pimpinan.
-                                                        </p>
-                                                    </div>
+                                                    <p className="text-sm font-semibold text-ink-900">
+                                                        Konfirmasi Penolakan Final
+                                                    </p>
                                                 </label>
                                             </div>
                                         )}
@@ -581,13 +786,26 @@ export default function KepalaKantorShow({ pengajuan }) {
                                         />
                                     </Field>
 
-                                    <div className="flex justify-end pt-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                                        {modePilihItem ? (
+                                            <p className="text-xs text-ink-600">
+                                                Dipilih: <strong className="text-ink-900">{jumlahItemDisetujui} dari {pengajuan.items.length} barang</strong> ({formatRupiah(totalEstimasiDipilih)})
+                                            </p>
+                                        ) : (
+                                            <span />
+                                        )}
                                         {formRekomendasi.data.keputusan === 'konfirmasi_tolak' ? (
                                             <DangerButton type="submit" disabled={formRekomendasi.processing}>
                                                 Konfirmasi Penolakan ke Ketua Departemen
                                             </DangerButton>
                                         ) : (
-                                            <PrimaryButton type="submit" disabled={formRekomendasi.processing}>
+                                            <PrimaryButton
+                                                type="submit"
+                                                disabled={
+                                                    formRekomendasi.processing ||
+                                                    (modePilihItem && jumlahItemDisetujui === 0)
+                                                }
+                                            >
                                                 {formRekomendasi.data.keputusan === 'teruskan_kasi'
                                                     ? 'Teruskan ke Kasi Aset'
                                                     : 'Kembalikan ke Ketua Departemen'}
@@ -711,7 +929,7 @@ export default function KepalaKantorShow({ pengajuan }) {
                     )}
 
                     {/* Riwayat Proses */}
-                    <Card judul="Riwayat proses" deskripsi="Jejak penanganan pengajuan.">
+                    <Card judul="Riwayat proses">
                         <IsiKartu>
                             <Timeline item={timelineItems} />
                         </IsiKartu>

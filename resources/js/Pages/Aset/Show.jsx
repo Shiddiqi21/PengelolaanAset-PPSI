@@ -387,7 +387,6 @@ export default function Show({ aset, modePemohon = false }) {
             {tabAktif === 'lokasi' && (
                 <Card
                     judul="Riwayat penempatan & perpindahan lokasi"
-                    deskripsi="Seluruh histori lokasi ruangan dan penanggung jawab aset sejak penempatan awal."
                 >
                     <div className="pt-3">
                         <DataTable
@@ -437,7 +436,6 @@ export default function Show({ aset, modePemohon = false }) {
             {tabAktif === 'dokumen' && (
                 <Card
                     judul="Arsip dokumen sumber & BAST aset"
-                    deskripsi="Daftar dokumen berita acara serah terima (BAST), faktur perolehan, dan lampiran foto fisik aset."
                 >
                     <IsiKartu className="space-y-3">
                         {(aset.dokumen_aset ?? []).map((d) => (

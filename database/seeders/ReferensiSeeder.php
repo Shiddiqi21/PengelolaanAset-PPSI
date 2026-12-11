@@ -41,6 +41,7 @@ class ReferensiSeeder extends Seeder
             ['PT Sumber Alat Kantor', 'Padang', '0751000000'],
             ['CV Mitra Teknologi Padang', 'Padang', '0751000001'],
             ['UD Andalas Elektronik', 'Padang', '0751000002'],
+            ['CV Furnitur Andalas', 'Jl. Khatib Sulaiman Padang', '081234567899'],
         ] as [$nama, $alamat, $kontak]) {
             Vendor::query()->firstOrCreate(
                 ['nama_vendor' => $nama],
@@ -110,6 +111,52 @@ class ReferensiSeeder extends Seeder
                     'nama_ruangan' => 'Aset Bergerak (Perangkat Portabel)',
                 ]
             );
+        }
+
+        $deptTK = Unit::query()->where('nama_unit', 'Departemen Teknik Komputer')->first();
+        if ($deptTK) {
+            $subTk = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $deptTK->id_unit, 'nama_sub_unit' => 'Laboratorium Teknik Komputer'],
+                ['jenis_sub_unit' => 'laboratorium']
+            );
+
+            foreach ([
+                ['TK-101', 'Laboratorium Teknik Komputer'],
+                ['TK-102', 'Ruang Dosen Teknik Komputer'],
+            ] as [$nomor, $nama]) {
+                Ruangan::query()->updateOrCreate(
+                    ['id_gedung' => $gedung->id_gedung, 'nomor_ruangan' => $nomor],
+                    [
+                        'id_unit' => $deptTK->id_unit,
+                        'id_sub_unit' => $subTk->id_sub_unit,
+                        'lantai' => 1,
+                        'nama_ruangan' => $nama,
+                    ]
+                );
+            }
+        }
+
+        $deptIF = Unit::query()->where('nama_unit', 'Departemen Informatika')->first();
+        if ($deptIF) {
+            $subIf = SubUnit::query()->firstOrCreate(
+                ['id_unit' => $deptIF->id_unit, 'nama_sub_unit' => 'Laboratorium Informatika'],
+                ['jenis_sub_unit' => 'laboratorium']
+            );
+
+            foreach ([
+                ['IF-101', 'Laboratorium Informatika'],
+                ['IF-102', 'Ruang Kuliah Informatika'],
+            ] as [$nomor, $nama]) {
+                Ruangan::query()->updateOrCreate(
+                    ['id_gedung' => $gedung->id_gedung, 'nomor_ruangan' => $nomor],
+                    [
+                        'id_unit' => $deptIF->id_unit,
+                        'id_sub_unit' => $subIf->id_sub_unit,
+                        'lantai' => 1,
+                        'nama_ruangan' => $nama,
+                    ]
+                );
+            }
         }
     }
 }

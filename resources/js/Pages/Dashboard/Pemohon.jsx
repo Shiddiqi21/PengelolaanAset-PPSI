@@ -67,7 +67,7 @@ export default function Pemohon({ judul, deskripsi, banner, kpi, pengajuan, perk
                         <Timeline item={perkembangan} kosong="Belum ada perkembangan status pengajuan." />
                     </IsiKartu>
                 </Card>
-                <Card judul="Ajukan kebutuhan unit" deskripsi="Pilih layanan sesuai kebutuhan dan kewenangan Anda" className="self-start">
+                <Card judul="Ajukan kebutuhan unit" className="self-start">
                     <IsiKartu>
                         <QuickActions item={aksiCepat} />
                     </IsiKartu>
