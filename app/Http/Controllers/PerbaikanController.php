@@ -5,17 +5,18 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StorePerbaikanRequest;
 use App\Models\Aset;
 use App\Models\ItemPerbaikan;
+use App\Models\KebutuhanBarangPerbaikan;
 use App\Models\Pengajuan;
 use App\Models\RiwayatStatusPengajuan;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\ActivityLogger;
 use App\Support\PeranNama;
+use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -44,7 +45,7 @@ class PerbaikanController extends Controller
             }])
             ->where('status_aset', 'aktif')
             ->whereDoesntHave('perbaikan', function ($q) {
-                $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']);
+                $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF);
             });
 
         if (! empty($user->id_unit)) {
@@ -154,7 +155,7 @@ class PerbaikanController extends Controller
 
             $masihAktif = ItemPerbaikan::query()
                 ->where('id_aset', $asetCek->id_aset)
-                ->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan'])
+                ->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF)
                 ->exists();
 
             if ($masihAktif) {
@@ -286,7 +287,7 @@ class PerbaikanController extends Controller
     public function indexOperator(Request $request): Response
     {
         $tab = $request->query('tab', 'antrean');
-        if (! in_array($tab, ['antrean', 'proses', 'selesai', 'semua'], true)) {
+        if (! in_array($tab, ['antrean', 'proses', 'tindak_lanjut', 'selesai', 'semua'], true)) {
             $tab = 'antrean';
         }
 
@@ -296,8 +297,17 @@ class PerbaikanController extends Controller
                 'pengajuan.pemohon.unit',
                 'teknisi',
                 'vendor',
+                'evaluasiVendor.penawaran.vendor',
+                'evaluasiVendor.vendorTerpilih',
+                'evaluasiVendor.evaluasiHasil.evaluator',
+                'kebutuhanBarang.vendor',
+                'kebutuhanBarang.teknisi',
+                'kebutuhanBarang.kasiPenyetuju',
+                'kebutuhanBarang.riwayat.pengguna',
             ])
             ->whereHas('pengajuan', fn ($q) => $q->where('status', '!=', 'draft'));
+
+        $isKasiAset = $request->user()?->hasRole('kasi-aset') ?? false;
 
         // Filter tab
         if ($tab === 'antrean') {
@@ -310,11 +320,27 @@ class PerbaikanController extends Controller
                     });
             });
         } elseif ($tab === 'proses') {
-            // Sedang dalam perbaikan teknisi atau vendor
-            $query->where('status_perbaikan', 'dalam_perbaikan');
+            $query->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TEKNISI_AKTIF);
+        } elseif ($tab === 'tindak_lanjut') {
+            $query->where(function ($q) use ($isKasiAset) {
+                $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI);
+                if ($isKasiAset) {
+                    $q->orWhere(function ($q2) {
+                        $q2->where('status_perbaikan', StatusPekerjaanTeknisi::STATUS_SELESAI)
+                            ->whereHas('evaluasiVendor', fn ($qe) => $qe->where('status_evaluasi', 'vendor_ditetapkan'));
+                    })->orWhereHas('kebutuhanBarang', fn ($qk) => $qk->whereIn('status_pengadaan', [
+                        KebutuhanBarangPerbaikan::STATUS_MENUNGGU_PERSETUJUAN,
+                        KebutuhanBarangPerbaikan::STATUS_DISETUJUI,
+                        KebutuhanBarangPerbaikan::STATUS_SEDANG_DIADAKAN,
+                    ]));
+                }
+            });
         } elseif ($tab === 'selesai') {
-            // Perbaikan telah rampung
-            $query->where('status_perbaikan', 'selesai');
+            $query->whereIn('status_perbaikan', [
+                StatusPekerjaanTeknisi::STATUS_SELESAI,
+                StatusPekerjaanTeknisi::STATUS_TIDAK_DAPAT_DIPERBAIKI,
+                StatusPekerjaanTeknisi::STATUS_DIBATALKAN,
+            ]);
         }
 
         // Filter pencarian
@@ -332,35 +358,26 @@ class PerbaikanController extends Controller
             ->orderByDesc('id_item_perbaikan')
             ->paginate(10)
             ->withQueryString()
-            ->through(function (ItemPerbaikan $item) {
-                $nadaStatus = match ($item->status_perbaikan) {
-                    'selesai' => 'sukses',
-                    'dalam_perbaikan' => 'info',
-                    'disetujui' => 'peringatan',
-                    'ditolak' => 'bahaya',
-                    default => 'netral',
-                };
-
-                $labelStatus = match ($item->status_perbaikan) {
-                    'disetujui' => 'Siap Ditugaskan',
-                    'dalam_perbaikan' => 'Dikerjakan',
-                    'selesai' => 'Selesai',
-                    'ditolak' => 'Ditolak',
-                    default => ucfirst($item->status_perbaikan),
-                };
+            ->through(function (ItemPerbaikan $item) use ($isKasiAset) {
+                $metaStatus = StatusPekerjaanTeknisi::metaStatus($item->status_perbaikan);
+                $nadaStatus = $metaStatus['nada'];
+                $labelStatus = $metaStatus['label'];
 
                 $pelaksanaTeks = match (true) {
-                    (bool) $item->perlu_vendor && $item->vendor !== null && $item->teknisi !== null => "Vendor: {$item->vendor->nama_vendor} (Teknisi PJ: {$item->teknisi->nama_lengkap})",
-                    (bool) $item->perlu_vendor && $item->vendor !== null => "Vendor: {$item->vendor->nama_vendor}",
+                    (bool) $item->perlu_vendor && $item->vendor !== null && $item->teknisi !== null => "Teknisi: {$item->teknisi->nama_lengkap} (Vendor: {$item->vendor->nama_vendor})",
                     $item->teknisi !== null => "Teknisi: {$item->teknisi->nama_lengkap}",
                     default => '-',
                 };
 
                 return [
+                    'kunci' => "prb-{$item->id_item_perbaikan}",
+                    'tipe' => 'perbaikan',
+                    'id_entitas' => $item->id_item_perbaikan,
                     'id_item_perbaikan' => $item->id_item_perbaikan,
                     'id_pengajuan' => $item->id_pengajuan,
                     'nomor_pengajuan' => $item->pengajuan?->nomor_pengajuan ?? '-',
                     'tanggal_pengajuan' => $item->pengajuan?->tanggal_pengajuan?->format('d M Y') ?? '-',
+                    'tanggal_pemeriksaan' => $item->tanggal_mulai?->format('d M Y') ?? ($item->pengajuan?->tanggal_pengajuan?->format('d M Y') ?? '-'),
                     'pemohon_nama' => $item->pengajuan?->pemohon?->nama_lengkap ?? '-',
                     'unit_nama' => $item->pengajuan?->pemohon?->unit?->nama_unit ?? '-',
                     'kode_aset' => $item->aset?->kode_aset ?? '-',
@@ -369,17 +386,32 @@ class PerbaikanController extends Controller
                     'kondisi_aset' => $item->aset?->kondisi ?? '-',
                     'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
                     'foto_url' => $item->foto_kerusakan_path ? route('perbaikan.foto', $item->id_item_perbaikan, false) : null,
+                    'bukti_url' => $item->bukti_pemeriksaan_path ? route('perbaikan.bukti', $item->id_item_perbaikan, false) : null,
                     'estimasi_biaya' => (float) ($item->estimasi_biaya ?? 0),
+                    'harga_penawaran' => (float) ($item->harga_penawaran ?? 0),
                     'biaya_aktual' => (float) ($item->biaya_aktual ?? 0),
                     'perlu_vendor' => (bool) $item->perlu_vendor,
+                    'nama_vendor' => $item->vendor?->nama_vendor,
                     'pelaksana' => $pelaksanaTeks,
                     'status_perbaikan' => $item->status_perbaikan,
                     'status_label' => $labelStatus,
                     'status_nada' => $nadaStatus,
                     'bisa_ditugaskan' => $this->itemBisaDitugaskan($item),
-                    'bisa_diselesaikan_operator' => false,
+                    'bisa_tindak_lanjut_kasi' => $isKasiAset && in_array($item->status_perbaikan, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true),
+                    'bisa_ditindaklanjuti' => $isKasiAset && in_array($item->status_perbaikan, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true),
                     'hasil_pemeriksaan' => $item->hasil_pemeriksaan,
+                    'jenis_tindak_lanjut' => $item->jenis_tindak_lanjut,
+                    'jenis_tindak_lanjut_label' => StatusPekerjaanTeknisi::labelJenisTindakLanjut($item->jenis_tindak_lanjut),
+                    'alasan_tindak_lanjut' => $item->alasan_tindak_lanjut,
+                    'catatan_kasi' => $item->catatan_kasi,
                     'hasil_perbaikan' => $item->hasil_perbaikan,
+                    'hasil_akhir' => $item->hasil_perbaikan,
+                    'tanggal_mulai' => $item->tanggal_mulai?->format('d M Y, H:i') ?? '-',
+                    'tanggal_selesai' => $item->tanggal_selesai?->format('d M Y, H:i') ?? '-',
+                    'evaluasi_vendor' => $isKasiAset
+                        ? EvaluasiVendorController::formatEvaluasi($item->evaluasiVendor, $item->status_perbaikan)
+                        : null,
+                    'kebutuhan_barang' => KebutuhanBarangPerbaikanController::formatDaftar($item->kebutuhanBarang),
                 ];
             });
 
@@ -390,15 +422,31 @@ class PerbaikanController extends Controller
             ->orderBy('nama_lengkap')
             ->get(['id_pengguna', 'nama_lengkap', 'nip']);
 
-        // Daftar vendor eksternal
-        $daftarVendor = Vendor::query()
-            ->orderBy('nama_vendor')
-            ->get(['id_vendor', 'nama_vendor', 'kontak']);
+        $jumlahMenungguKasi = ItemPerbaikan::query()
+            ->whereHas('pengajuan', fn ($q) => $q->where('status', '!=', 'draft'))
+            ->where(function ($q) use ($isKasiAset) {
+                $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI);
+                if ($isKasiAset) {
+                    $q->orWhere(function ($q2) {
+                        $q2->where('status_perbaikan', StatusPekerjaanTeknisi::STATUS_SELESAI)
+                            ->whereHas('evaluasiVendor', fn ($qe) => $qe->where('status_evaluasi', 'vendor_ditetapkan'));
+                    })->orWhereHas('kebutuhanBarang', fn ($qk) => $qk->whereIn('status_pengadaan', [
+                        KebutuhanBarangPerbaikan::STATUS_MENUNGGU_PERSETUJUAN,
+                        KebutuhanBarangPerbaikan::STATUS_DISETUJUI,
+                        KebutuhanBarangPerbaikan::STATUS_SEDANG_DIADAKAN,
+                    ]));
+                }
+            })
+            ->count();
 
         return Inertia::render('Perbaikan/Index', [
             'daftarPerbaikan' => $daftarPerbaikan,
             'daftarTeknisi' => $daftarTeknisi,
-            'daftarVendor' => $daftarVendor,
+            'daftarVendor' => $isKasiAset
+                ? Vendor::query()->orderBy('nama_vendor')->get(['id_vendor', 'nama_vendor', 'kontak', 'alamat'])
+                : [],
+            'riwayatVendor' => $isKasiAset ? EvaluasiVendorController::ambilRiwayatVendorReferensi() : [],
+            'jumlahMenungguKasi' => $jumlahMenungguKasi,
             'tabAktif' => $tab,
             'filters' => [
                 'q' => $request->q ?? '',
@@ -408,7 +456,7 @@ class PerbaikanController extends Controller
     }
 
     /**
-     * Operator menugaskan teknisi internal atau vendor eksternal untuk item perbaikan.
+     * Operator / Kasi Aset menugaskan teknisi internal fakultas untuk item perbaikan.
      */
     public function tugaskanTeknisi(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
@@ -418,10 +466,9 @@ class PerbaikanController extends Controller
             abort(422, 'Item perbaikan belum berstatus disetujui untuk ditugaskan.');
         }
 
-        $jenisPelaksana = $request->input('jenis_pelaksana', 'teknisi');
-
         $validated = $request->validate([
-            'jenis_pelaksana' => ['nullable', 'in:teknisi,vendor'],
+            'jenis_pelaksana' => ['nullable', 'in:teknisi'],
+            'id_vendor' => ['prohibited'],
             'id_teknisi' => [
                 'required',
                 'integer',
@@ -442,50 +489,30 @@ class PerbaikanController extends Controller
                     }
                 },
             ],
-            'id_vendor' => [
-                Rule::requiredIf(fn () => $request->input('jenis_pelaksana', 'teknisi') === 'vendor'),
-                'nullable',
-                'integer',
-                'exists:vendor,id_vendor',
-            ],
             'estimasi_biaya' => ['nullable', 'numeric', 'min:0'],
             'catatan' => ['nullable', 'string', 'max:500'],
         ], [
-            'jenis_pelaksana.in' => 'Jenis pelaksana harus teknisi atau vendor.',
-            'id_teknisi.required' => 'Pilih teknisi penanggung jawab yang ditugaskan.',
+            'jenis_pelaksana.in' => 'Penugasan awal hanya dapat diberikan kepada teknisi internal fakultas.',
+            'id_vendor.prohibited' => 'Vendor tidak dipilih pada saat penugasan awal. Keputusan kebutuhan vendor ditentukan teknisi setelah pemeriksaan.',
+            'id_teknisi.required' => 'Pilih teknisi internal fakultas yang ditugaskan.',
             'id_teknisi.exists' => 'Teknisi yang dipilih tidak ditemukan dalam sistem.',
-            'id_vendor.required' => 'Pilih vendor eksternal yang ditugaskan.',
-            'id_vendor.exists' => 'Vendor yang dipilih tidak ditemukan dalam sistem.',
         ]);
 
-        DB::transaction(function () use ($itemPerbaikan, $validated, $request, $jenisPelaksana) {
-            if ($jenisPelaksana === 'vendor') {
-                $itemPerbaikan->update([
-                    'id_teknisi' => $validated['id_teknisi'],
-                    'id_vendor' => $validated['id_vendor'],
-                    'perlu_vendor' => true,
-                    'harga_penawaran' => null,
-                    'estimasi_biaya' => $validated['estimasi_biaya'] ?? $itemPerbaikan->estimasi_biaya,
-                    'status_perbaikan' => 'dalam_perbaikan',
-                    'tanggal_mulai' => now(),
-                ]);
+        DB::transaction(function () use ($itemPerbaikan, $validated, $request) {
+            $itemPerbaikan->update([
+                'id_teknisi' => $validated['id_teknisi'],
+                'id_vendor' => null,
+                'perlu_vendor' => false,
+                'jenis_tindak_lanjut' => null,
+                'jalur_pengerjaan' => null,
+                'harga_penawaran' => null,
+                'estimasi_biaya' => $validated['estimasi_biaya'] ?? $itemPerbaikan->estimasi_biaya,
+                'status_perbaikan' => StatusPekerjaanTeknisi::STATUS_DITUGASKAN,
+                'tanggal_mulai' => now(),
+            ]);
 
-                $itemPerbaikan->load(['vendor', 'teknisi']);
-                $namaPelaksana = 'Vendor ' . ($itemPerbaikan->vendor?->nama_vendor ?? '') . ' (Teknisi PJ: ' . ($itemPerbaikan->teknisi?->nama_lengkap ?? '') . ')';
-            } else {
-                $itemPerbaikan->update([
-                    'id_teknisi' => $validated['id_teknisi'],
-                    'id_vendor' => null,
-                    'perlu_vendor' => false,
-                    'harga_penawaran' => null,
-                    'estimasi_biaya' => $validated['estimasi_biaya'] ?? $itemPerbaikan->estimasi_biaya,
-                    'status_perbaikan' => 'dalam_perbaikan',
-                    'tanggal_mulai' => now(),
-                ]);
-
-                $itemPerbaikan->load('teknisi');
-                $namaPelaksana = 'Teknisi ' . ($itemPerbaikan->teknisi?->nama_lengkap ?? '');
-            }
+            $itemPerbaikan->load('teknisi');
+            $namaPelaksana = 'Teknisi ' . ($itemPerbaikan->teknisi?->nama_lengkap ?? '');
 
             $pengajuan = $itemPerbaikan->pengajuan;
             $pengajuan->update(['status' => 'diproses']);
@@ -494,7 +521,7 @@ class PerbaikanController extends Controller
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_pengguna' => $request->user()->id_pengguna,
                 'status_baru' => 'diproses',
-                'catatan' => "Perbaikan aset ditugaskan kepada {$namaPelaksana}. " . ($validated['catatan'] ?? ''),
+                'catatan' => "Perbaikan aset {$itemPerbaikan->aset?->nama_barang} ditugaskan kepada {$namaPelaksana}. " . ($validated['catatan'] ?? ''),
                 'waktu' => now(),
             ]);
 
@@ -510,7 +537,7 @@ class PerbaikanController extends Controller
             );
         });
 
-        return redirect()->route('perbaikan.index')->with('status', 'Penugasan perbaikan berhasil disimpan.');
+        return redirect()->route('perbaikan.index')->with('status', 'Penugasan teknisi perbaikan berhasil disimpan.');
     }
 
     /**

@@ -207,10 +207,19 @@ function TabelItem({ pengajuan }) {
                                     )}
                                 </td>
                                 <td className="py-3 px-3 text-center">
-                                    <StatusPerbaikanBadge status={it.status_perbaikan} />
+                                    <StatusPerbaikanBadge
+                                        status={it.status_perbaikan}
+                                        label={it.status_perbaikan_label}
+                                        nada={it.status_perbaikan_nada}
+                                    />
                                     {it.teknisi_nama && (
                                         <p className="text-[11px] text-ink-500 mt-1">
                                             Teknisi: <span className="font-medium text-ink-900">{it.teknisi_nama}</span>
+                                        </p>
+                                    )}
+                                    {it.jenis_tindak_lanjut_label && (
+                                        <p className="text-[11px] text-amber-800 mt-1 font-medium">
+                                            {it.jenis_tindak_lanjut_label}
                                         </p>
                                     )}
                                     {(it.biaya_aktual > 0 || it.estimasi_biaya > 0) && (
@@ -220,6 +229,28 @@ function TabelItem({ pengajuan }) {
                                                 {formatRupiah(it.biaya_aktual > 0 ? it.biaya_aktual : it.estimasi_biaya)}
                                             </span>
                                         </p>
+                                    )}
+                                    {it.alasan_tindak_lanjut && (
+                                        <div className="mt-1.5 text-[11px] text-amber-900 bg-amber-50 rounded p-2 max-w-xs text-left border border-amber-200">
+                                            <span className="font-semibold block text-[10px] uppercase text-amber-700">Keterangan Teknisi:</span>
+                                            {it.alasan_tindak_lanjut}
+                                        </div>
+                                    )}
+                                    {it.catatan_kasi && (
+                                        <div className="mt-1.5 text-[11px] text-ink-800 bg-surface rounded p-2 max-w-xs text-left border border-line">
+                                            <span className="font-semibold block text-[10px] uppercase text-ink-600">Keputusan Kasi Aset:</span>
+                                            {it.catatan_kasi}
+                                        </div>
+                                    )}
+                                    {it.bukti_url && (
+                                        <a
+                                            href={it.bukti_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="mt-1.5 inline-block text-[11px] font-semibold text-brand-700 hover:underline"
+                                        >
+                                            Lihat bukti pemeriksaan ↗
+                                        </a>
                                     )}
                                     {it.hasil_perbaikan && (
                                         <div className="mt-1.5 text-[11px] text-emerald-900 bg-emerald-50 rounded p-2 max-w-xs text-left border border-emerald-200">
@@ -329,17 +360,24 @@ function TabelItem({ pengajuan }) {
     );
 }
 
-function StatusPerbaikanBadge({ status }) {
+function StatusPerbaikanBadge({ status, label, nada }) {
     const map = {
         menunggu: { label: 'Menunggu', nada: 'netral' },
         diperiksa: { label: 'Diperiksa', nada: 'peringatan' },
         disetujui: { label: 'Disetujui', nada: 'info' },
+        ditugaskan: { label: 'Teknisi Ditugaskan', nada: 'info' },
+        dalam_pemeriksaan: { label: 'Sedang Diperiksa', nada: 'info' },
+        dalam_pengerjaan: { label: 'Dalam Perbaikan', nada: 'info' },
         dalam_perbaikan: { label: 'Dalam Perbaikan', nada: 'info' },
+        menunggu_tindak_lanjut_kasi: { label: 'Sedang Ditindaklanjuti', nada: 'peringatan' },
+        menunggu_keputusan_kasi: { label: 'Sedang Ditindaklanjuti', nada: 'peringatan' },
         selesai: { label: 'Selesai', nada: 'sukses' },
+        tidak_dapat_diperbaiki: { label: 'Tidak Dapat Diperbaiki', nada: 'bahaya' },
+        dibatalkan: { label: 'Dibatalkan', nada: 'bahaya' },
         ditolak: { label: 'Ditolak', nada: 'bahaya' },
     };
     const meta = map[status] ?? { label: status, nada: 'netral' };
-    return <Badge nada={meta.nada}>{meta.label}</Badge>;
+    return <Badge nada={nada || meta.nada}>{label || meta.label}</Badge>;
 }
 
 export default function Show({ pengajuan, modePegawai = false }) {

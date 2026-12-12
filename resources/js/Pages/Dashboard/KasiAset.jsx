@@ -91,9 +91,15 @@ export default function KasiAset({
             <Head title="Dashboard Kasi Aset" />
 
             <PageHeader breadcrumb={['FTI', 'Dashboard Kasi Aset']} judul={judul} deskripsi={deskripsi}>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <TombolLink href={route('kasi-aset.disposisi')} varian="sekunder">
                         Disposisi Pengajuan
+                    </TombolLink>
+                    <TombolLink href={route('perbaikan.index', { tab: 'tindak_lanjut' })} varian="sekunder">
+                        Tindak Lanjut Perbaikan
+                    </TombolLink>
+                    <TombolLink href={route('pemeliharaan.index', { tab: 'tindak_lanjut' })} varian="sekunder">
+                        Tindak Lanjut Pemeliharaan
                     </TombolLink>
                     <TombolLink href={route('kasi-aset.monitoring-penerimaan')}>
                         Monitoring Penerimaan

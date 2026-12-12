@@ -3,14 +3,21 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import Field from '@/Components/ui/Field';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-export default function ModalVendorBaru({ show, onClose, onCreated }) {
+export default function ModalVendorBaru({ show, onClose, onCreated, existingVendors = [], initialName = '' }) {
     const [namaVendor, setNamaVendor] = useState('');
     const [kontak, setKontak] = useState('');
     const [alamat, setAlamat] = useState('');
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (show) {
+            setNamaVendor(initialName || '');
+            setErrors({});
+        }
+    }, [show, initialName]);
 
     const resetForm = () => {
         setNamaVendor('');
@@ -29,11 +36,24 @@ export default function ModalVendorBaru({ show, onClose, onCreated }) {
         e.preventDefault();
         e.stopPropagation();
         setErrors({});
+
+        const namaTrimmed = namaVendor.trim();
+        const namaNormalized = namaTrimmed.toLowerCase();
+        const duplikatLokal = existingVendors.some(
+            (v) => String(v.nama_vendor || '').trim().toLowerCase() === namaNormalized
+        );
+        if (duplikatLokal) {
+            setErrors({
+                nama_vendor: 'Vendor dengan nama tersebut sudah terdaftar di master vendor. Silakan pilih dari daftar vendor.',
+            });
+            return;
+        }
+
         setSaving(true);
 
         try {
             const res = await window.axios.post(route('referensi.vendor.cepat'), {
-                nama_vendor: namaVendor.trim(),
+                nama_vendor: namaTrimmed,
                 kontak: kontak.trim(),
                 alamat: alamat.trim(),
             });

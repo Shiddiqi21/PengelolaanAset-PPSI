@@ -16,6 +16,7 @@ use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\PengajuanStatusService;
+use App\Support\StatusPekerjaanTeknisi;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +44,7 @@ class PenghapusanController extends Controller
         // Ambil daftar aset aktif unit pemohon
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
-            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with([
                 'kategori',
@@ -294,7 +295,7 @@ class PenghapusanController extends Controller
 
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
-            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with(['kategori', 'penempatanAktif.ruangan.gedung', 'penempatanAktif.penanggungJawab']);
 

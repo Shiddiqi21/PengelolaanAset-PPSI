@@ -6,6 +6,7 @@ use App\Models\PenempatanAset;
 use App\Models\Ruangan;
 use App\Models\User;
 use App\Support\PeranNama;
+use App\Support\StatusPekerjaanTeknisi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -226,7 +227,7 @@ class KartuKendaliController extends Controller
             // Status perbaikan/mutasi saat ini tidak relevan untuk arsip masa lalu.
             $sedangDiperbaiki = ! $modeArsip && (
                 $aset?->status_aset === 'dalam_perbaikan'
-                || ($aset && $aset->perbaikan->whereIn('status_perbaikan', ['menunggu', 'dalam_perbaikan'])->isNotEmpty())
+                || ($aset && $aset->perbaikan->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF)->isNotEmpty())
             );
 
             // Pada mode arsip, tandai aset yang kemudian dipindahkan keluar setelah tanggal tsb.

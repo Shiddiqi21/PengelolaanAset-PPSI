@@ -15,6 +15,7 @@ use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\ExcelXlsxExporter;
+use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -763,14 +764,7 @@ class AsetController extends Controller
                 ->locale('id')
                 ->translatedFormat('j M Y');
 
-            $statusPerbaikanLabel = match ($perbaikanAktif->status_perbaikan) {
-                'dalam_perbaikan' => 'Dikerjakan',
-                'diperiksa' => 'Diperiksa',
-                'disetujui' => 'Disetujui',
-                'selesai' => 'Selesai',
-                'ditolak' => 'Ditolak',
-                default => 'Menunggu pemeriksaan',
-            };
+            $statusPerbaikanLabel = StatusPekerjaanTeknisi::metaStatus($perbaikanAktif->status_perbaikan)['label'];
 
             $dataPerbaikanBerjalan = [
                 'nomor' => $perbaikanAktif->pengajuan?->nomor_pengajuan ?? 'PRB-2026-0031',
@@ -835,21 +829,9 @@ class AsetController extends Controller
                 'keterangan' => $p->keterangan,
             ])->values(),
             'riwayat_pemeliharaan' => $aset->pemeliharaan->map(function ($m) {
-                $statusLabel = match ($m->status) {
-                    'terjadwal' => 'Terjadwal',
-                    'dalam_proses' => 'Sedang Dikerjakan',
-                    'selesai' => 'Selesai',
-                    'dibatalkan' => 'Dibatalkan',
-                    default => ucfirst(str_replace('_', ' ', $m->status)),
-                };
-
-                $statusNada = match ($m->status) {
-                    'terjadwal' => 'peringatan',
-                    'dalam_proses' => 'info',
-                    'selesai' => 'sukses',
-                    'dibatalkan' => 'bahaya',
-                    default => 'netral',
-                };
+                $metaStatus = StatusPekerjaanTeknisi::metaStatus($m->status);
+                $statusLabel = $metaStatus['label'];
+                $statusNada = $metaStatus['nada'];
 
                 return [
                     'id' => 'pmh-'.$m->id_pemeliharaan,

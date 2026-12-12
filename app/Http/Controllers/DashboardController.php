@@ -14,6 +14,7 @@ use App\Models\Ruangan;
 use App\Models\User;
 use App\Support\MenuPeran;
 use App\Support\PeranNama;
+use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,8 +33,8 @@ class DashboardController extends Controller
     {
         $totalAset = Aset::query()->count();
         $perluEksekusi = Pengajuan::query()->whereIn('status', ['disetujui_pimpinan', 'diproses'])->count();
-        $perbaikanAktif = ItemPerbaikan::query()->whereIn('status_perbaikan', ['disetujui', 'dalam_perbaikan'])->count();
-        $jadwalPemeliharaan = PemeliharaanAset::query()->whereIn('status', ['terjadwal', 'dalam_proses'])->count();
+        $perbaikanAktif = ItemPerbaikan::query()->whereIn('status_perbaikan', ['disetujui', ...StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TEKNISI_AKTIF])->count();
+        $jadwalPemeliharaan = PemeliharaanAset::query()->whereIn('status', StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_AKTIF)->count();
 
         $kpi = [
             [
@@ -113,7 +114,7 @@ class DashboardController extends Controller
                 'pelaksana:id_pengguna,nama_lengkap',
                 'vendor:id_vendor,nama_vendor',
             ])
-            ->whereIn('status', ['terjadwal', 'dalam_proses'])
+            ->whereIn('status', StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_AKTIF)
             ->orderBy('tanggal_jadwal')
             ->take(5)
             ->get()
@@ -148,6 +149,24 @@ class DashboardController extends Controller
         $menungguMonitoring = PenerimaanAset::query()->where('status_monitoring_kasi', 'menunggu')->count();
         $terverifikasiMonitoring = PenerimaanAset::query()->where('status_monitoring_kasi', 'terverifikasi')->count();
         $menungguDisposisi = Pengajuan::query()->where('status', 'diteruskan_kasi')->count();
+        $tindakLanjutPerbaikan = ItemPerbaikan::query()
+            ->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI)
+            ->count()
+            + ItemPerbaikan::query()
+                ->where('status_perbaikan', StatusPekerjaanTeknisi::STATUS_SELESAI)
+                ->whereHas('evaluasiVendor', fn ($qe) => $qe->where('status_evaluasi', 'vendor_ditetapkan'))
+                ->count();
+        $tindakLanjutPemeliharaan = PemeliharaanAset::query()
+            ->whereIn('status', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI)
+            ->count()
+            + PemeliharaanAset::query()
+                ->where('status', StatusPekerjaanTeknisi::STATUS_SELESAI)
+                ->whereHas('evaluasiVendor', fn ($qe) => $qe->where('status_evaluasi', 'vendor_ditetapkan'))
+                ->count();
+        $menungguTindakLanjutTeknisi = $tindakLanjutPerbaikan + $tindakLanjutPemeliharaan;
+        $hrefTindakLanjut = $tindakLanjutPemeliharaan > 0 && $tindakLanjutPerbaikan === 0
+            ? route('pemeliharaan.index', ['tab' => 'tindak_lanjut'], false)
+            : route('perbaikan.index', ['tab' => 'tindak_lanjut'], false);
 
         $penerimaanTerbaru = PenerimaanAset::query()
             ->with(['vendor', 'verifikator', 'pengajuan'])
@@ -206,11 +225,11 @@ class DashboardController extends Controller
                     'href' => route('kasi-aset.disposisi', absolute: false),
                 ],
                 [
-                    'label' => 'Total aset fakultas',
-                    'nilai' => number_format($totalAset, 0, ',', '.'),
-                    'keterangan' => 'Tercatat pada master inventaris',
-                    'nada' => 'sukses',
-                    'href' => route('aset.index', absolute: false),
+                    'label' => 'Tindak lanjut teknisi',
+                    'nilai' => (string) $menungguTindakLanjutTeknisi,
+                    'keterangan' => "Perbaikan: {$tindakLanjutPerbaikan} · Pemeliharaan: {$tindakLanjutPemeliharaan}",
+                    'nada' => $menungguTindakLanjutTeknisi > 0 ? 'peringatan' : 'sukses',
+                    'href' => $hrefTindakLanjut,
                 ],
             ],
             'penerimaanTerbaru' => $penerimaanTerbaru,
@@ -666,9 +685,13 @@ class DashboardController extends Controller
             ->orderBy('tanggal_jadwal')
             ->get();
 
-        $perbaikanAktif = $semuaPerbaikan->whereIn('status_perbaikan', ['menunggu', 'disetujui', 'dalam_perbaikan']);
-        $sedangDikerjakan = $semuaPerbaikan->where('status_perbaikan', 'dalam_perbaikan')->count();
-        $pemeliharaanAktif = $semuaPemeliharaan->whereIn('status', ['terjadwal', 'dalam_proses']);
+        $perbaikanAktif = $semuaPerbaikan->whereIn('status_perbaikan', ['menunggu', 'disetujui', ...StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TEKNISI_AKTIF]);
+        $sedangDikerjakan = $semuaPerbaikan->whereIn('status_perbaikan', [
+            StatusPekerjaanTeknisi::STATUS_DALAM_PEMERIKSAAN,
+            StatusPekerjaanTeknisi::STATUS_DALAM_PENGERJAAN,
+            'dalam_perbaikan',
+        ])->count();
+        $pemeliharaanAktif = $semuaPemeliharaan->whereIn('status', StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_AKTIF);
         $totalSelesai = $semuaPerbaikan->where('status_perbaikan', 'selesai')->count()
             + $semuaPemeliharaan->where('status', 'selesai')->count();
 
@@ -689,16 +712,20 @@ class DashboardController extends Controller
 
         $tugas = [
             'total' => $perbaikanAktif->count(),
-            'baris' => $perbaikanAktif->take(10)->map(fn (ItemPerbaikan $item) => [
-                'nomor' => $item->pengajuan?->nomor_pengajuan ?? 'PRB-'.$item->id_item_perbaikan,
-                'aset' => $item->aset ? "{$item->aset->kode_aset} • {$item->aset->nama_barang}" : '-',
-                'lokasi' => $item->aset?->penempatanAktif?->ruangan?->nama_ruangan ?? 'Belum ditempatkan',
-                'target' => $item->tanggal_mulai?->locale('id')->translatedFormat('j M Y') ?? 'Segera',
-                'status' => $item->status_perbaikan === 'dalam_perbaikan' ? 'Sedang dikerjakan' : 'Menunggu dikerjakan',
-                'nada' => $item->status_perbaikan === 'dalam_perbaikan' ? 'info' : 'peringatan',
-                'aksi' => 'Kerjakan',
-                'href' => $hrefTugas,
-            ])->values()->all(),
+            'baris' => $perbaikanAktif->take(10)->map(function (ItemPerbaikan $item) use ($hrefTugas) {
+                $meta = StatusPekerjaanTeknisi::metaStatus($item->status_perbaikan);
+
+                return [
+                    'nomor' => $item->pengajuan?->nomor_pengajuan ?? 'PRB-'.$item->id_item_perbaikan,
+                    'aset' => $item->aset ? "{$item->aset->kode_aset} • {$item->aset->nama_barang}" : '-',
+                    'lokasi' => $item->aset?->penempatanAktif?->ruangan?->nama_ruangan ?? 'Belum ditempatkan',
+                    'target' => $item->tanggal_mulai?->locale('id')->translatedFormat('j M Y') ?? 'Segera',
+                    'status' => $meta['label'],
+                    'nada' => $meta['nada'],
+                    'aksi' => 'Kerjakan',
+                    'href' => $hrefTugas,
+                ];
+            })->values()->all(),
         ];
 
         $aktivitas = $semuaPerbaikan

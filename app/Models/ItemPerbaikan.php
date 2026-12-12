@@ -14,8 +14,9 @@ class ItemPerbaikan extends Model
     protected $fillable = [
         'id_pengajuan', 'id_aset', 'id_teknisi', 'id_vendor',
         'deskripsi_kerusakan', 'foto_kerusakan_path', 'hasil_pemeriksaan',
-        'estimasi_biaya', 'perlu_vendor', 'harga_penawaran', 'status_perbaikan',
-        'tanggal_mulai', 'tanggal_selesai', 'hasil_perbaikan', 'biaya_aktual',
+        'alasan_tindak_lanjut', 'bukti_pemeriksaan_path', 'catatan_kasi',
+        'estimasi_biaya', 'jenis_tindak_lanjut', 'jalur_pengerjaan', 'perlu_vendor', 'harga_penawaran',
+        'status_perbaikan', 'tanggal_mulai', 'tanggal_selesai', 'hasil_perbaikan', 'biaya_aktual',
     ];
 
     protected function casts(): array
@@ -45,5 +46,16 @@ class ItemPerbaikan extends Model
     public function vendor()
     {
         return $this->belongsTo(Vendor::class, 'id_vendor', 'id_vendor');
+    }
+
+    public function evaluasiVendor()
+    {
+        return $this->hasOne(EvaluasiVendor::class, 'id_item_perbaikan', 'id_item_perbaikan');
+    }
+
+    public function kebutuhanBarang()
+    {
+        return $this->hasMany(KebutuhanBarangPerbaikan::class, 'id_item_perbaikan', 'id_item_perbaikan')
+            ->orderBy('id_kebutuhan_barang');
     }
 }

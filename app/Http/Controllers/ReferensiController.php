@@ -10,6 +10,7 @@ use App\Services\ActivityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -78,7 +79,22 @@ class ReferensiController extends Controller
             'alamat.required' => 'Alamat vendor wajib diisi.',
         ]);
 
-        $vendor = Vendor::query()->create($data);
+        $namaNormalized = mb_strtolower(trim((string) $data['nama_vendor']));
+        $duplikat = Vendor::query()
+            ->whereRaw('LOWER(TRIM(nama_vendor)) = ?', [$namaNormalized])
+            ->exists();
+
+        if ($duplikat) {
+            throw ValidationException::withMessages([
+                'nama_vendor' => 'Vendor dengan nama tersebut sudah terdaftar di master vendor. Silakan pilih dari daftar vendor.',
+            ]);
+        }
+
+        $vendor = Vendor::query()->create([
+            'nama_vendor' => trim((string) $data['nama_vendor']),
+            'kontak' => trim((string) $data['kontak']),
+            'alamat' => trim((string) $data['alamat']),
+        ]);
 
         ActivityLogger::record('tambah_vendor', 'vendor', $vendor->id_vendor, "Menambahkan vendor {$vendor->nama_vendor}");
 
@@ -102,7 +118,22 @@ class ReferensiController extends Controller
             'alamat.required' => 'Alamat vendor wajib diisi.',
         ]);
 
-        $vendor = Vendor::query()->create($data);
+        $namaNormalized = mb_strtolower(trim((string) $data['nama_vendor']));
+        $duplikat = Vendor::query()
+            ->whereRaw('LOWER(TRIM(nama_vendor)) = ?', [$namaNormalized])
+            ->exists();
+
+        if ($duplikat) {
+            throw ValidationException::withMessages([
+                'nama_vendor' => 'Vendor dengan nama tersebut sudah terdaftar di master vendor. Silakan pilih dari daftar vendor.',
+            ]);
+        }
+
+        $vendor = Vendor::query()->create([
+            'nama_vendor' => trim((string) $data['nama_vendor']),
+            'kontak' => trim((string) $data['kontak']),
+            'alamat' => trim((string) $data['alamat']),
+        ]);
 
         ActivityLogger::record(
             'tambah_vendor',

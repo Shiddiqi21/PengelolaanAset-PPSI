@@ -1,3 +1,5 @@
+import PanelKebutuhanBarangPerbaikan from '@/Components/KasiAset/PanelKebutuhanBarangPerbaikan';
+import PanelTindakLanjutKasi from '@/Components/KasiAset/PanelTindakLanjutKasi';
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
@@ -14,7 +16,7 @@ import SelectInput from '@/Components/ui/SelectInput';
 import StatusText from '@/Components/ui/StatusText';
 import TabNav from '@/Components/ui/TabNav';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 function formatRupiah(angka) {
@@ -27,25 +29,32 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendor = [], tabAktif, filters }) {
+export default function Index({
+    daftarPerbaikan,
+    daftarTeknisi = [],
+    daftarVendor = [],
+    riwayatVendor = [],
+    jumlahMenungguKasi = 0,
+    tabAktif,
+    filters,
+}) {
+    const { auth } = usePage().props;
+    const isKasiAset =
+        auth?.user?.peran === 'Kasi Aset' ||
+        (Array.isArray(auth?.user?.semua_peran) && auth.user.semua_peran.includes('Kasi Aset'));
     const [q, setQ] = useState(filters.q || '');
     const [modalBuka, setModalBuka] = useState(false);
     const [targetItem, setTargetItem] = useState(null);
     const isFirstRender = useRef(true);
 
+    const activeTarget = targetItem
+        ? daftarPerbaikan.data.find((d) => d.id_item_perbaikan === targetItem.id_item_perbaikan) ?? targetItem
+        : null;
+
     const formTugaskan = useForm({
-        jenis_pelaksana: 'teknisi',
         id_teknisi: daftarTeknisi[0]?.id_pengguna ? String(daftarTeknisi[0].id_pengguna) : '',
-        id_vendor: daftarVendor[0]?.id_vendor ? String(daftarVendor[0].id_vendor) : '',
-        harga_penawaran: '',
         estimasi_biaya: '',
         catatan: '',
-    });
-
-    const formSelesaiVendor = useForm({
-        hasil_perbaikan: '',
-        biaya_aktual: '',
-        kondisi_akhir: 'baik',
     });
 
     const terapkanFilter = (keyword, tab) => {
@@ -81,25 +90,15 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
         formTugaskan.reset();
         formTugaskan.clearErrors();
         formTugaskan.setData({
-            jenis_pelaksana: 'teknisi',
             id_teknisi: daftarTeknisi[0]?.id_pengguna ? String(daftarTeknisi[0].id_pengguna) : '',
-            id_vendor: daftarVendor[0]?.id_vendor ? String(daftarVendor[0].id_vendor) : '',
-            harga_penawaran: '',
             estimasi_biaya: item.estimasi_biaya ? String(item.estimasi_biaya) : '',
             catatan: '',
-        });
-        formSelesaiVendor.reset();
-        formSelesaiVendor.clearErrors();
-        formSelesaiVendor.setData({
-            hasil_perbaikan: '',
-            biaya_aktual: item.harga_penawaran ? String(item.harga_penawaran) : (item.estimasi_biaya ? String(item.estimasi_biaya) : ''),
-            kondisi_akhir: 'baik',
         });
         setModalBuka(true);
     };
 
     const tutupModal = () => {
-        if (!formTugaskan.processing && !formSelesaiVendor.processing) {
+        if (!formTugaskan.processing) {
             setModalBuka(false);
             setTargetItem(null);
         }
@@ -117,22 +116,10 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
         });
     };
 
-    const kirimSelesaiVendor = (e) => {
-        e.preventDefault();
-        if (!targetItem) return;
-
-        formSelesaiVendor.post(route('perbaikan.selesai-vendor', targetItem.id_item_perbaikan), {
-            preserveScroll: true,
-            onSuccess: () => {
-                tutupModal();
-            },
-        });
-    };
-
     const kolom = [
         {
             kunci: 'nomor_pengajuan',
-            judul: 'Nomor Tiket',
+            judul: 'nomor_pengajuan',
             className: 'font-semibold text-brand-700 whitespace-nowrap',
         },
         {
@@ -154,11 +141,24 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
             ),
         },
         {
-            judul: 'Pelaksana Ditugaskan',
+            judul: 'Pelaksana & Tindak Lanjut',
             render: (b) => (
-                <span className={`text-xs ${b.pelaksana === '-' ? 'italic text-ink-400' : 'font-medium text-ink-900'}`}>
-                    {b.pelaksana}
-                </span>
+                <div className="space-y-1">
+                    <span className={`block text-xs ${b.pelaksana === '-' ? 'italic text-ink-400' : 'font-medium text-ink-900'}`}>
+                        {b.pelaksana}
+                    </span>
+                    {b.jenis_tindak_lanjut_label && (
+                        <Badge nada={b.jenis_tindak_lanjut === 'tidak_dapat_diperbaiki' ? 'bahaya' : 'peringatan'}>
+                            {b.jenis_tindak_lanjut_label}
+                        </Badge>
+                    )}
+                </div>
+            ),
+        },
+        {
+            judul: 'Tanggal',
+            render: (b) => (
+                <span className="text-xs text-ink-600 whitespace-nowrap">{b.tanggal_pemeriksaan}</span>
             ),
         },
         {
@@ -168,23 +168,33 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
         {
             judul: 'Aksi',
             className: 'text-right whitespace-nowrap',
-            render: (b) => (
-                <button
-                    type="button"
-                    onClick={() => bukaModal(b)}
-                    className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        b.bisa_ditugaskan
-                            ? 'bg-brand-50 text-brand-700 hover:bg-brand-100'
-                            : 'border border-line bg-white text-ink-700 hover:bg-surface'
-                    }`}
-                >
-                    {b.bisa_ditugaskan
-                        ? 'Tugaskan pelaksana'
-                        : b.bisa_diselesaikan_operator
-                          ? 'Catat selesai vendor'
-                          : 'Lihat rincian'}
-                </button>
-            ),
+            render: (b) => {
+                const perluAksiKasi = isKasiAset && (b.bisa_tindak_lanjut_kasi || b.evaluasi_vendor?.bisa_evaluasi_hasil);
+
+                return (
+                    <button
+                        type="button"
+                        onClick={() => bukaModal(b)}
+                        className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                            b.bisa_ditugaskan
+                                ? 'bg-brand-50 text-brand-700 hover:bg-brand-100'
+                                : perluAksiKasi
+                                  ? 'bg-brand-700 text-white hover:bg-brand-800'
+                                  : 'border border-line bg-white text-ink-700 hover:bg-surface'
+                        }`}
+                    >
+                        {b.bisa_ditugaskan
+                            ? 'Tugaskan teknisi'
+                            : isKasiAset && b.bisa_tindak_lanjut_kasi
+                              ? b.jenis_tindak_lanjut === 'butuh_vendor'
+                                  ? 'Evaluasi & pilih vendor'
+                                  : 'Proses tindak lanjut'
+                              : isKasiAset && b.evaluasi_vendor?.bisa_evaluasi_hasil
+                                ? 'Isi evaluasi vendor'
+                                : 'Lihat detail'}
+                    </button>
+                );
+            },
         },
     ];
 
@@ -195,7 +205,7 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
             <PageHeader
                 breadcrumb={['FTI', 'Perbaikan aset']}
                 judul="Pemrosesan perbaikan aset"
-                deskripsi="Kelola penugasan teknisi internal fakultas atau vendor eksternal untuk usulan perbaikan aset yang telah disetujui pimpinan."
+                deskripsi="Tugaskan teknisi internal fakultas untuk memeriksa dan menangani usulan perbaikan aset yang telah disetujui."
             />
 
             <div className="space-y-4">
@@ -208,12 +218,17 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                             aktif: tabAktif === 'antrean',
                         },
                         {
-                            label: 'Dalam Perbaikan',
+                            label: 'Dalam proses teknisi',
                             href: route('perbaikan.index', { tab: 'proses', ...(q ? { q } : {}) }),
                             aktif: tabAktif === 'proses',
                         },
                         {
-                            label: 'Perbaikan selesai',
+                            label: jumlahMenungguKasi > 0 ? `Perlu tindak lanjut (${jumlahMenungguKasi})` : 'Perlu tindak lanjut',
+                            href: route('perbaikan.index', { tab: 'tindak_lanjut', ...(q ? { q } : {}) }),
+                            aktif: tabAktif === 'tindak_lanjut',
+                        },
+                        {
+                            label: 'Selesai / ditutup',
                             href: route('perbaikan.index', { tab: 'selesai', ...(q ? { q } : {}) }),
                             aktif: tabAktif === 'selesai',
                         },
@@ -249,12 +264,16 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                                         ? 'Data perbaikan tidak ditemukan'
                                         : tabAktif === 'antrean'
                                           ? 'Tidak ada perbaikan yang menunggu penugasan'
-                                          : 'Belum ada data perbaikan'
+                                          : tabAktif === 'tindak_lanjut'
+                                            ? 'Tidak ada perbaikan yang menunggu tindak lanjut'
+                                            : 'Belum ada data perbaikan'
                                 }
                                 deskripsi={
                                     q
                                         ? 'Tidak ditemukan usulan perbaikan yang cocok dengan kata kunci pencarian.'
-                                        : 'Aset yang telah disetujui pimpinan akan muncul di antrean ini.'
+                                        : tabAktif === 'tindak_lanjut'
+                                          ? 'Permintaan vendor, pengadaan, aset tidak dapat diperbaiki, atau evaluasi hasil vendor akan muncul di sini.'
+                                          : 'Aset yang telah disetujui pimpinan akan muncul di antrean ini.'
                                 }
                             />
                         }
@@ -268,49 +287,53 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                 </Card>
             </div>
 
-            {/* Modal Penugasan / Rincian Perbaikan */}
-            <Modal show={modalBuka} onClose={tutupModal} maxWidth="2xl">
-                {targetItem && (
-                    <div className="p-6">
-                        <div className="flex items-start justify-between border-b border-line pb-4">
+            {/* Modal Penugasan / Tindak Lanjut / Rincian Perbaikan */}
+            <Modal
+                show={modalBuka}
+                onClose={tutupModal}
+                maxWidth={!activeTarget?.bisa_ditugaskan && isKasiAset && (activeTarget?.bisa_tindak_lanjut_kasi || activeTarget?.evaluasi_vendor || activeTarget?.kebutuhan_barang?.length > 0) ? '4xl' : '2xl'}
+            >
+                {activeTarget && (
+                    <div className="flex max-h-[90vh] flex-col overflow-hidden">
+                        <div className="flex shrink-0 items-start justify-between border-b border-line bg-white px-6 py-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                    {targetItem.bisa_ditugaskan
-                                        ? 'Penugasan Pelaksana Perbaikan'
-                                        : targetItem.bisa_diselesaikan_operator
-                                          ? 'Catat Penyelesaian Vendor'
+                                    {activeTarget.bisa_ditugaskan
+                                        ? 'Penugasan Teknisi Perbaikan'
+                                        : isKasiAset && activeTarget.bisa_tindak_lanjut_kasi
+                                          ? 'Tindak Lanjut & Evaluasi Vendor'
                                           : 'Rincian Perbaikan Aset'}
                                 </span>
-                                <h3 className="text-xl font-bold text-ink-900">{targetItem.nomor_pengajuan}</h3>
+                                <h3 className="text-xl font-bold text-ink-900">{activeTarget.nomor_pengajuan}</h3>
                                 <p className="text-xs text-ink-600">
-                                    Pengusul: {targetItem.pemohon_nama} • {targetItem.unit_nama}
+                                    Pengusul: {activeTarget.pemohon_nama} • {activeTarget.unit_nama}
                                 </p>
                             </div>
-                            <Badge nada={targetItem.status_nada}>{targetItem.status_label}</Badge>
+                            <Badge nada={activeTarget.status_nada}>{activeTarget.status_label}</Badge>
                         </div>
 
-                        <div className="my-5 space-y-4">
-                            {/* Rincian Aset & Kerusakan */}
-                            <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-2">
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <Badge nada="brand">{targetItem.kode_aset}</Badge>
-                                        <span className="font-semibold text-ink-900 text-sm">{targetItem.nama_barang}</span>
+                        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+                            {/* Rincian Aset & Kerusakan (Ringkas) */}
+                            <div className="rounded-xl border border-line bg-surface/60 p-4 text-xs space-y-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Badge nada="brand">{activeTarget.kode_aset}</Badge>
+                                        <span className="font-semibold text-ink-900 text-sm">{activeTarget.nama_barang}</span>
                                     </div>
-                                    <span className="text-ink-500 font-medium">Model: {targetItem.merek_tipe}</span>
+                                    <span className="text-ink-500 font-medium">Model: {activeTarget.merek_tipe}</span>
                                 </div>
                                 <div className="border-t border-line/60 pt-2">
-                                    <span className="font-medium text-ink-500 block">Deskripsi Kerusakan dari Pemohon:</span>
-                                    <p className="mt-1 text-ink-800 whitespace-pre-wrap leading-relaxed">
-                                        {targetItem.deskripsi_kerusakan}
+                                    <span className="font-medium text-ink-500 block">Deskripsi Kerusakan:</span>
+                                    <p className="mt-0.5 text-ink-800 whitespace-pre-wrap leading-relaxed">
+                                        {activeTarget.deskripsi_kerusakan}
                                     </p>
                                 </div>
-                                {targetItem.foto_url && (
+                                {activeTarget.foto_url && (
                                     <div className="border-t border-line/60 pt-2">
                                         <span className="font-medium text-ink-500 block mb-1">Bukti Foto Fisik Kerusakan:</span>
-                                        <a href={targetItem.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
+                                        <a href={activeTarget.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
                                             <img
-                                                src={targetItem.foto_url}
+                                                src={activeTarget.foto_url}
                                                 alt="Bukti Kerusakan"
                                                 className="h-28 w-28 rounded-lg object-cover border border-line group-hover:opacity-90 shadow-sm"
                                             />
@@ -323,148 +346,114 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                             </div>
 
                             {/* Informasi Pelaksanaan Jika Sudah Ditugaskan / Selesai */}
-                            {!targetItem.bisa_ditugaskan && (
+                            {!activeTarget.bisa_ditugaskan && (
                                 <div className="rounded-lg border border-line p-4 text-xs space-y-3">
                                     <div className="flex justify-between items-center border-b border-line pb-2">
-                                        <span className="font-semibold text-ink-900">Pelaksana Ditugaskan:</span>
-                                        <span className="font-medium text-brand-700">{targetItem.pelaksana}</span>
+                                        <span className="font-semibold text-ink-900">Pelaksana & Teknisi Penanggung Jawab:</span>
+                                        <span className="font-medium text-brand-700">{activeTarget.pelaksana}</span>
                                     </div>
-                                    {targetItem.hasil_pemeriksaan && (
-                                        <div>
-                                            <span className="font-medium text-ink-500 block">Analisis / Hasil Pemeriksaan Teknisi:</span>
-                                            <p className="mt-1 text-ink-800 whitespace-pre-wrap">{targetItem.hasil_pemeriksaan}</p>
+                                    {activeTarget.jenis_tindak_lanjut_label && (
+                                        <div className="flex justify-between items-center">
+                                            <span className="font-medium text-ink-500">Keputusan Pemeriksaan Teknisi:</span>
+                                            <Badge nada={activeTarget.jenis_tindak_lanjut === 'tidak_dapat_diperbaiki' ? 'bahaya' : 'peringatan'}>
+                                                {activeTarget.jenis_tindak_lanjut_label}
+                                            </Badge>
                                         </div>
                                     )}
-                                    {targetItem.hasil_perbaikan && (
+                                    {activeTarget.hasil_pemeriksaan && (
+                                        <div>
+                                            <span className="font-medium text-ink-500 block">Hasil Pemeriksaan Teknisi:</span>
+                                            <p className="mt-1 text-ink-800 whitespace-pre-wrap">{activeTarget.hasil_pemeriksaan}</p>
+                                        </div>
+                                    )}
+                                    {activeTarget.alasan_tindak_lanjut && (
+                                        <div className="rounded-md bg-amber-50 border border-amber-200 p-2.5">
+                                            <span className="font-semibold text-amber-900 block">Keterangan Kebutuhan / Alasan Teknisi:</span>
+                                            <p className="mt-1 text-amber-800 whitespace-pre-wrap">{activeTarget.alasan_tindak_lanjut}</p>
+                                        </div>
+                                    )}
+                                    {activeTarget.bukti_url && (
+                                        <div>
+                                            <span className="font-medium text-ink-500 block mb-1">Bukti / Dokumen Pemeriksaan Teknisi:</span>
+                                            <a
+                                                href={activeTarget.bukti_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-100"
+                                            >
+                                                Lihat bukti pemeriksaan ↗
+                                            </a>
+                                        </div>
+                                    )}
+                                    {activeTarget.catatan_kasi && (
+                                        <div className="rounded-md bg-surface border border-line p-2.5">
+                                            <span className="font-semibold text-ink-900 block">Arahan / Keputusan Kasi Aset:</span>
+                                            <p className="mt-1 text-ink-700 whitespace-pre-wrap">{activeTarget.catatan_kasi}</p>
+                                        </div>
+                                    )}
+                                    {activeTarget.hasil_perbaikan && (
                                         <div>
                                             <span className="font-medium text-ink-500 block">Tindakan Hasil Perbaikan:</span>
-                                            <p className="mt-1 text-ink-800 whitespace-pre-wrap">{targetItem.hasil_perbaikan}</p>
+                                            <p className="mt-1 text-ink-800 whitespace-pre-wrap">{activeTarget.hasil_perbaikan}</p>
                                         </div>
                                     )}
-                                    {targetItem.biaya_aktual > 0 && (
+                                    {activeTarget.biaya_aktual > 0 && (
                                         <div className="border-t border-line pt-2 flex justify-between items-center">
                                             <span className="font-semibold text-ink-900">Biaya Aktual Realisasi:</span>
-                                            <span className="font-bold text-brand-700 text-sm">{formatRupiah(targetItem.biaya_aktual)}</span>
+                                            <span className="font-bold text-brand-700 text-sm">{formatRupiah(activeTarget.biaya_aktual)}</span>
                                         </div>
                                     )}
                                 </div>
                             )}
 
-                            {/* Form Penugasan (Hanya jika status 'disetujui' dan siap ditugaskan) */}
-                            {targetItem.bisa_ditugaskan && (
+                            {/* Panel Terintegrasi Tindak Lanjut & Evaluasi Vendor Kasi Aset */}
+                            {!activeTarget.bisa_ditugaskan && isKasiAset && (activeTarget.bisa_tindak_lanjut_kasi || activeTarget.evaluasi_vendor || activeTarget.kebutuhan_barang?.length > 0) && (
+                                <PanelTindakLanjutKasi
+                                    item={activeTarget}
+                                    daftarVendor={daftarVendor}
+                                    riwayatVendor={riwayatVendor}
+                                    onSelesaiAksi={tutupModal}
+                                />
+                            )}
+
+                            {/* Daftar Kebutuhan Barang Tambahan (Read-only untuk Operator Aset) */}
+                            {!activeTarget.bisa_ditugaskan && !isKasiAset && activeTarget.kebutuhan_barang?.length > 0 && (
+                                <PanelKebutuhanBarangPerbaikan
+                                    kebutuhanList={activeTarget.kebutuhan_barang}
+                                    isKasiAset={false}
+                                />
+                            )}
+
+                            {/* Form Penugasan (Hanya teknisi internal fakultas) */}
+                            {activeTarget.bisa_ditugaskan && (
                                 <form id="form-penugasan" onSubmit={kirimPenugasan} className="space-y-4">
+                                    <div className="rounded-lg border border-brand-200 bg-brand-50/50 px-3.5 py-2.5 text-xs text-brand-800">
+                                        Penugasan awal hanya memilih <strong>Teknisi Internal Fakultas</strong>. Kebutuhan vendor atau pengadaan suku cadang ditentukan setelah teknisi melakukan pemeriksaan aset.
+                                    </div>
+
                                     <Field
-                                        label="Jenis Pelaksana Perbaikan"
-                                        htmlFor="jenis_pelaksana"
-                                        error={formTugaskan.errors.jenis_pelaksana}
+                                        label="Teknisi Fakultas yang Ditugaskan"
+                                        htmlFor="id_teknisi"
+                                        error={formTugaskan.errors.id_teknisi}
                                     >
-                                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                            {[
-                                                {
-                                                    value: 'teknisi',
-                                                    label: 'Teknisi Internal Fakultas',
-                                                    sub: 'Ditangani tim teknisi FTI',
-                                                },
-                                                {
-                                                    value: 'vendor',
-                                                    label: 'Vendor Eksternal',
-                                                    sub: 'Diserahkan ke rekanan jasa/garansi',
-                                                },
-                                            ].map((opt) => (
-                                                <label
-                                                    key={opt.value}
-                                                    className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition ${
-                                                        formTugaskan.data.jenis_pelaksana === opt.value
-                                                            ? 'border-brand-500 bg-brand-50/60'
-                                                            : 'border-line hover:bg-surface'
-                                                    }`}
-                                                >
-                                                    <input
-                                                        type="radio"
-                                                        name="jenis_pelaksana"
-                                                        value={opt.value}
-                                                        checked={formTugaskan.data.jenis_pelaksana === opt.value}
-                                                        onChange={(e) => formTugaskan.setData('jenis_pelaksana', e.target.value)}
-                                                        className="mt-0.5 text-brand-600 focus:ring-brand-600"
-                                                    />
-                                                    <div>
-                                                        <p className="text-sm font-semibold text-ink-900">{opt.label}</p>
-                                                        <p className="text-[11px] text-ink-500">{opt.sub}</p>
-                                                    </div>
-                                                </label>
+                                        <SelectInput
+                                            id="id_teknisi"
+                                            className="block w-full"
+                                            value={formTugaskan.data.id_teknisi}
+                                            onChange={(e) => formTugaskan.setData('id_teknisi', e.target.value)}
+                                            required
+                                        >
+                                            <option value="">-- Pilih teknisi fakultas --</option>
+                                            {daftarTeknisi.map((t) => (
+                                                <option key={t.id_pengguna} value={t.id_pengguna}>
+                                                    {t.nama_lengkap} (NIP: {t.nip || '-'})
+                                                </option>
                                             ))}
-                                        </div>
+                                        </SelectInput>
                                     </Field>
 
-                                    {formTugaskan.data.jenis_pelaksana === 'teknisi' ? (
-                                        <Field
-                                            label="Teknisi Fakultas yang Ditugaskan"
-                                            htmlFor="id_teknisi"
-                                            error={formTugaskan.errors.id_teknisi}
-                                        >
-                                            <SelectInput
-                                                id="id_teknisi"
-                                                className="block w-full"
-                                                value={formTugaskan.data.id_teknisi}
-                                                onChange={(e) => formTugaskan.setData('id_teknisi', e.target.value)}
-                                                required
-                                            >
-                                                <option value="">-- Pilih teknisi fakultas --</option>
-                                                {daftarTeknisi.map((t) => (
-                                                    <option key={t.id_pengguna} value={t.id_pengguna}>
-                                                        {t.nama_lengkap} (NIP: {t.nip || '-'})
-                                                    </option>
-                                                ))}
-                                            </SelectInput>
-                                        </Field>
-                                    ) : (
-                                        <div className="space-y-4">
-                                            <Field
-                                                label="Vendor Eksternal yang Ditugaskan"
-                                                htmlFor="id_vendor"
-                                                error={formTugaskan.errors.id_vendor}
-                                            >
-                                                <SelectInput
-                                                    id="id_vendor"
-                                                    className="block w-full"
-                                                    value={formTugaskan.data.id_vendor}
-                                                    onChange={(e) => formTugaskan.setData('id_vendor', e.target.value)}
-                                                    required
-                                                >
-                                                    <option value="">-- Pilih vendor eksternal --</option>
-                                                    {daftarVendor.map((v) => (
-                                                        <option key={v.id_vendor} value={v.id_vendor}>
-                                                            {v.nama_vendor} {v.kontak ? `(${v.kontak})` : ''}
-                                                        </option>
-                                                    ))}
-                                                </SelectInput>
-                                            </Field>
-
-                                            <Field
-                                                label="Teknisi Penanggung Jawab (Pendamping Vendor)"
-                                                htmlFor="id_teknisi_vendor"
-                                                error={formTugaskan.errors.id_teknisi}
-                                            >
-                                                <SelectInput
-                                                    id="id_teknisi_vendor"
-                                                    className="block w-full"
-                                                    value={formTugaskan.data.id_teknisi}
-                                                    onChange={(e) => formTugaskan.setData('id_teknisi', e.target.value)}
-                                                    required
-                                                >
-                                                    <option value="">-- Pilih teknisi penanggung jawab --</option>
-                                                    {daftarTeknisi.map((t) => (
-                                                        <option key={t.id_pengguna} value={t.id_pengguna}>
-                                                            {t.nama_lengkap} (NIP: {t.nip || '-'})
-                                                        </option>
-                                                    ))}
-                                                </SelectInput>
-                                            </Field>
-                                        </div>
-                                    )}
-
                                     <Field
-                                        label="Estimasi Biaya / Plafon Maksimal (Opsional)"
+                                        label="Estimasi Biaya"
                                         htmlFor="estimasi_biaya"
                                         error={formTugaskan.errors.estimasi_biaya}
                                     >
@@ -494,83 +483,16 @@ export default function Index({ daftarPerbaikan, daftarTeknisi = [], daftarVendo
                                     </Field>
                                 </form>
                             )}
-
-                            {/* Form Catat Penyelesaian Vendor Eksternal */}
-                            {targetItem.bisa_diselesaikan_operator && (
-                                <form id="form-selesai-vendor" onSubmit={kirimSelesaiVendor} className="space-y-4 rounded-lg border border-line bg-surface p-4">
-                                    <h4 className="text-sm font-bold text-ink-900">Catat Penyelesaian Perbaikan Vendor</h4>
-
-                                    <Field
-                                        label="Tindakan / Hasil Perbaikan Vendor (Wajib)"
-                                        htmlFor="hasil_perbaikan_vendor"
-                                        error={formSelesaiVendor.errors.hasil_perbaikan}
-                                    >
-                                        <textarea
-                                            id="hasil_perbaikan_vendor"
-                                            rows={3}
-                                            required
-                                            className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
-                                            value={formSelesaiVendor.data.hasil_perbaikan}
-                                            onChange={(e) => formSelesaiVendor.setData('hasil_perbaikan', e.target.value)}
-                                            placeholder="Jelaskan hasil perbaikan atau penggantian komponen oleh vendor..."
-                                        />
-                                    </Field>
-
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                        <Field
-                                            label="Biaya Aktual Tagihan Vendor (Opsional)"
-                                            htmlFor="biaya_aktual_vendor"
-                                            error={formSelesaiVendor.errors.biaya_aktual}
-                                        >
-                                            <TextInput
-                                                id="biaya_aktual_vendor"
-                                                type="number"
-                                                min="0"
-                                                className="block w-full"
-                                                value={formSelesaiVendor.data.biaya_aktual}
-                                                onChange={(e) => formSelesaiVendor.setData('biaya_aktual', e.target.value)}
-                                                placeholder="Contoh: 1200000"
-                                            />
-                                        </Field>
-
-                                        <Field
-                                            label="Kondisi Akhir Aset"
-                                            htmlFor="kondisi_akhir_vendor"
-                                            error={formSelesaiVendor.errors.kondisi_akhir}
-                                        >
-                                            <SelectInput
-                                                id="kondisi_akhir_vendor"
-                                                className="block w-full"
-                                                value={formSelesaiVendor.data.kondisi_akhir}
-                                                onChange={(e) => formSelesaiVendor.setData('kondisi_akhir', e.target.value)}
-                                            >
-                                                <option value="baik">Baik — Berfungsi normal</option>
-                                                <option value="kurang_baik">Rusak Ringan — Berfungsi terbatas</option>
-                                                <option value="rusak_berat">Rusak Berat — Rekomendasi penghapusan</option>
-                                            </SelectInput>
-                                        </Field>
-                                    </div>
-                                </form>
-                            )}
                         </div>
 
-                        <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
-                            {targetItem.bisa_ditugaskan ? (
+                        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line bg-surface/60 px-6 py-3.5">
+                            {activeTarget.bisa_ditugaskan ? (
                                 <>
                                     <SecondaryButton onClick={tutupModal} disabled={formTugaskan.processing}>
                                         Batal
                                     </SecondaryButton>
                                     <PrimaryButton type="submit" form="form-penugasan" disabled={formTugaskan.processing}>
                                         {formTugaskan.processing ? 'Menyimpan...' : 'Simpan penugasan'}
-                                    </PrimaryButton>
-                                </>
-                            ) : targetItem.bisa_diselesaikan_operator ? (
-                                <>
-                                    <SecondaryButton onClick={tutupModal} disabled={formSelesaiVendor.processing}>
-                                        Batal
-                                    </SecondaryButton>
-                                    <PrimaryButton type="submit" form="form-selesai-vendor" disabled={formSelesaiVendor.processing}>
-                                        {formSelesaiVendor.processing ? 'Menyimpan...' : 'Selesaikan perbaikan vendor'}
                                     </PrimaryButton>
                                 </>
                             ) : (

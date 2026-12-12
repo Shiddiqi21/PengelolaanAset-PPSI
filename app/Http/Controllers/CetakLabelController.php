@@ -9,6 +9,7 @@ use App\Models\KategoriAset;
 use App\Models\PemeliharaanAset;
 use App\Models\PenempatanAset;
 use App\Models\Ruangan;
+use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -294,7 +295,7 @@ class CetakLabelController extends Controller
             ];
         })->values();
 
-        $perbaikanAktif = $riwayatPerbaikan->first(fn (array $p) => in_array($p['status_perbaikan'], ['menunggu', 'disetujui', 'dalam_perbaikan'], true));
+        $perbaikanAktif = $riwayatPerbaikan->first(fn (array $p) => in_array($p['status_perbaikan'], StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF, true));
         $perbaikanTerakhir = $riwayatPerbaikan->first();
 
         // 2. Riwayat Pemeliharaan Berkala
@@ -310,18 +311,8 @@ class CetakLabelController extends Controller
                 'tanggal_realisasi' => $pml->tanggal_pelaksanaan?->locale('id')->translatedFormat('j M Y') ?? 'Belum direalisasikan',
                 'teknisi' => $pelaksanaNama,
                 'status' => $pml->status,
-                'status_label' => match ($pml->status) {
-                    'terjadwal' => 'Terjadwal',
-                    'selesai' => 'Selesai',
-                    'dibatalkan' => 'Dibatalkan',
-                    default => ucfirst((string) $pml->status),
-                },
-                'status_nada' => match ($pml->status) {
-                    'selesai' => 'sukses',
-                    'terjadwal' => 'info',
-                    'dibatalkan' => 'bahaya',
-                    default => 'netral',
-                },
+                'status_label' => StatusPekerjaanTeknisi::metaStatus($pml->status)['label'],
+                'status_nada' => StatusPekerjaanTeknisi::metaStatus($pml->status)['nada'],
                 'biaya_label' => $pml->biaya !== null
                     ? AsetController::formatRupiah((float) $pml->biaya)
                     : '-',
@@ -427,25 +418,12 @@ class CetakLabelController extends Controller
 
     private static function labelStatusPerbaikan(?string $status): string
     {
-        return match ($status) {
-            'menunggu' => 'Menunggu Verifikasi & Persetujuan',
-            'disetujui' => 'Disetujui • Menunggu Penugasan Teknisi/Vendor',
-            'dalam_perbaikan' => 'Sedang Dalam Perbaikan',
-            'selesai' => 'Selesai Diperbaiki',
-            'ditolak' => 'Pengajuan Perbaikan Ditolak',
-            default => ucfirst((string) $status),
-        };
+        return StatusPekerjaanTeknisi::metaStatus($status)['label'];
     }
 
     private static function nadaStatusPerbaikan(?string $status): string
     {
-        return match ($status) {
-            'selesai' => 'sukses',
-            'dalam_perbaikan' => 'info',
-            'disetujui', 'menunggu' => 'peringatan',
-            'ditolak' => 'bahaya',
-            default => 'netral',
-        };
+        return StatusPekerjaanTeknisi::metaStatus($status)['nada'];
     }
 
     /**

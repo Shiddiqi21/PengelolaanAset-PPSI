@@ -17,6 +17,7 @@ use App\Models\Vendor;
 use App\Services\ActivityLogger;
 use App\Services\PengajuanStatusService;
 use App\Support\PeranNama;
+use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,14 @@ class PengajuanController extends Controller
 
         // Hanya menampung usulan dari akun Pegawai/Dosen (bukan Kepala Unit lain)
         return ! $pembuat->hasRole('pemohon');
+    }
+
+    /**
+     * Pembungkus publik untuk pengecekan akses kepala unit dari controller lain.
+     */
+    public function bolehAksesUnitPemohon(User $user, Pengajuan $pengajuan): bool
+    {
+        return $this->berhakAksesKepalaUnit($user, $pengajuan);
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -170,7 +179,7 @@ class PengajuanController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk melihat pengajuan ini.');
         }
 
-        $detail = $this->formatPengajuanDetail($pengajuan);
+        $detail = $this->formatPengajuanDetail($pengajuan, modePublik: true);
 
         return Inertia::render('Pengajuan/Show', [
             'pengajuan' => $detail,
@@ -1053,7 +1062,7 @@ class PengajuanController extends Controller
             abort(403, 'Anda tidak memiliki hak akses untuk melihat pengajuan ini.');
         }
 
-        $detail = $this->formatPengajuanDetail($pengajuan);
+        $detail = $this->formatPengajuanDetail($pengajuan, modePublik: true);
         if ($detail['status'] === 'draft' && ! $detail['is_revisi']) {
             $detail['status_label'] = 'Ditampung Kepala Unit';
             $detail['status_nada'] = 'info';
@@ -2055,6 +2064,8 @@ class PengajuanController extends Controller
                     ? ($ruangan->gedung ? "{$ruangan->gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan)
                     : null;
 
+                $metaStatusItem = StatusPekerjaanTeknisi::metaStatus($item->status_perbaikan ?? 'menunggu');
+
                 return [
                     'id' => $item->id_item_perbaikan,
                     'kategori' => 'Perbaikan Aset',
@@ -2066,7 +2077,14 @@ class PengajuanController extends Controller
                     'spesifikasi' => $item->deskripsi_kerusakan,
                     'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
                     'foto_url' => $item->foto_kerusakan_path ? route('perbaikan.foto', $item->id_item_perbaikan, false) : null,
+                    'bukti_url' => $item->bukti_pemeriksaan_path ? route('perbaikan.bukti', $item->id_item_perbaikan, false) : null,
                     'status_perbaikan' => $item->status_perbaikan ?? 'menunggu',
+                    'status_perbaikan_label' => $metaStatusItem['label'],
+                    'status_perbaikan_nada' => $metaStatusItem['nada'],
+                    'jenis_tindak_lanjut' => $item->jenis_tindak_lanjut,
+                    'jenis_tindak_lanjut_label' => StatusPekerjaanTeknisi::labelJenisTindakLanjut($item->jenis_tindak_lanjut),
+                    'alasan_tindak_lanjut' => $item->alasan_tindak_lanjut,
+                    'catatan_kasi' => $item->catatan_kasi,
                     'jumlah' => 1,
                     'harga_satuan' => (float) ($item->estimasi_biaya ?? 0),
                     'subtotal' => (float) ($item->estimasi_biaya ?? 0),
@@ -2101,7 +2119,7 @@ class PengajuanController extends Controller
     /**
      * Format detail pengajuan lengkap beserta relasi lintas jenis.
      */
-    protected function formatPengajuanDetail(Pengajuan $pengajuan): array
+    protected function formatPengajuanDetail(Pengajuan $pengajuan, bool $modePublik = false): array
     {
         $pengajuan->load([
             'pemohon.unit',
@@ -2113,6 +2131,7 @@ class PengajuanController extends Controller
             'itemPerbaikan.aset.kategori',
             'itemPerbaikan.aset.penempatanAktif.ruangan.gedung',
             'itemPerbaikan.teknisi',
+            'itemPerbaikan.vendor',
             'itemMutasi.aset.kategori',
             'itemMutasi.aset.penempatanAktif.ruangan.gedung',
             'itemMutasi.aset.penempatanAktif.penanggungJawab',
@@ -2128,7 +2147,7 @@ class PengajuanController extends Controller
         $isPengembalian = in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true);
         $mutasiMeta = $pengajuan->jenis_pengajuan === 'mutasi' ? $this->ekstrakMutasiMeta($pengajuan) : null;
         $penghapusanMeta = $isPengembalian ? $this->ekstrakPenghapusanMeta($pengajuan) : null;
-        $items = $this->formatItemsByJenis($pengajuan, $mutasiMeta);
+        $items = $this->formatItemsByJenis($pengajuan, $mutasiMeta, $modePublik);
 
         $totalEstimasi = $isPengembalian ? 0.0 : $items->sum('subtotal');
         $totalNilaiPerolehan = $isPengembalian ? (float) $items->sum('harga_perolehan') : 0.0;
@@ -2143,17 +2162,25 @@ class PengajuanController extends Controller
             'pengunggah' => $d->pengunggah?->nama_lengkap ?? '-',
         ])->values();
 
+        $isPerbaikanPublik = $modePublik && $pengajuan->jenis_pengajuan === 'perbaikan';
+
         $riwayat = $pengajuan->riwayatStatus
             ->sortByDesc('waktu')
             ->values()
-            ->map(fn ($r) => [
-                'id_riwayat_status' => $r->id_riwayat_status,
-                'status_baru' => $r->status_baru,
-                'catatan' => $r->catatan,
-                'waktu' => $r->waktu?->format('d M Y, H:i') ?? '-',
-                'pengguna_nama' => $r->pengguna?->nama_lengkap ?? 'Sistem',
-                'pengguna_peran' => $r->pengguna?->peran?->nama_peran ?? '-',
-            ]);
+            ->map(function ($r) use ($isPerbaikanPublik) {
+                $catatanTampil = $isPerbaikanPublik
+                    ? $this->sanitasiCatatanRiwayatPublik($r->status_baru, $r->catatan)
+                    : $r->catatan;
+
+                return [
+                    'id_riwayat_status' => $r->id_riwayat_status,
+                    'status_baru' => $r->status_baru,
+                    'catatan' => $catatanTampil,
+                    'waktu' => $r->waktu?->format('d M Y, H:i') ?? '-',
+                    'pengguna_nama' => $isPerbaikanPublik ? 'Tim Penanganan Aset' : ($r->pengguna?->nama_lengkap ?? 'Sistem'),
+                    'pengguna_peran' => $isPerbaikanPublik ? 'Sistem / Fakultas' : ($r->pengguna?->peran?->nama_peran ?? '-'),
+                ];
+            });
 
         // Catatan khusus per tahap
         $catatanDekan = $pengajuan->riwayatStatus
@@ -2322,9 +2349,73 @@ class PengajuanController extends Controller
     }
 
     /**
+     * Terjemahkan catatan riwayat status pengajuan perbaikan menjadi pesan umum untuk Pemohon & Pegawai
+     * tanpa mengubah catatan audit asli di database.
+     */
+    private function sanitasiCatatanRiwayatPublik(?string $statusBaru, ?string $catatanAsli): string
+    {
+        $teks = strtolower((string) $catatanAsli);
+
+        if ($statusBaru === 'diajukan') {
+            return 'Pengajuan perbaikan aset telah dikirim.';
+        }
+
+        if ($statusBaru === 'diteruskan_kasi' || $statusBaru === 'disetujui_pimpinan') {
+            return 'Pengajuan perbaikan disetujui dan diteruskan untuk penanganan.';
+        }
+
+        if ($statusBaru === 'diproses') {
+            if (str_contains($teks, 'ditugaskan kepada') || str_contains($teks, 'penugasan')) {
+                return 'Teknisi telah ditugaskan untuk menangani aset.';
+            }
+            if (str_contains($teks, 'memulai pemeriksaan')) {
+                return 'Aset sedang dalam proses pemeriksaan.';
+            }
+            if (
+                str_contains($teks, 'vendor')
+                || str_contains($teks, 'pengadaan')
+                || str_contains($teks, 'kebutuhan barang')
+                || str_contains($teks, 'suku cadang')
+                || str_contains($teks, 'menunggu tindak lanjut')
+                || str_contains($teks, 'menunggu keputusan')
+            ) {
+                return 'Aset sedang dalam proses tindak lanjut untuk memenuhi kebutuhan perbaikan.';
+            }
+            if (str_contains($teks, 'tidak dapat diperbaiki')) {
+                return 'Aset dinyatakan tidak dapat diperbaiki dan sedang ditindaklanjuti.';
+            }
+            if (str_contains($teks, 'dibatalkan')) {
+                return 'Pekerjaan perbaikan dibatalkan.';
+            }
+            if (str_contains($teks, 'diselesaikan')) {
+                return 'Perbaikan aset telah diselesaikan.';
+            }
+
+            return 'Perbaikan sedang dalam proses pengerjaan.';
+        }
+
+        if ($statusBaru === 'selesai') {
+            return 'Perbaikan aset telah diselesaikan.';
+        }
+
+        if ($statusBaru === 'ditolak') {
+            if (str_contains($teks, 'tidak dapat diperbaiki')) {
+                return 'Aset tidak dapat diperbaiki.';
+            }
+            if (str_contains($teks, 'dibatalkan')) {
+                return 'Pengajuan / pekerjaan perbaikan dibatalkan.';
+            }
+
+            return $catatanAsli ?: 'Pengajuan perbaikan ditolak.';
+        }
+
+        return $catatanAsli ?: 'Pembaruan status pengajuan perbaikan.';
+    }
+
+    /**
      * Format rincian item berdasarkan jenis pengajuan.
      */
-    public function formatItemsByJenis(Pengajuan $pengajuan, ?array $mutasiMeta = null)
+    public function formatItemsByJenis(Pengajuan $pengajuan, ?array $mutasiMeta = null, bool $modePublik = false)
     {
         if ($pengajuan->jenis_pengajuan === 'mutasi' && $mutasiMeta === null) {
             $mutasiMeta = $this->ekstrakMutasiMeta($pengajuan);
@@ -2343,7 +2434,7 @@ class PengajuanController extends Controller
                 'subtotal' => (float) $item->estimasi_anggaran,
                 'status_persetujuan' => $item->status_persetujuan ?? 'disetujui',
             ])->values(),
-            'perbaikan' => $pengajuan->itemPerbaikan->map(function ($item) {
+            'perbaikan' => $pengajuan->itemPerbaikan->map(function ($item) use ($modePublik) {
                 $aset = $item->aset;
                 $penempatan = $aset?->penempatanAktif;
                 $ruangan = $penempatan?->ruangan;
@@ -2352,6 +2443,14 @@ class PengajuanController extends Controller
                     : null;
 
                 $fotoUrl = $item->foto_kerusakan_path ? route('perbaikan.foto', $item->id_item_perbaikan, false) : null;
+
+                $userAktif = request()->user();
+                $isInternalPerbaikan = ! $modePublik && $userAktif && $userAktif->hasAnyRole('operator', 'kasi-aset', 'kepala-kantor', 'pimpinan', 'pimpinan1', 'pimpinan2', 'teknisi');
+
+                $statusItem = $item->status_perbaikan ?? 'menunggu';
+                $metaStatusItem = $isInternalPerbaikan
+                    ? StatusPekerjaanTeknisi::metaStatus($statusItem)
+                    : StatusPekerjaanTeknisi::metaStatusPublik($statusItem);
 
                 return [
                     'id' => $item->id_item_perbaikan,
@@ -2366,15 +2465,27 @@ class PengajuanController extends Controller
                     'spesifikasi' => $item->deskripsi_kerusakan,
                     'deskripsi_kerusakan' => $item->deskripsi_kerusakan,
                     'foto_url' => $fotoUrl,
+                    'bukti_url' => $isInternalPerbaikan && $item->bukti_pemeriksaan_path
+                        ? route('perbaikan.bukti', $item->id_item_perbaikan, false)
+                        : null,
                     'foto_kerusakan_path' => $item->foto_kerusakan_path,
-                    'status_perbaikan' => $item->status_perbaikan ?? 'menunggu',
+                    'status_perbaikan' => $statusItem,
+                    'status_perbaikan_label' => $metaStatusItem['label'],
+                    'status_perbaikan_nada' => $metaStatusItem['nada'],
                     'teknisi_nama' => $item->teknisi?->nama_lengkap,
-                    'hasil_pemeriksaan' => $item->hasil_pemeriksaan,
+                    'nama_vendor' => $isInternalPerbaikan ? $item->vendor?->nama_vendor : null,
+                    'hasil_pemeriksaan' => $isInternalPerbaikan ? $item->hasil_pemeriksaan : null,
+                    'jenis_tindak_lanjut' => $isInternalPerbaikan ? $item->jenis_tindak_lanjut : null,
+                    'jenis_tindak_lanjut_label' => $isInternalPerbaikan
+                        ? StatusPekerjaanTeknisi::labelJenisTindakLanjut($item->jenis_tindak_lanjut)
+                        : null,
+                    'alasan_tindak_lanjut' => $isInternalPerbaikan ? $item->alasan_tindak_lanjut : null,
+                    'catatan_kasi' => $isInternalPerbaikan ? $item->catatan_kasi : null,
                     'hasil_perbaikan' => $item->hasil_perbaikan,
-                    'biaya_aktual' => (float) ($item->biaya_aktual ?? 0),
-                    'estimasi_biaya' => (float) ($item->estimasi_biaya ?? 0),
-                    'harga_satuan' => (float) ($item->estimasi_biaya ?? 0),
-                    'subtotal' => (float) ($item->estimasi_biaya ?? 0),
+                    'biaya_aktual' => $isInternalPerbaikan ? (float) ($item->biaya_aktual ?? 0) : 0.0,
+                    'estimasi_biaya' => $isInternalPerbaikan ? (float) ($item->estimasi_biaya ?? 0) : 0.0,
+                    'harga_satuan' => $isInternalPerbaikan ? (float) ($item->estimasi_biaya ?? 0) : 0.0,
+                    'subtotal' => $isInternalPerbaikan ? (float) ($item->estimasi_biaya ?? 0) : 0.0,
                     'jumlah' => 1,
                 ];
             })->values(),

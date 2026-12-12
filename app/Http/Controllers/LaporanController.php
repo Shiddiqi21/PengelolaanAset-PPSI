@@ -7,6 +7,7 @@ use App\Models\KategoriAset;
 use App\Models\LogAktivitas;
 use App\Models\User;
 use App\Support\PeranNama;
+use App\Support\StatusPekerjaanTeknisi;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -283,7 +284,7 @@ class LaporanController extends Controller
 
             // 4. Cek sinkronisasi laporan perbaikan aktif vs status Master Aset
             $perbaikanAktif = $aset->perbaikan
-                ->whereIn('status_perbaikan', ['menunggu', 'disetujui', 'dalam_perbaikan'])
+                ->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF)
                 ->first();
 
             if ($perbaikanAktif && $aset->status_aset === 'aktif') {

@@ -1,3 +1,5 @@
+import PanelKebutuhanBarangPerbaikan from '@/Components/KasiAset/PanelKebutuhanBarangPerbaikan';
+import PanelTindakLanjutKasi from '@/Components/KasiAset/PanelTindakLanjutKasi';
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
@@ -15,7 +17,7 @@ import SelectInput from '@/Components/ui/SelectInput';
 import StatusText from '@/Components/ui/StatusText';
 import TabNav from '@/Components/ui/TabNav';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 
 function formatRupiah(angka) {
@@ -37,7 +39,21 @@ function ambilTanggalHariIni() {
     return `${tahun}-${bulan}-${hari}`;
 }
 
-export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTeknisi = [], tabAktif, tanggalHariIni = '', filters }) {
+export default function Index({
+    daftarPemeliharaan,
+    daftarAset = [],
+    daftarTeknisi = [],
+    daftarVendor = [],
+    riwayatVendor = [],
+    jumlahMenungguKasi = 0,
+    tabAktif,
+    tanggalHariIni = '',
+    filters,
+}) {
+    const { auth } = usePage().props;
+    const isKasiAset =
+        auth?.user?.peran === 'Kasi Aset' ||
+        (Array.isArray(auth?.user?.semua_peran) && auth.user.semua_peran.includes('Kasi Aset'));
     const batasTanggalMin = tanggalHariIni || ambilTanggalHariIni();
     const [q, setQ] = useState(filters.q || '');
     const [modalTambahBuka, setModalTambahBuka] = useState(false);
@@ -46,6 +62,10 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
     const [targetHapus, setTargetHapus] = useState(null);
     const [sedangMenghapus, setSedangMenghapus] = useState(false);
     const isFirstRender = useRef(true);
+
+    const activeTarget = targetItem
+        ? daftarPemeliharaan.data.find((d) => d.id_pemeliharaan === targetItem.id_pemeliharaan) ?? targetItem
+        : null;
 
     // Form tambah jadwal
     const formTambah = useForm({
@@ -164,9 +184,15 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
             ),
         },
         {
-            kunci: 'jenis_pemeliharaan',
             judul: 'Jenis Pemeliharaan',
-            className: 'font-medium text-ink-800',
+            render: (b) => (
+                <div className="space-y-1">
+                    <div className="font-medium text-ink-800">{b.jenis_pemeliharaan}</div>
+                    {b.jenis_tindak_lanjut_label && (
+                        <Badge nada="peringatan">{b.jenis_tindak_lanjut_label}</Badge>
+                    )}
+                </div>
+            ),
         },
         {
             judul: 'Pelaksana',
@@ -183,26 +209,42 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
         {
             judul: 'Aksi',
             className: 'text-right whitespace-nowrap',
-            render: (b) => (
-                <div className="inline-flex items-center justify-end gap-1.5">
-                    <button
-                        type="button"
-                        onClick={() => bukaModalUpdate(b)}
-                        className="inline-flex items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink-700 transition hover:bg-surface"
-                    >
-                        {b.status === 'selesai' ? 'Detail' : 'Edit'}
-                    </button>
-                    {(b.status === 'terjadwal' || b.status === 'dibatalkan') && (
+            render: (b) => {
+                const perluAksiKasi = isKasiAset && (b.bisa_tindak_lanjut_kasi || b.evaluasi_vendor?.bisa_evaluasi_hasil);
+
+                return (
+                    <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                             type="button"
-                            onClick={() => setTargetHapus(b)}
-                            className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                            onClick={() => bukaModalUpdate(b)}
+                            className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                                perluAksiKasi
+                                    ? 'bg-brand-700 text-white hover:bg-brand-800'
+                                    : 'border border-line bg-white text-ink-700 hover:bg-surface'
+                            }`}
                         >
-                            Hapus
+                            {isKasiAset && b.bisa_tindak_lanjut_kasi
+                                ? b.jenis_tindak_lanjut === 'butuh_vendor'
+                                    ? 'Evaluasi & pilih vendor'
+                                    : 'Proses tindak lanjut'
+                                : isKasiAset && b.evaluasi_vendor?.bisa_evaluasi_hasil
+                                  ? 'Isi evaluasi vendor'
+                                  : ['selesai', 'dibatalkan', 'menunggu_tindak_lanjut_kasi', 'menunggu_keputusan_kasi'].includes(b.status)
+                                    ? 'Lihat Detail'
+                                    : 'Edit'}
                         </button>
-                    )}
-                </div>
-            ),
+                        {['ditugaskan', 'terjadwal', 'dibatalkan'].includes(b.status) && (
+                            <button
+                                type="button"
+                                onClick={() => setTargetHapus(b)}
+                                className="inline-flex items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                            >
+                                Hapus
+                            </button>
+                        )}
+                    </div>
+                );
+            },
         },
     ];
 
@@ -225,17 +267,22 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                 <TabNav
                     tab={[
                         {
-                            label: 'Terjadwal',
+                            label: 'Ditugaskan',
                             href: route('pemeliharaan.index', { tab: 'terjadwal', ...(q ? { q } : {}) }),
                             aktif: tabAktif === 'terjadwal',
                         },
                         {
-                            label: 'Sedang berjalan',
+                            label: 'Dalam proses',
                             href: route('pemeliharaan.index', { tab: 'dalam_proses', ...(q ? { q } : {}) }),
                             aktif: tabAktif === 'dalam_proses',
                         },
                         {
-                            label: 'Riwayat selesai',
+                            label: jumlahMenungguKasi > 0 ? `Perlu tindak lanjut (${jumlahMenungguKasi})` : 'Perlu tindak lanjut',
+                            href: route('pemeliharaan.index', { tab: 'tindak_lanjut', ...(q ? { q } : {}) }),
+                            aktif: tabAktif === 'tindak_lanjut',
+                        },
+                        {
+                            label: 'Selesai / ditutup',
                             href: route('pemeliharaan.index', { tab: 'selesai', ...(q ? { q } : {}) }),
                             aktif: tabAktif === 'selesai',
                         },
@@ -392,53 +439,113 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                 </div>
             </Modal>
 
-            {/* Modal Edit Jadwal Pemeliharaan */}
-            <Modal show={modalUpdateBuka} onClose={() => setModalUpdateBuka(false)} maxWidth="2xl">
-                {targetItem && (
-                    <div className="p-6">
-                        <div className="flex items-start justify-between border-b border-line pb-4">
+            {/* Modal Edit / Detail / Tindak Lanjut Jadwal Pemeliharaan */}
+            <Modal
+                show={modalUpdateBuka}
+                onClose={() => setModalUpdateBuka(false)}
+                maxWidth={isKasiAset && (activeTarget?.bisa_tindak_lanjut_kasi || activeTarget?.evaluasi_vendor || activeTarget?.kebutuhan_barang?.length > 0) ? '4xl' : '2xl'}
+            >
+                {activeTarget && (
+                    <div className="flex max-h-[90vh] flex-col overflow-hidden">
+                        <div className="flex shrink-0 items-start justify-between border-b border-line bg-white px-6 py-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                    {targetItem.status === 'selesai' ? 'Detail Riwayat Pemeliharaan' : 'Edit Jadwal & Penugasan Pemeliharaan'}
+                                    {isKasiAset && activeTarget.bisa_tindak_lanjut_kasi
+                                        ? 'Tindak Lanjut & Evaluasi Vendor'
+                                        : ['selesai', 'dibatalkan', 'menunggu_tindak_lanjut_kasi', 'menunggu_keputusan_kasi'].includes(activeTarget.status)
+                                          ? 'Detail Pemeliharaan Aset'
+                                          : 'Edit Jadwal & Penugasan Pemeliharaan'}
                                 </span>
-                                <h3 className="text-xl font-bold text-ink-900">{targetItem.jenis_pemeliharaan}</h3>
+                                <h3 className="text-xl font-bold text-ink-900">{activeTarget.jenis_pemeliharaan}</h3>
                                 <p className="text-xs text-ink-600">
-                                    Aset: {targetItem.nama_barang} ({targetItem.kode_aset})
+                                    Aset: {activeTarget.nama_barang} ({activeTarget.kode_aset})
                                 </p>
                             </div>
-                            <StatusText nada={targetItem.status_nada}>{targetItem.status_label}</StatusText>
+                            <StatusText nada={activeTarget.status_nada}>{activeTarget.status_label}</StatusText>
                         </div>
 
-                        {targetItem.status === 'selesai' ? (
-                            <div className="my-5 space-y-3 text-xs">
-                                <div className="rounded-lg border border-line bg-surface p-4 space-y-2">
+                        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+                        {['selesai', 'dibatalkan', 'menunggu_tindak_lanjut_kasi', 'menunggu_keputusan_kasi'].includes(activeTarget.status) ? (
+                            <div className="space-y-5 text-xs">
+                                <div className="rounded-lg border border-line bg-surface p-4 space-y-2.5">
                                     <div className="flex justify-between">
                                         <span className="text-ink-500">Tanggal Jadwal:</span>
-                                        <span className="font-medium text-ink-900">{targetItem.tanggal_jadwal}</span>
+                                        <span className="font-medium text-ink-900">{activeTarget.tanggal_jadwal}</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-ink-500">Tanggal Pelaksanaan Teknisi:</span>
-                                        <span className="font-medium text-ink-900">{targetItem.tanggal_pelaksanaan}</span>
+                                        <span className="font-medium text-ink-900">{activeTarget.tanggal_pelaksanaan}</span>
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-ink-500">Teknisi Pelaksana:</span>
-                                        <span className="font-medium text-ink-900">{targetItem.pelaksana}</span>
+                                        <span className="font-medium text-ink-900">{activeTarget.pelaksana}</span>
                                     </div>
+                                    {activeTarget.jenis_tindak_lanjut_label && (
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-ink-500">Hasil Pemeriksaan / Tindak Lanjut:</span>
+                                            <Badge nada="peringatan">{activeTarget.jenis_tindak_lanjut_label}</Badge>
+                                        </div>
+                                    )}
                                     <div className="flex justify-between">
                                         <span className="text-ink-500">Biaya Realisasi:</span>
-                                        <span className="font-semibold text-brand-700">{formatRupiah(targetItem.biaya)}</span>
+                                        <span className="font-semibold text-brand-700">{formatRupiah(activeTarget.biaya)}</span>
                                     </div>
+                                    {activeTarget.hasil_pemeriksaan && (
+                                        <div className="border-t border-line pt-2">
+                                            <span className="text-ink-500 block">Hasil Pemeriksaan Teknisi:</span>
+                                            <p className="mt-1 text-ink-900 whitespace-pre-wrap">{activeTarget.hasil_pemeriksaan}</p>
+                                        </div>
+                                    )}
+                                    {activeTarget.alasan_tindak_lanjut && (
+                                        <div className="rounded-md bg-amber-50 border border-amber-200 p-2.5">
+                                            <span className="font-semibold text-amber-900 block">Keterangan / Alasan Teknisi:</span>
+                                            <p className="mt-1 text-amber-800 whitespace-pre-wrap">{activeTarget.alasan_tindak_lanjut}</p>
+                                        </div>
+                                    )}
+                                    {activeTarget.bukti_url && (
+                                        <div>
+                                            <span className="text-ink-500 block mb-1">Bukti / Dokumen Pemeriksaan:</span>
+                                            <a
+                                                href={activeTarget.bukti_url}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-1.5 font-semibold text-brand-700 hover:bg-brand-100"
+                                            >
+                                                Lihat bukti pemeriksaan ↗
+                                            </a>
+                                        </div>
+                                    )}
+                                    {activeTarget.catatan_kasi && (
+                                        <div className="rounded-md bg-white border border-line p-2.5">
+                                            <span className="font-semibold text-ink-900 block">Arahan / Keputusan Kasi Aset:</span>
+                                            <p className="mt-1 text-ink-700 whitespace-pre-wrap">{activeTarget.catatan_kasi}</p>
+                                        </div>
+                                    )}
                                     <div className="border-t border-line pt-2">
-                                        <span className="text-ink-500 block">Uraian Hasil Pemeliharaan Teknisi:</span>
-                                        <p className="mt-1 text-ink-900 whitespace-pre-wrap">{targetItem.uraian}</p>
+                                        <span className="text-ink-500 block">Uraian Hasil / Rencana Pemeliharaan:</span>
+                                        <p className="mt-1 text-ink-900 whitespace-pre-wrap">{activeTarget.uraian}</p>
                                     </div>
                                 </div>
-                                <div className="flex justify-end border-t border-line pt-4">
-                                    <SecondaryButton onClick={() => setModalUpdateBuka(false)}>Tutup</SecondaryButton>
-                                </div>
+
+                                {isKasiAset && (activeTarget.bisa_tindak_lanjut_kasi || activeTarget.evaluasi_vendor || activeTarget.kebutuhan_barang?.length > 0) && (
+                                    <PanelTindakLanjutKasi
+                                        item={activeTarget}
+                                        daftarVendor={daftarVendor}
+                                        riwayatVendor={riwayatVendor}
+                                        onSelesaiAksi={() => setModalUpdateBuka(false)}
+                                    />
+                                )}
+
+                                {!isKasiAset && activeTarget.kebutuhan_barang?.length > 0 && (
+                                    <PanelKebutuhanBarangPerbaikan
+                                        kebutuhanList={activeTarget.kebutuhan_barang}
+                                        isKasiAset={false}
+                                    />
+                                )}
+
                             </div>
                         ) : (
-                            <form onSubmit={kirimUpdate} className="my-5 space-y-4">
+                            <form id="form-update-pemeliharaan" onSubmit={kirimUpdate} className="space-y-4">
                                 <Field label="Pilih Aset yang Akan Dipelihara" htmlFor="id_aset_edit" error={formUpdate.errors.id_aset}>
                                     <SelectInput
                                         id="id_aset_edit"
@@ -535,16 +642,24 @@ export default function Index({ daftarPemeliharaan, daftarAset = [], daftarTekni
                                     />
                                 </Field>
 
-                                <div className="flex items-center justify-end gap-3 border-t border-line pt-4">
+                            </form>
+                        )}
+                        </div>
+
+                        <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line bg-surface/60 px-6 py-3.5">
+                            {['selesai', 'dibatalkan', 'menunggu_tindak_lanjut_kasi', 'menunggu_keputusan_kasi'].includes(activeTarget.status) ? (
+                                <SecondaryButton onClick={() => setModalUpdateBuka(false)}>Tutup</SecondaryButton>
+                            ) : (
+                                <>
                                     <SecondaryButton onClick={() => setModalUpdateBuka(false)} disabled={formUpdate.processing}>
                                         Batal
                                     </SecondaryButton>
-                                    <PrimaryButton disabled={formUpdate.processing}>
+                                    <PrimaryButton type="submit" form="form-update-pemeliharaan" disabled={formUpdate.processing}>
                                         {formUpdate.processing ? 'Memperbarui...' : 'Update'}
                                     </PrimaryButton>
-                                </div>
-                            </form>
-                        )}
+                                </>
+                            )}
+                        </div>
                     </div>
                 )}
             </Modal>

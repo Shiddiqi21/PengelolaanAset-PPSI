@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Aset;
+use App\Models\KebutuhanBarangPerbaikan;
 use App\Models\PemeliharaanAset;
 use App\Models\User;
+use App\Models\Vendor;
 use App\Services\ActivityLogger;
 use App\Support\PeranNama;
+use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,19 +24,55 @@ class PemeliharaanController extends Controller
     public function index(Request $request): Response
     {
         $tab = $request->query('tab', 'terjadwal');
-        if (! in_array($tab, ['terjadwal', 'dalam_proses', 'selesai', 'semua'], true)) {
+        if (! in_array($tab, ['terjadwal', 'dalam_proses', 'tindak_lanjut', 'selesai', 'semua'], true)) {
             $tab = 'terjadwal';
         }
 
         $query = PemeliharaanAset::query()
-            ->with(['aset.kategori', 'pelaksana']);
+            ->with([
+                'aset.kategori',
+                'pelaksana',
+                'vendor',
+                'evaluasiVendor.penawaran.vendor',
+                'evaluasiVendor.vendorTerpilih',
+                'evaluasiVendor.evaluasiHasil.evaluator',
+                'kebutuhanBarang.vendor',
+                'kebutuhanBarang.teknisi',
+                'kebutuhanBarang.kasiPenyetuju',
+                'kebutuhanBarang.riwayat.pengguna',
+            ]);
+
+        $isKasiAset = $request->user()?->hasRole('kasi-aset') ?? false;
 
         if ($tab === 'terjadwal') {
-            $query->where('status', 'terjadwal');
+            $query->whereIn('status', [StatusPekerjaanTeknisi::STATUS_DITUGASKAN, 'terjadwal']);
         } elseif ($tab === 'dalam_proses') {
-            $query->where('status', 'dalam_proses');
+            $query->whereIn('status', [
+                StatusPekerjaanTeknisi::STATUS_DALAM_PEMERIKSAAN,
+                StatusPekerjaanTeknisi::STATUS_DALAM_PENGERJAAN,
+                StatusPekerjaanTeknisi::STATUS_MENUNGGU_TINDAK_LANJUT_KASI,
+                StatusPekerjaanTeknisi::STATUS_MENUNGGU_KEPUTUSAN_KASI,
+                'dalam_proses',
+            ]);
+        } elseif ($tab === 'tindak_lanjut') {
+            $query->where(function ($q) use ($isKasiAset) {
+                $q->whereIn('status', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI);
+                if ($isKasiAset) {
+                    $q->orWhere(function ($q2) {
+                        $q2->where('status', StatusPekerjaanTeknisi::STATUS_SELESAI)
+                            ->whereHas('evaluasiVendor', fn ($qe) => $qe->where('status_evaluasi', 'vendor_ditetapkan'));
+                    })->orWhereHas('kebutuhanBarang', fn ($qk) => $qk->whereIn('status_pengadaan', [
+                        KebutuhanBarangPerbaikan::STATUS_MENUNGGU_PERSETUJUAN,
+                        KebutuhanBarangPerbaikan::STATUS_DISETUJUI,
+                        KebutuhanBarangPerbaikan::STATUS_SEDANG_DIADAKAN,
+                    ]));
+                }
+            });
         } elseif ($tab === 'selesai') {
-            $query->where('status', 'selesai');
+            $query->whereIn('status', [
+                StatusPekerjaanTeknisi::STATUS_SELESAI,
+                StatusPekerjaanTeknisi::STATUS_DIBATALKAN,
+            ]);
         }
 
         if ($request->filled('q')) {
@@ -49,26 +88,21 @@ class PemeliharaanController extends Controller
             ->orderBy($tab === 'selesai' ? 'tanggal_pelaksanaan' : 'tanggal_jadwal', $tab === 'selesai' ? 'desc' : 'asc')
             ->paginate(10)
             ->withQueryString()
-            ->through(function (PemeliharaanAset $p) {
-                $nadaStatus = match ($p->status) {
-                    'selesai' => 'sukses',
-                    'dalam_proses' => 'info',
-                    'terjadwal' => 'peringatan',
-                    'dibatalkan' => 'bahaya',
-                    default => 'netral',
-                };
+            ->through(function (PemeliharaanAset $p) use ($isKasiAset) {
+                $metaStatus = StatusPekerjaanTeknisi::metaStatus($p->status);
+                $nadaStatus = $metaStatus['nada'];
+                $labelStatus = $metaStatus['label'];
 
-                $labelStatus = match ($p->status) {
-                    'terjadwal' => 'Terjadwal',
-                    'dalam_proses' => 'Sedang Berjalan',
-                    'selesai' => 'Selesai',
-                    'dibatalkan' => 'Dibatalkan',
-                    default => ucfirst($p->status),
+                $pelaksanaTeks = match (true) {
+                    $p->vendor !== null && $p->pelaksana !== null => "Teknisi: {$p->pelaksana->nama_lengkap} (Vendor: {$p->vendor->nama_vendor})",
+                    $p->pelaksana !== null => "Teknisi: {$p->pelaksana->nama_lengkap}",
+                    default => '-',
                 };
-
-                $pelaksanaTeks = $p->pelaksana ? "Teknisi: {$p->pelaksana->nama_lengkap}" : '-';
 
                 return [
+                    'kunci' => "pmh-{$p->id_pemeliharaan}",
+                    'tipe' => 'pemeliharaan',
+                    'id_entitas' => $p->id_pemeliharaan,
                     'id_pemeliharaan' => $p->id_pemeliharaan,
                     'id_aset' => $p->id_aset,
                     'kode_aset' => $p->aset?->kode_aset ?? '-',
@@ -78,20 +112,35 @@ class PemeliharaanController extends Controller
                     'tanggal_jadwal' => $p->tanggal_jadwal?->format('d M Y') ?? '-',
                     'tanggal_jadwal_raw' => $p->tanggal_jadwal?->format('Y-m-d') ?? '',
                     'tanggal_pelaksanaan' => $p->tanggal_pelaksanaan?->format('d M Y') ?? '-',
+                    'tanggal_pemeriksaan' => $p->tanggal_pelaksanaan?->format('d M Y') ?? ($p->tanggal_jadwal?->format('d M Y') ?? '-'),
                     'pelaksana' => $pelaksanaTeks,
                     'id_pelaksana' => $p->id_pelaksana,
                     'uraian' => $p->uraian ?? '-',
+                    'hasil_akhir' => $p->uraian,
                     'biaya' => (float) ($p->biaya ?? 0),
+                    'biaya_aktual' => (float) ($p->biaya ?? 0),
                     'status' => $p->status,
                     'status_label' => $labelStatus,
                     'status_nada' => $nadaStatus,
+                    'hasil_pemeriksaan' => $p->hasil_pemeriksaan,
+                    'jenis_tindak_lanjut' => $p->jenis_tindak_lanjut,
+                    'jenis_tindak_lanjut_label' => StatusPekerjaanTeknisi::labelJenisTindakLanjut($p->jenis_tindak_lanjut),
+                    'alasan_tindak_lanjut' => $p->alasan_tindak_lanjut,
+                    'catatan_kasi' => $p->catatan_kasi,
+                    'bukti_url' => $p->bukti_pemeriksaan_path ? route('pemeliharaan.bukti', $p->id_pemeliharaan, false) : null,
+                    'bisa_tindak_lanjut_kasi' => $isKasiAset && in_array($p->status, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true),
+                    'bisa_ditindaklanjuti' => $isKasiAset && in_array($p->status, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true),
+                    'evaluasi_vendor' => $isKasiAset
+                        ? EvaluasiVendorController::formatEvaluasi($p->evaluasiVendor, $p->status)
+                        : null,
+                    'kebutuhan_barang' => KebutuhanBarangPerbaikanController::formatDaftar($p->kebutuhanBarang),
                 ];
             });
 
         // Opsi aset aktif untuk jadwal baru (kecualikan aset dalam perbaikan, disimpan di gudang, dilelang, atau dihapus)
         $daftarAset = Aset::query()
             ->where('status_aset', 'aktif')
-            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', ['menunggu', 'diperiksa', 'disetujui', 'dalam_perbaikan']))
+            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF))
             ->orderBy('nama_barang')
             ->get(['id_aset', 'kode_aset', 'nama_barang', 'merek_tipe']);
 
@@ -102,10 +151,31 @@ class PemeliharaanController extends Controller
             ->orderBy('nama_lengkap')
             ->get(['id_pengguna', 'nama_lengkap', 'nip']);
 
+        $jumlahMenungguKasi = PemeliharaanAset::query()
+            ->where(function ($q) use ($isKasiAset) {
+                $q->whereIn('status', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI);
+                if ($isKasiAset) {
+                    $q->orWhere(function ($q2) {
+                        $q2->where('status', StatusPekerjaanTeknisi::STATUS_SELESAI)
+                            ->whereHas('evaluasiVendor', fn ($qe) => $qe->where('status_evaluasi', 'vendor_ditetapkan'));
+                    })->orWhereHas('kebutuhanBarang', fn ($qk) => $qk->whereIn('status_pengadaan', [
+                        KebutuhanBarangPerbaikan::STATUS_MENUNGGU_PERSETUJUAN,
+                        KebutuhanBarangPerbaikan::STATUS_DISETUJUI,
+                        KebutuhanBarangPerbaikan::STATUS_SEDANG_DIADAKAN,
+                    ]));
+                }
+            })
+            ->count();
+
         return Inertia::render('Pemeliharaan/Index', [
             'daftarPemeliharaan' => $daftarPemeliharaan,
             'daftarAset' => $daftarAset,
             'daftarTeknisi' => $daftarTeknisi,
+            'daftarVendor' => $isKasiAset
+                ? Vendor::query()->orderBy('nama_vendor')->get(['id_vendor', 'nama_vendor', 'kontak', 'alamat'])
+                : [],
+            'riwayatVendor' => $isKasiAset ? EvaluasiVendorController::ambilRiwayatVendorReferensi() : [],
+            'jumlahMenungguKasi' => $jumlahMenungguKasi,
             'tabAktif' => $tab,
             'tanggalHariIni' => now()->toDateString(),
             'filters' => [
@@ -128,7 +198,8 @@ class PemeliharaanController extends Controller
             'tanggal_jadwal' => $validated['tanggal_jadwal'],
             'id_pelaksana' => $validated['id_pelaksana'],
             'id_vendor' => null,
-            'status' => 'terjadwal',
+            'jalur_pengerjaan' => null,
+            'status' => StatusPekerjaanTeknisi::STATUS_TERJADWAL,
             'uraian' => $validated['uraian'] ?? null,
             'biaya' => $validated['biaya'] ?? null,
         ]);
@@ -203,10 +274,10 @@ class PemeliharaanController extends Controller
      */
     public function destroy(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
     {
-        if (in_array($pemeliharaan->status, ['dalam_proses', 'selesai'], true)) {
+        if (in_array($pemeliharaan->status, StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_TERKUNCI_HAPUS, true)) {
             return redirect()
                 ->route('pemeliharaan.index')
-                ->with('error', 'Jadwal pemeliharaan yang sedang berjalan atau sudah selesai tidak dapat dihapus demi menjaga riwayat aset.');
+                ->with('error', 'Jadwal pemeliharaan yang sedang berjalan, menunggu tindak lanjut, atau sudah selesai tidak dapat dihapus demi menjaga riwayat aset.');
         }
 
         $id = $pemeliharaan->id_pemeliharaan;
@@ -245,6 +316,7 @@ class PemeliharaanController extends Controller
             'id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
             'jenis_pemeliharaan' => ['required', 'string', 'max:150'],
             'tanggal_jadwal' => $aturanTanggal,
+            'id_vendor' => ['prohibited'],
             'id_pelaksana' => [
                 'required',
                 'integer',
@@ -270,6 +342,7 @@ class PemeliharaanController extends Controller
             'tanggal_jadwal.after_or_equal' => 'Tanggal jadwal pemeliharaan tidak boleh mundur dari tanggal hari ini.',
             'id_pelaksana.required' => 'Pilih teknisi fakultas yang ditugaskan.',
             'id_pelaksana.exists' => 'Teknisi yang dipilih tidak ditemukan dalam sistem.',
+            'id_vendor.prohibited' => 'Vendor tidak dipilih pada penjadwalan pemeliharaan. Keputusan kebutuhan vendor ditentukan teknisi setelah pemeriksaan.',
         ]);
     }
 }

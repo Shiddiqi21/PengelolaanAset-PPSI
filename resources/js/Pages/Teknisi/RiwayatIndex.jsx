@@ -1,3 +1,4 @@
+import PanelKebutuhanBarangPerbaikan from '@/Components/KasiAset/PanelKebutuhanBarangPerbaikan';
 import Modal from '@/Components/Modal';
 import SecondaryButton from '@/Components/SecondaryButton';
 import Badge from '@/Components/ui/Badge';
@@ -389,12 +390,51 @@ export default function RiwayatIndex({
                             <div className="rounded-lg border border-brand-100 bg-brand-50/30 p-4 text-xs space-y-3">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">Laporan Hasil Pekerjaan</p>
 
+                                {targetRiwayatPerbaikan.jenis_tindak_lanjut_label && (
+                                    <div className="flex items-center justify-between">
+                                        <span className="font-semibold text-ink-900">Kategori Tindak Lanjut:</span>
+                                        <Badge nada="info">{targetRiwayatPerbaikan.jenis_tindak_lanjut_label}</Badge>
+                                    </div>
+                                )}
+
                                 <div>
                                     <span className="font-semibold text-ink-900 block">Analisis / Hasil Pemeriksaan:</span>
                                     <p className="mt-1 text-ink-800 whitespace-pre-wrap leading-relaxed">
                                         {targetRiwayatPerbaikan.hasil_pemeriksaan || 'Tidak ada catatan analisis khusus.'}
                                     </p>
                                 </div>
+
+                                {targetRiwayatPerbaikan.alasan_tindak_lanjut && (
+                                    <div className="border-t border-line pt-2">
+                                        <span className="font-semibold text-ink-900 block">Keterangan / Alasan Tindak Lanjut:</span>
+                                        <p className="mt-1 text-ink-800 whitespace-pre-wrap leading-relaxed">
+                                            {targetRiwayatPerbaikan.alasan_tindak_lanjut}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {targetRiwayatPerbaikan.catatan_kasi && (
+                                    <div className="border-t border-line pt-2">
+                                        <span className="font-semibold text-ink-900 block">Arahan / Keputusan Kasi Aset:</span>
+                                        <p className="mt-1 text-ink-800 whitespace-pre-wrap leading-relaxed">
+                                            {targetRiwayatPerbaikan.catatan_kasi}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {targetRiwayatPerbaikan.bukti_url && (
+                                    <div className="border-t border-line pt-2">
+                                        <span className="font-semibold text-ink-900 block mb-1">Bukti Pemeriksaan / Kebutuhan:</span>
+                                        <a
+                                            href={targetRiwayatPerbaikan.bukti_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 rounded-md border border-brand-200 bg-white px-2.5 py-1 font-semibold text-brand-700 hover:bg-brand-50"
+                                        >
+                                            Lihat berkas bukti ↗
+                                        </a>
+                                    </div>
+                                )}
 
                                 <div className="border-t border-line pt-2">
                                     <span className="font-semibold text-ink-900 block">Tindakan Hasil Perbaikan:</span>
@@ -418,6 +458,13 @@ export default function RiwayatIndex({
                                     </div>
                                 </div>
                             </div>
+
+                            {targetRiwayatPerbaikan.kebutuhan_barang?.length > 0 && (
+                                <PanelKebutuhanBarangPerbaikan
+                                    kebutuhanList={targetRiwayatPerbaikan.kebutuhan_barang}
+                                    isKasiAset={false}
+                                />
+                            )}
                         </div>
 
                         <div className="flex items-center justify-end border-t border-line pt-4">
@@ -470,6 +517,54 @@ export default function RiwayatIndex({
                                     Laporan Hasil Pemeliharaan
                                 </p>
 
+                                {targetRiwayatPemeliharaan.jenis_tindak_lanjut_label && (
+                                    <div className="flex items-center justify-between">
+                                        <span className="font-semibold text-ink-900">Kategori Tindak Lanjut:</span>
+                                        <Badge nada="info">{targetRiwayatPemeliharaan.jenis_tindak_lanjut_label}</Badge>
+                                    </div>
+                                )}
+
+                                {targetRiwayatPemeliharaan.hasil_pemeriksaan && (
+                                    <div>
+                                        <span className="font-semibold text-ink-900 block mb-1">Hasil Pemeriksaan Awal:</span>
+                                        <p className="text-ink-800 whitespace-pre-wrap leading-relaxed rounded-md border border-line/60 bg-white p-3">
+                                            {targetRiwayatPemeliharaan.hasil_pemeriksaan}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {targetRiwayatPemeliharaan.alasan_tindak_lanjut && (
+                                    <div>
+                                        <span className="font-semibold text-ink-900 block mb-1">Keterangan / Alasan Tindak Lanjut:</span>
+                                        <p className="text-ink-800 whitespace-pre-wrap leading-relaxed rounded-md border border-line/60 bg-white p-3">
+                                            {targetRiwayatPemeliharaan.alasan_tindak_lanjut}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {targetRiwayatPemeliharaan.catatan_kasi && (
+                                    <div>
+                                        <span className="font-semibold text-ink-900 block mb-1">Arahan / Keputusan Kasi Aset:</span>
+                                        <p className="text-ink-800 whitespace-pre-wrap leading-relaxed rounded-md border border-line/60 bg-white p-3">
+                                            {targetRiwayatPemeliharaan.catatan_kasi}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {targetRiwayatPemeliharaan.bukti_url && (
+                                    <div>
+                                        <span className="font-semibold text-ink-900 block mb-1">Bukti Pemeriksaan / Kebutuhan:</span>
+                                        <a
+                                            href={targetRiwayatPemeliharaan.bukti_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 rounded-md border border-brand-200 bg-white px-2.5 py-1 font-semibold text-brand-700 hover:bg-brand-50"
+                                        >
+                                            Lihat berkas bukti ↗
+                                        </a>
+                                    </div>
+                                )}
+
                                 <div>
                                     <span className="font-semibold text-ink-900 block mb-1">Uraian Tindakan Pemeliharaan yang Dilakukan:</span>
                                     <p className="text-ink-800 whitespace-pre-wrap leading-relaxed rounded-md border border-line/60 bg-white p-3">
@@ -484,6 +579,13 @@ export default function RiwayatIndex({
                                     </span>
                                 </div>
                             </div>
+
+                            {targetRiwayatPemeliharaan.kebutuhan_barang?.length > 0 && (
+                                <PanelKebutuhanBarangPerbaikan
+                                    kebutuhanList={targetRiwayatPemeliharaan.kebutuhan_barang}
+                                    isKasiAset={false}
+                                />
+                            )}
                         </div>
 
                         <div className="flex items-center justify-end border-t border-line pt-4">

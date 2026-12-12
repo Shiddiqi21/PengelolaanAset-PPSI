@@ -155,6 +155,48 @@ class NotifikasiPeran
                     'sort_ts' => $pen->tanggal_terima?->timestamp ?? 0,
                 ];
             }
+
+            $butuhTindakPrb = ItemPerbaikan::query()
+                ->with(['aset:id_aset,kode_aset,nama_barang', 'teknisi:id_pengguna,nama_lengkap'])
+                ->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI)
+                ->latest('id_item_perbaikan')
+                ->take(5)
+                ->get();
+
+            foreach ($butuhTindakPrb as $it) {
+                $jenisTindak = StatusPekerjaanTeknisi::labelJenisTindakLanjut($it->jenis_tindak_lanjut) ?? 'Tindak Lanjut Teknisi';
+                $items[] = [
+                    'id' => "kasi-prb-{$it->id_item_perbaikan}-{$it->status_perbaikan}",
+                    'judul' => "{$jenisTindak}: ".($it->aset?->nama_barang ?? 'Aset'),
+                    'detail' => ($it->aset?->kode_aset ?? '-').' • Oleh '.($it->teknisi?->nama_lengkap ?? 'Teknisi'),
+                    'waktu' => $it->tanggal_mulai?->locale('id')->translatedFormat('j M Y') ?? 'Menunggu',
+                    'kategori' => 'Tindak Lanjut Teknisi',
+                    'nada' => $it->status_perbaikan === StatusPekerjaanTeknisi::STATUS_MENUNGGU_KEPUTUSAN_KASI ? 'bahaya' : 'peringatan',
+                    'href' => route('perbaikan.index', ['tab' => 'tindak_lanjut'], false),
+                    'sort_ts' => $it->tanggal_mulai?->timestamp ?? now()->timestamp,
+                ];
+            }
+
+            $butuhTindakPmh = PemeliharaanAset::query()
+                ->with(['aset:id_aset,kode_aset,nama_barang', 'pelaksana:id_pengguna,nama_lengkap'])
+                ->whereIn('status', StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI)
+                ->latest('id_pemeliharaan')
+                ->take(5)
+                ->get();
+
+            foreach ($butuhTindakPmh as $pmh) {
+                $jenisTindak = StatusPekerjaanTeknisi::labelJenisTindakLanjut($pmh->jenis_tindak_lanjut) ?? 'Tindak Lanjut Pemeliharaan';
+                $items[] = [
+                    'id' => "kasi-pmh-{$pmh->id_pemeliharaan}-{$pmh->status}",
+                    'judul' => "{$jenisTindak}: ".($pmh->aset?->nama_barang ?? 'Aset'),
+                    'detail' => ($pmh->aset?->kode_aset ?? '-').' • Oleh '.($pmh->pelaksana?->nama_lengkap ?? 'Teknisi'),
+                    'waktu' => $pmh->tanggal_jadwal?->locale('id')->translatedFormat('j M Y') ?? '-',
+                    'kategori' => 'Tindak Lanjut Pemeliharaan',
+                    'nada' => $pmh->status === StatusPekerjaanTeknisi::STATUS_MENUNGGU_KEPUTUSAN_KASI ? 'bahaya' : 'peringatan',
+                    'href' => route('pemeliharaan.index', ['tab' => 'tindak_lanjut'], false),
+                    'sort_ts' => $pmh->tanggal_jadwal?->timestamp ?? 0,
+                ];
+            }
         }
 
         // 5. OPERATOR ASET FAKULTAS
@@ -190,7 +232,7 @@ class NotifikasiPeran
 
             $jadwalDekat = PemeliharaanAset::query()
                 ->with('aset:id_aset,kode_aset,nama_barang')
-                ->whereIn('status', ['terjadwal', 'dalam_proses'])
+                ->whereIn('status', StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_AKTIF)
                 ->whereDate('tanggal_jadwal', '<=', now()->addDays(7)->toDateString())
                 ->orderBy('tanggal_jadwal')
                 ->take(4)
@@ -299,20 +341,21 @@ class NotifikasiPeran
             $tugasPrb = ItemPerbaikan::query()
                 ->with(['aset:id_aset,kode_aset,nama_barang', 'pengajuan:id_pengajuan,nomor_pengajuan'])
                 ->where('id_teknisi', $user->id_pengguna)
-                ->whereIn('status_perbaikan', ['menunggu', 'disetujui', 'dalam_perbaikan'])
+                ->whereIn('status_perbaikan', ['menunggu', 'disetujui', ...StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TEKNISI_AKTIF])
                 ->latest('id_item_perbaikan')
                 ->take(6)
                 ->get();
 
             foreach ($tugasPrb as $it) {
                 $nomor = $it->pengajuan?->nomor_pengajuan ?? 'PRB-'.$it->id_item_perbaikan;
+                $meta = StatusPekerjaanTeknisi::metaStatus($it->status_perbaikan);
                 $items[] = [
                     'id' => "tek-prb-{$it->id_item_perbaikan}-{$it->status_perbaikan}",
-                    'judul' => "Tugas perbaikan aktif: {$nomor}",
+                    'judul' => "Tugas perbaikan ({$meta['label']}): {$nomor}",
                     'detail' => ($it->aset?->kode_aset ?? '-').' • '.($it->aset?->nama_barang ?? 'Aset'),
                     'waktu' => $it->tanggal_mulai?->locale('id')->translatedFormat('j M Y') ?? 'Segera dikerjakan',
                     'kategori' => 'Tugas Perbaikan',
-                    'nada' => $it->status_perbaikan === 'dalam_perbaikan' ? 'info' : 'peringatan',
+                    'nada' => $meta['nada'],
                     'href' => route('teknisi.tugas', ['tab' => 'perbaikan'], false),
                     'sort_ts' => $it->tanggal_mulai?->timestamp ?? now()->timestamp,
                 ];
@@ -321,7 +364,7 @@ class NotifikasiPeran
             $tugasPmh = PemeliharaanAset::query()
                 ->with('aset:id_aset,kode_aset,nama_barang')
                 ->where('id_pelaksana', $user->id_pengguna)
-                ->whereIn('status', ['terjadwal', 'dalam_proses'])
+                ->whereIn('status', StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_AKTIF)
                 ->orderBy('tanggal_jadwal')
                 ->take(4)
                 ->get();

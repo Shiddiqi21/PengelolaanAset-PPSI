@@ -4,7 +4,9 @@ use App\Http\Controllers\AsetController;
 use App\Http\Controllers\BastController;
 use App\Http\Controllers\CetakLabelController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EvaluasiVendorController;
 use App\Http\Controllers\KartuKendaliController;
+use App\Http\Controllers\KebutuhanBarangPerbaikanController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LokasiController;
 use App\Http\Controllers\ModulBelumTersediaController;
@@ -45,6 +47,34 @@ Route::middleware('role:kasi-aset')->prefix('kasi-aset')->group(function () {
     Route::post('/disposisi/{pengajuan}', [PengajuanController::class, 'prosesDisposisiKasi'])->name('kasi-aset.disposisi.proses');
     Route::get('/monitoring-penerimaan', [PenerimaanController::class, 'monitoringKasi'])->name('kasi-aset.monitoring-penerimaan');
     Route::post('/monitoring-penerimaan/{penerimaan}', [PenerimaanController::class, 'verifikasiMonitoringKasi'])->name('kasi-aset.monitoring-penerimaan.verifikasi');
+    Route::get('/tindak-lanjut-teknisi', [TeknisiTugasController::class, 'tindakLanjutKasiIndex'])->name('kasi-aset.tindak-lanjut');
+    Route::post('/tindak-lanjut-teknisi/perbaikan/{itemPerbaikan}', [TeknisiTugasController::class, 'prosesTindakLanjutKasiPerbaikan'])
+        ->whereNumber('itemPerbaikan')
+        ->name('kasi-aset.tindak-lanjut.perbaikan');
+    Route::post('/tindak-lanjut-teknisi/pemeliharaan/{pemeliharaan}', [TeknisiTugasController::class, 'prosesTindakLanjutKasiPemeliharaan'])
+        ->whereNumber('pemeliharaan')
+        ->name('kasi-aset.tindak-lanjut.pemeliharaan');
+
+    // Evaluasi & Pemilihan Vendor oleh Kasi Aset (Perbaikan & Pemeliharaan)
+    Route::post('/evaluasi-vendor/{tipe}/{id}/penawaran', [EvaluasiVendorController::class, 'simpanPenawaran'])
+        ->whereIn('tipe', ['perbaikan', 'pemeliharaan'])
+        ->whereNumber('id')
+        ->name('kasi-aset.evaluasi-vendor.penawaran.store');
+    Route::delete('/evaluasi-vendor/penawaran/{penawaranVendor}', [EvaluasiVendorController::class, 'hapusPenawaran'])
+        ->whereNumber('penawaranVendor')
+        ->name('kasi-aset.evaluasi-vendor.penawaran.destroy');
+    Route::post('/evaluasi-vendor/{tipe}/{id}/tetapkan', [EvaluasiVendorController::class, 'tetapkanVendor'])
+        ->whereIn('tipe', ['perbaikan', 'pemeliharaan'])
+        ->whereNumber('id')
+        ->name('kasi-aset.evaluasi-vendor.tetapkan');
+    Route::post('/evaluasi-vendor/{evaluasiVendor}/hasil', [EvaluasiVendorController::class, 'simpanEvaluasiHasil'])
+        ->whereNumber('evaluasiVendor')
+        ->name('kasi-aset.evaluasi-vendor.hasil');
+
+    // Persetujuan & Tindak Lanjut Pengadaan Barang Tambahan (Perbaikan)
+    Route::post('/kebutuhan-barang/{kebutuhanBarang}/proses', [KebutuhanBarangPerbaikanController::class, 'prosesKasi'])
+        ->whereNumber('kebutuhanBarang')
+        ->name('kasi-aset.kebutuhan-barang.proses');
 });
 
 Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara) {
@@ -179,7 +209,16 @@ Route::middleware('role:teknisi')->prefix('teknisi')->group(function () use ($se
     Route::get('/', [DashboardController::class, 'teknisi'])->name('teknisi.dashboard');
     Route::get('/tugas', [TeknisiTugasController::class, 'index'])->name('teknisi.tugas');
     Route::post('/tugas/{itemPerbaikan}', [TeknisiTugasController::class, 'update'])->name('teknisi.tugas.update');
-    Route::put('/pemeliharaan/{pemeliharaan}', [TeknisiTugasController::class, 'updatePemeliharaan'])->name('teknisi.pemeliharaan.update');
+    Route::post('/tugas/{itemPerbaikan}/kebutuhan-barang', [KebutuhanBarangPerbaikanController::class, 'store'])
+        ->whereNumber('itemPerbaikan')
+        ->name('teknisi.perbaikan.kebutuhan-barang.store');
+    Route::post('/kebutuhan-barang/{kebutuhanBarang}/perbaiki', [KebutuhanBarangPerbaikanController::class, 'perbaiki'])
+        ->whereNumber('kebutuhanBarang')
+        ->name('teknisi.kebutuhan-barang.perbaiki');
+    Route::post('/pemeliharaan/{pemeliharaan}/kebutuhan-barang', [KebutuhanBarangPerbaikanController::class, 'storePemeliharaan'])
+        ->whereNumber('pemeliharaan')
+        ->name('teknisi.pemeliharaan.kebutuhan-barang.store');
+    Route::match(['put', 'post'], '/pemeliharaan/{pemeliharaan}', [TeknisiTugasController::class, 'updatePemeliharaan'])->name('teknisi.pemeliharaan.update');
     Route::get('/riwayat', [TeknisiTugasController::class, 'riwayat'])->name('teknisi.riwayat');
 });
 
@@ -191,4 +230,19 @@ Route::middleware('auth')->group(function () {
     Route::get('/perbaikan/item/{itemPerbaikan}/foto', [PengajuanController::class, 'lihatFotoPerbaikan'])
         ->whereNumber('itemPerbaikan')
         ->name('perbaikan.foto');
+    Route::get('/perbaikan/item/{itemPerbaikan}/bukti-pemeriksaan', [TeknisiTugasController::class, 'lihatBuktiPerbaikan'])
+        ->whereNumber('itemPerbaikan')
+        ->name('perbaikan.bukti');
+    Route::get('/perbaikan/kebutuhan-barang/{kebutuhanBarang}/dokumen', [KebutuhanBarangPerbaikanController::class, 'lihatDokumen'])
+        ->whereNumber('kebutuhanBarang')
+        ->name('perbaikan.kebutuhan-barang.dokumen');
+    Route::get('/pemeliharaan/{pemeliharaan}/bukti-pemeriksaan', [TeknisiTugasController::class, 'lihatBuktiPemeliharaan'])
+        ->whereNumber('pemeliharaan')
+        ->name('pemeliharaan.bukti');
+    Route::get('/evaluasi-vendor/penawaran/{penawaranVendor}/dokumen', [EvaluasiVendorController::class, 'lihatDokumenPenawaran'])
+        ->whereNumber('penawaranVendor')
+        ->name('evaluasi-vendor.penawaran.dokumen');
+    Route::get('/evaluasi-vendor/hasil/{evaluasiHasil}/bukti', [EvaluasiVendorController::class, 'lihatBuktiHasil'])
+        ->whereNumber('evaluasiHasil')
+        ->name('evaluasi-vendor.hasil.bukti');
 });

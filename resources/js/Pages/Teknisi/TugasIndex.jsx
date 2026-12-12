@@ -1,4 +1,6 @@
 import Modal from '@/Components/Modal';
+import PanelKebutuhanBarangTeknisi from '@/Components/Teknisi/PanelKebutuhanBarangTeknisi';
+import PilihanTindakanTeknisiBertahap from '@/Components/Teknisi/PilihanTindakanTeknisiBertahap';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -26,6 +28,51 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
+const OPSI_TINDAK_TEKNISI = [
+    {
+        value: 'mulai_pemeriksaan',
+        label: 'Mulai Pemeriksaan',
+        sub: 'Sedang memeriksa kondisi aset',
+        nada: 'info',
+    },
+    {
+        value: 'kerjakan_sendiri',
+        label: 'Kerjakan Sendiri',
+        sub: 'Dikerjakan langsung oleh teknisi',
+        nada: 'info',
+    },
+    {
+        value: 'butuh_vendor',
+        label: 'Butuh Bantuan Vendor',
+        sub: 'Wajib isi alasan & unggah bukti bon',
+        nada: 'peringatan',
+    },
+    {
+        value: 'butuh_pengadaan',
+        label: 'Butuh Pengadaan Barang',
+        sub: 'Wajib isi kebutuhan & unggah bukti',
+        nada: 'peringatan',
+    },
+    {
+        value: 'tidak_dapat_diperbaiki',
+        label: 'Tidak Dapat Diperbaiki',
+        sub: 'Teruskan ke Kasi Aset dengan alasan',
+        nada: 'bahaya',
+    },
+    {
+        value: 'selesai',
+        label: 'Selesai Dikerjakan',
+        sub: 'Pekerjaan selesai tanpa menunggu persetujuan Kasi',
+        nada: 'sukses',
+    },
+    {
+        value: 'dibatalkan',
+        label: 'Batalkan Pekerjaan',
+        sub: 'Batalkan tugas dengan alasan tercatat',
+        nada: 'bahaya',
+    },
+];
+
 // Badge kondisi aset
 function KondisiBadge({ kondisi }) {
     const map = {
@@ -37,6 +84,186 @@ function KondisiBadge({ kondisi }) {
     };
     const meta = map[kondisi] ?? { label: kondisi ?? '-', nada: 'netral' };
     return <Badge nada={meta.nada}>{meta.label}</Badge>;
+}
+
+function PilihanDanBuktiPemeriksaan({
+    item,
+    form,
+    isPemeliharaan = false,
+    prefixId = 'perbaikan',
+    butuhKeterangan,
+    butuhBukti,
+}) {
+    const terkunciTotal = item.bisa_diproses === false;
+    const belumJadwal = isPemeliharaan && item.bisa_dikerjakan === false;
+    const perluAlasan = butuhKeterangan(form.data.aksi);
+    const perluFile = butuhBukti(form.data.aksi);
+
+    const nadaClass = (nada) => {
+        if (nada === 'sukses') return 'border-brand-500 bg-brand-50/60';
+        if (nada === 'peringatan') return 'border-amber-500 bg-amber-50/60';
+        if (nada === 'bahaya') return 'border-rose-500 bg-rose-50/60';
+        return 'border-info-500 bg-info-50/60';
+    };
+
+    const labelAlasan = {
+        butuh_vendor: 'Keterangan Kebutuhan Vendor (Wajib)',
+        butuh_pengadaan: 'Alasan Kebutuhan Pembelian Barang / Suku Cadang',
+        tidak_dapat_diperbaiki: 'Alasan Aset Tidak Dapat Diperbaiki (Wajib)',
+        dibatalkan: 'Alasan Pembatalan Pekerjaan (Wajib)',
+    }[form.data.aksi] ?? 'Keterangan Tambahan';
+
+    return (
+        <div className="space-y-4">
+            {item.nama_vendor && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
+                    <p className="font-semibold">Vendor Ditetapkan oleh Kasi Aset: {item.nama_vendor}</p>
+                    <p className="mt-0.5">
+                        Anda tetap menjadi penanggung jawab internal. Pantau pekerjaan vendor lalu lengkapi hasil dan tandai selesai setelah rampung.
+                    </p>
+                </div>
+            )}
+
+            {item.catatan_kasi && (
+                <div className="rounded-lg border border-brand-200 bg-brand-50/70 p-3 text-xs text-brand-900">
+                    <p className="font-semibold">Arahan / Keputusan Kasi Aset:</p>
+                    <p className="mt-1 whitespace-pre-wrap">{item.catatan_kasi}</p>
+                </div>
+            )}
+
+            {terkunciTotal && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <p className="font-semibold">Menunggu Tindak Lanjut Kasi Aset</p>
+                    <p className="mt-0.5">
+                        Hasil pemeriksaan sudah dikirim ke Kasi Aset. Anda dapat melanjutkan pekerjaan setelah Kasi Aset memberikan keputusan atau arahan.
+                    </p>
+                </div>
+            )}
+
+            {!terkunciTotal && belumJadwal && (
+                <div className="rounded-lg border border-peringatan-200 bg-peringatan-50 p-3 text-xs text-peringatan-800 space-y-1">
+                    <p className="font-semibold">Jadwal pelaksanaan: {item.tanggal_jadwal}</p>
+                    <p>
+                        Anda sudah dapat melakukan pemeriksaan awal atau melaporkan kebutuhan vendor/pengadaan, namun pengerjaan mandiri dan penyelesaian baru dapat dilakukan pada atau setelah tanggal jadwal.
+                    </p>
+                </div>
+            )}
+
+            {(form.errors.status || form.errors._aksi_resolved) && (
+                <div className="rounded-lg border border-bahaya-200 bg-bahaya-50 p-3 text-xs font-medium text-bahaya-700">
+                    {form.errors.status || form.errors._aksi_resolved}
+                </div>
+            )}
+
+            <Field label="Tindakan / Status Pemeriksaan & Pengerjaan" htmlFor={`aksi_${prefixId}`}>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {OPSI_TINDAK_TEKNISI.filter(
+                        (opt) => !(isPemeliharaan && opt.value === 'tidak_dapat_diperbaiki')
+                    ).map((opt) => {
+                        const opsiTerkunci =
+                            terkunciTotal || (belumJadwal && ['kerjakan_sendiri', 'selesai'].includes(opt.value));
+
+                        return (
+                            <label
+                                key={opt.value}
+                                className={`flex items-start gap-2.5 rounded-lg border p-3 transition ${
+                                    opsiTerkunci
+                                        ? 'cursor-not-allowed opacity-55 border-line bg-surface'
+                                        : form.data.aksi === opt.value
+                                          ? `cursor-pointer ${nadaClass(opt.nada)}`
+                                          : 'cursor-pointer border-line hover:bg-surface'
+                                }`}
+                            >
+                                <input
+                                    type="radio"
+                                    name={`aksi_${prefixId}`}
+                                    value={opt.value}
+                                    disabled={opsiTerkunci}
+                                    checked={form.data.aksi === opt.value}
+                                    onChange={(e) => form.setData('aksi', e.target.value)}
+                                    className="mt-0.5 text-brand-600 focus:ring-brand-600"
+                                />
+                                <div>
+                                    <p className="text-sm font-semibold text-ink-900">{opt.label}</p>
+                                    <p className="text-[11px] text-ink-500">{opt.sub}</p>
+                                </div>
+                            </label>
+                        );
+                    })}
+                </div>
+            </Field>
+
+            <Field
+                label="Hasil Pemeriksaan Fisik Aset"
+                htmlFor={`hasil_pemeriksaan_${prefixId}`}
+                error={form.errors.hasil_pemeriksaan}
+            >
+                <textarea
+                    id={`hasil_pemeriksaan_${prefixId}`}
+                    rows={3}
+                    disabled={terkunciTotal}
+                    className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600 disabled:bg-surface disabled:cursor-not-allowed"
+                    value={form.data.hasil_pemeriksaan}
+                    onChange={(e) => form.setData('hasil_pemeriksaan', e.target.value)}
+                    placeholder="Catat hasil pengecekan awal kondisi komponen dan temuan kerusakan..."
+                />
+            </Field>
+
+            {perluAlasan && (
+                <Field
+                    label={labelAlasan}
+                    htmlFor={`alasan_tindak_lanjut_${prefixId}`}
+                    error={form.errors.alasan_tindak_lanjut}
+                >
+                    <textarea
+                        id={`alasan_tindak_lanjut_${prefixId}`}
+                        rows={3}
+                        required={!terkunciTotal}
+                        disabled={terkunciTotal}
+                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600 disabled:bg-surface disabled:cursor-not-allowed"
+                        value={form.data.alasan_tindak_lanjut}
+                        onChange={(e) => form.setData('alasan_tindak_lanjut', e.target.value)}
+                        placeholder="Jelaskan secara rinci kebutuhan vendor, daftar suku cadang, atau alasan teknis..."
+                    />
+                </Field>
+            )}
+
+            {(perluFile || item.bukti_url) && (
+                <Field
+                    label={
+                        perluFile && !item.bukti_url
+                            ? 'Foto Bon / Bukti Kebutuhan (Wajib JPG, PNG, WEBP, atau PDF maks. 5 MB)'
+                            : 'Lampiran Foto Bon / Bukti Pemeriksaan (Opsional ganti)'
+                    }
+                    htmlFor={`bukti_pemeriksaan_${prefixId}`}
+                    error={form.errors.bukti_pemeriksaan}
+                >
+                    <div className="space-y-2">
+                        {item.bukti_url && (
+                            <a
+                                href={item.bukti_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+                            >
+                                Lihat bukti pemeriksaan tersimpan ↗
+                            </a>
+                        )}
+                        {!terkunciTotal && (
+                            <input
+                                id={`bukti_pemeriksaan_${prefixId}`}
+                                type="file"
+                                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                required={perluFile && !item.bukti_url}
+                                onChange={(e) => form.setData('bukti_pemeriksaan', e.target.files?.[0] ?? null)}
+                                className="block w-full text-xs text-ink-700 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+                            />
+                        )}
+                    </div>
+                </Field>
+            )}
+        </div>
+    );
 }
 
 export default function TugasIndex({
@@ -51,10 +278,13 @@ export default function TugasIndex({
     // State & Form Modal Perbaikan
     const [modalPerbaikanBuka, setModalPerbaikanBuka] = useState(false);
     const [targetPerbaikan, setTargetPerbaikan] = useState(null);
+    const [formKebutuhanPerbaikanTerbuka, setFormKebutuhanPerbaikanTerbuka] = useState(false);
 
     const formPerbaikan = useForm({
-        status_perbaikan: 'selesai',
+        aksi: 'mulai_pemeriksaan',
         hasil_pemeriksaan: '',
+        alasan_tindak_lanjut: '',
+        bukti_pemeriksaan: null,
         hasil_perbaikan: '',
         biaya_aktual: '',
         kondisi_akhir: 'baik',
@@ -63,9 +293,28 @@ export default function TugasIndex({
     // State & Form Modal Pemeliharaan
     const [modalPemeliharaanBuka, setModalPemeliharaanBuka] = useState(false);
     const [targetPemeliharaan, setTargetPemeliharaan] = useState(null);
+    const [formKebutuhanPemeliharaanTerbuka, setFormKebutuhanPemeliharaanTerbuka] = useState(false);
+
+    useEffect(() => {
+        if (targetPerbaikan) {
+            const terbaru = (daftarTugas?.data ?? []).find(
+                (it) => it.id_item_perbaikan === targetPerbaikan.id_item_perbaikan
+            );
+            if (terbaru) setTargetPerbaikan(terbaru);
+        }
+        if (targetPemeliharaan) {
+            const terbaruPmh = (daftarPemeliharaan?.data ?? []).find(
+                (p) => p.id_pemeliharaan === targetPemeliharaan.id_pemeliharaan
+            );
+            if (terbaruPmh) setTargetPemeliharaan(terbaruPmh);
+        }
+    }, [daftarTugas, daftarPemeliharaan]);
 
     const formPemeliharaan = useForm({
-        status: 'selesai',
+        aksi: 'mulai_pemeriksaan',
+        hasil_pemeriksaan: '',
+        alasan_tindak_lanjut: '',
+        bukti_pemeriksaan: null,
         tanggal_pelaksanaan: '',
         uraian: '',
         biaya: '',
@@ -100,9 +349,21 @@ export default function TugasIndex({
         setTargetPerbaikan(item);
         formPerbaikan.reset();
         formPerbaikan.clearErrors();
+        const adaBarangMenghalangi = (item.kebutuhan_barang ?? []).some((kb) => kb.menghalangi_selesai);
+        const aksiDefault =
+            item.jalur_pengerjaan === 'vendor'
+                ? 'lanjutkan_vendor'
+                : item.jalur_pengerjaan === 'internal'
+                  ? 'kerjakan_sendiri'
+                  : item.status_perbaikan === 'ditugaskan'
+                    ? 'mulai_pemeriksaan'
+                    : 'kerjakan_sendiri';
+
         formPerbaikan.setData({
-            status_perbaikan: item.status_perbaikan === 'dalam_perbaikan' ? 'selesai' : item.status_perbaikan,
+            aksi: aksiDefault,
             hasil_pemeriksaan: item.hasil_pemeriksaan || '',
+            alasan_tindak_lanjut: item.alasan_tindak_lanjut || '',
+            bukti_pemeriksaan: null,
             hasil_perbaikan: item.hasil_perbaikan || '',
             biaya_aktual: item.biaya_aktual ? String(item.biaya_aktual) : '',
             kondisi_akhir: 'baik',
@@ -119,9 +380,10 @@ export default function TugasIndex({
 
     const kirimUpdatePerbaikan = (e) => {
         e.preventDefault();
-        if (!targetPerbaikan) return;
+        if (!targetPerbaikan || targetPerbaikan.bisa_diproses === false) return;
 
         formPerbaikan.post(route('teknisi.tugas.update', targetPerbaikan.id_item_perbaikan), {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 tutupModalPerbaikan();
@@ -134,8 +396,23 @@ export default function TugasIndex({
         setTargetPemeliharaan(item);
         formPemeliharaan.reset();
         formPemeliharaan.clearErrors();
+        const aksiDefault =
+            item.jalur_pengerjaan === 'vendor'
+                ? 'lanjutkan_vendor'
+                : item.jalur_pengerjaan === 'internal'
+                  ? 'kerjakan_sendiri'
+                  : item.status === 'ditugaskan' || item.status === 'terjadwal'
+                    ? 'mulai_pemeriksaan'
+                    : item.bisa_dikerjakan === false
+                      ? 'butuh_vendor'
+                      : 'kerjakan_sendiri';
+        setFormKebutuhanPemeliharaanTerbuka(false);
+
         formPemeliharaan.setData({
-            status: item.status === 'terjadwal' ? 'dalam_proses' : item.status,
+            aksi: aksiDefault,
+            hasil_pemeriksaan: item.hasil_pemeriksaan || '',
+            alasan_tindak_lanjut: item.alasan_tindak_lanjut || '',
+            bukti_pemeriksaan: null,
             tanggal_pelaksanaan: item.tanggal_pelaksanaan_raw || new Date().toISOString().split('T')[0],
             uraian: item.uraian || '',
             biaya: item.biaya ? String(item.biaya) : '',
@@ -152,9 +429,10 @@ export default function TugasIndex({
 
     const kirimUpdatePemeliharaan = (e) => {
         e.preventDefault();
-        if (!targetPemeliharaan) return;
+        if (!targetPemeliharaan || targetPemeliharaan.bisa_diproses === false) return;
 
-        formPemeliharaan.put(route('teknisi.pemeliharaan.update', targetPemeliharaan.id_pemeliharaan), {
+        formPemeliharaan.post(route('teknisi.pemeliharaan.update', targetPemeliharaan.id_pemeliharaan), {
+            forceFormData: true,
             preserveScroll: true,
             onSuccess: () => {
                 tutupModalPemeliharaan();
@@ -162,8 +440,12 @@ export default function TugasIndex({
         });
     };
 
-    const isPerbaikanSelesai = formPerbaikan.data.status_perbaikan === 'selesai';
-    const isPemeliharaanSelesai = formPemeliharaan.data.status === 'selesai';
+    const butuhKeterangan = (aksi) =>
+        ['butuh_vendor', 'butuh_pengadaan', 'tidak_dapat_diperbaiki', 'dibatalkan'].includes(aksi);
+    const butuhBukti = (aksi) => ['butuh_vendor', 'butuh_pengadaan'].includes(aksi);
+
+    const isPerbaikanSelesai = formPerbaikan.data.aksi === 'selesai';
+    const isPemeliharaanSelesai = formPemeliharaan.data.aksi === 'selesai';
 
     // Kolom Tabel 1: Tugas Perbaikan Kerusakan
     const kolomPerbaikan = [
@@ -173,8 +455,11 @@ export default function TugasIndex({
                 <div>
                     <div className="flex flex-wrap items-center gap-1.5">
                         <p className="font-semibold text-brand-700 whitespace-nowrap font-mono text-sm">{b.nomor_pengajuan}</p>
-                        {b.perlu_vendor && (
-                            <Badge nada="peringatan">Vendor: {b.nama_vendor || 'Eksternal'}</Badge>
+                        {b.nama_vendor && (
+                            <Badge nada="peringatan">Vendor: {b.nama_vendor}</Badge>
+                        )}
+                        {b.jenis_tindak_lanjut_label && (
+                            <Badge nada="netral">{b.jenis_tindak_lanjut_label}</Badge>
                         )}
                     </div>
                     <p className="mt-0.5 font-medium text-ink-900">{b.nama_barang}</p>
@@ -213,12 +498,7 @@ export default function TugasIndex({
         },
         {
             judul: 'Status',
-            render: () => (
-                <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-info-500 animate-pulse" />
-                    <span className="text-sm font-medium text-info-700">Dikerjakan</span>
-                </span>
-            ),
+            render: (b) => <Badge nada={b.status_nada}>{b.status_label}</Badge>,
         },
         {
             judul: 'Aksi',
@@ -227,9 +507,13 @@ export default function TugasIndex({
                 <button
                     type="button"
                     onClick={() => bukaModalPerbaikan(b)}
-                    className="inline-flex items-center rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
+                    className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                        b.bisa_diproses === false
+                            ? 'border border-line bg-surface text-ink-600 hover:bg-surface'
+                            : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
+                    }`}
                 >
-                    Perbarui progres
+                    {b.bisa_diproses === false ? 'Lihat detail' : 'Perbarui progres'}
                 </button>
             ),
         },
@@ -255,8 +539,11 @@ export default function TugasIndex({
         {
             judul: 'Jenis Pemeliharaan',
             render: (b) => (
-                <div className="max-w-xs text-xs font-medium text-ink-900">
-                    {b.jenis_pemeliharaan}
+                <div className="max-w-xs space-y-1">
+                    <p className="text-xs font-medium text-ink-900">{b.jenis_pemeliharaan}</p>
+                    {b.nama_vendor && (
+                        <Badge nada="peringatan">Vendor: {b.nama_vendor}</Badge>
+                    )}
                 </div>
             ),
         },
@@ -297,12 +584,12 @@ export default function TugasIndex({
                     type="button"
                     onClick={() => bukaModalPemeliharaan(b)}
                     className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        b.bisa_dikerjakan === false
-                            ? 'border border-line bg-surface text-ink-500 hover:bg-surface'
+                        b.bisa_diproses === false
+                            ? 'border border-line bg-surface text-ink-600 hover:bg-surface'
                             : 'bg-brand-50 text-brand-700 hover:bg-brand-100'
                     }`}
                 >
-                    {b.bisa_dikerjakan === false ? 'Lihat jadwal' : 'Update status'}
+                    {b.bisa_diproses === false ? 'Lihat detail' : 'Update status'}
                 </button>
             ),
         },
@@ -344,11 +631,11 @@ export default function TugasIndex({
             {/* Info Panel Berdasarkan Tab */}
             {tabAktif === 'perbaikan' ? (
                 <div className="mb-4 rounded-lg border border-info-200 bg-info-50 px-4 py-3 text-xs text-info-800">
-                    <strong>Panduan Perbaikan:</strong> Klik <strong>Perbarui progres</strong> untuk mencatat analisis pemeriksaan, tindakan perbaikan, biaya suku cadang, dan menetapkan status selesai. Jika kerusakan membutuhkan pihak ketiga, pilih opsi <em>Perlu Rekanan Vendor</em>.
+                    <strong>Panduan Pemeriksaan & Perbaikan:</strong> Mulai pemeriksaan aset terlebih dahulu, lalu tentukan apakah dikerjakan sendiri, membutuhkan vendor/pengadaan barang (wajib isi keterangan & unggah bukti), tidak dapat diperbaiki, atau langsung tandai selesai.
                 </div>
             ) : (
                 <div className="mb-4 rounded-lg border border-brand-200 bg-brand-50/60 px-4 py-3 text-xs text-brand-900">
-                    <strong>Panduan Pemeliharaan:</strong> Klik <strong>Perbarui realisasi</strong> pada jadwal yang telah Anda kerjakan untuk memperbarui status pengerjaan, mengisi tanggal pelaksanaan riil, uraian pekerjaan pemeliharaan, serta biaya bahan/pelumas jika ada.
+                    <strong>Panduan Pemeliharaan Berkala:</strong> Lakukan pemeriksaan atau laporkan kebutuhan vendor/pengadaan kapan saja. Pengerjaan mandiri dan penyelesaian dilaksanakan pada atau setelah tanggal jadwal.
                 </div>
             )}
 
@@ -423,21 +710,18 @@ export default function TugasIndex({
             {/* Modal 1: Perbarui Progres Tugas Perbaikan */}
             <Modal show={modalPerbaikanBuka} onClose={tutupModalPerbaikan} maxWidth="2xl">
                 {targetPerbaikan && (
-                    <div className="p-6">
+                    <div className="p-6 max-h-[90vh] overflow-y-auto">
                         <div className="flex items-start justify-between border-b border-line pb-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                    Pembaruan Progres & Hasil Perbaikan
+                                    Pemeriksaan & Penanganan Perbaikan Aset
                                 </span>
                                 <h3 className="text-xl font-bold text-ink-900">{targetPerbaikan.nomor_pengajuan}</h3>
                                 <p className="text-xs text-ink-600">
                                     Pengusul: {targetPerbaikan.pemohon_nama} &mdash; {targetPerbaikan.unit_nama}
                                 </p>
                             </div>
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-info-50 px-3 py-1 text-xs font-semibold text-info-700">
-                                <span className="h-1.5 w-1.5 rounded-full bg-info-500 animate-pulse" />
-                                Sedang Dikerjakan
-                            </span>
+                            <Badge nada={targetPerbaikan.status_nada}>{targetPerbaikan.status_label}</Badge>
                         </div>
 
                         <div className="my-5 space-y-4">
@@ -488,104 +772,61 @@ export default function TugasIndex({
                                     <span className="text-ink-500">Mulai ditugaskan:</span>
                                     <span className="font-medium text-ink-900">{targetPerbaikan.tanggal_mulai}</span>
                                 </div>
-                                {targetPerbaikan.perlu_vendor && (
-                                    <div className="border-t border-line/60 pt-2 flex items-center justify-between">
-                                        <span className="text-ink-500">Vendor Eksternal Pelaksana:</span>
-                                        <Badge nada="peringatan">{targetPerbaikan.nama_vendor || 'Vendor Eksternal'}</Badge>
-                                    </div>
-                                )}
                             </div>
 
                             {/* Formulir Update Teknisi */}
                             <form id="form-update-perbaikan" onSubmit={kirimUpdatePerbaikan} className="space-y-4">
-                                <Field label="Status Penanganan Perbaikan" htmlFor="status_perbaikan">
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                        {[
-                                            {
-                                                value: 'selesai',
-                                                label: 'Selesai',
-                                                sub: 'Aset kembali berfungsi normal',
-                                                nada: 'sukses',
-                                            },
-                                            {
-                                                value: 'dalam_perbaikan',
-                                                label: 'Masih Dikerjakan',
-                                                sub: 'Simpan progres sementara',
-                                                nada: 'info',
-                                            },
-                                        ].map((opt) => (
-                                            <label
-                                                key={opt.value}
-                                                className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition ${
-                                                    formPerbaikan.data.status_perbaikan === opt.value
-                                                        ? opt.nada === 'sukses'
-                                                            ? 'border-brand-500 bg-brand-50/60'
-                                                            : 'border-info-500 bg-info-50/60'
-                                                        : 'border-line hover:bg-surface'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="status_perbaikan"
-                                                    value={opt.value}
-                                                    checked={formPerbaikan.data.status_perbaikan === opt.value}
-                                                    onChange={(e) => formPerbaikan.setData('status_perbaikan', e.target.value)}
-                                                    className="mt-0.5 text-brand-600 focus:ring-brand-600"
-                                                />
-                                                <div>
-                                                    <p className="text-sm font-semibold text-ink-900">{opt.label}</p>
-                                                    <p className="text-[11px] text-ink-500">{opt.sub}</p>
-                                                </div>
-                                            </label>
-                                        ))}
-                                    </div>
-                                </Field>
+                                <PilihanTindakanTeknisiBertahap
+                                    item={targetPerbaikan}
+                                    form={formPerbaikan}
+                                    isPemeliharaan={false}
+                                    prefixId="perbaikan"
+                                    butuhKeterangan={butuhKeterangan}
+                                    butuhBukti={butuhBukti}
+                                    ciutkanAksi={formKebutuhanPerbaikanTerbuka}
+                                    onFokusKebutuhanBarang={() => {
+                                        document.getElementById('panel-kebutuhan-barang-teknisi')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                    }}
+                                />
 
-                                <Field
-                                    label="Analisis / Hasil Pemeriksaan Fisik"
-                                    htmlFor="hasil_pemeriksaan"
-                                    error={formPerbaikan.errors.hasil_pemeriksaan}
-                                >
-                                    <textarea
-                                        id="hasil_pemeriksaan"
-                                        rows={3}
-                                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
-                                        value={formPerbaikan.data.hasil_pemeriksaan}
-                                        onChange={(e) => formPerbaikan.setData('hasil_pemeriksaan', e.target.value)}
-                                        placeholder="Contoh: Terjadi korsleting pada adaptor daya internal dan kabel fleksibel aus..."
-                                    />
-                                </Field>
+                                {!formKebutuhanPerbaikanTerbuka &&
+                                    (formPerbaikan.data.aksi === 'kerjakan_sendiri' || formPerbaikan.data.aksi === 'lanjutkan_vendor' || isPerbaikanSelesai) && (
+                                    <>
+                                        <Field
+                                            label={isPerbaikanSelesai ? 'Tindakan / Hasil Perbaikan (Wajib)' : 'Tindakan / Progres Perbaikan (Opsional)'}
+                                            htmlFor="hasil_perbaikan"
+                                            error={formPerbaikan.errors.hasil_perbaikan}
+                                        >
+                                            <textarea
+                                                id="hasil_perbaikan"
+                                                rows={3}
+                                                required={isPerbaikanSelesai && targetPerbaikan.bisa_diproses !== false}
+                                                disabled={targetPerbaikan.bisa_diproses === false}
+                                                className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600 disabled:bg-surface disabled:cursor-not-allowed"
+                                                value={formPerbaikan.data.hasil_perbaikan}
+                                                onChange={(e) => formPerbaikan.setData('hasil_perbaikan', e.target.value)}
+                                                placeholder="Contoh: Penggantian kapasitor power supply dan pembersihan kipas pendingin..."
+                                            />
+                                        </Field>
 
-                                <Field
-                                    label={isPerbaikanSelesai ? 'Tindakan / Hasil Perbaikan (Wajib)' : 'Tindakan / Hasil Perbaikan (Opsional)'}
-                                    htmlFor="hasil_perbaikan"
-                                    error={formPerbaikan.errors.hasil_perbaikan}
-                                >
-                                    <textarea
-                                        id="hasil_perbaikan"
-                                        rows={3}
-                                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600"
-                                        value={formPerbaikan.data.hasil_perbaikan}
-                                        onChange={(e) => formPerbaikan.setData('hasil_perbaikan', e.target.value)}
-                                        placeholder="Contoh: Penggantian kapasitor power supply dan pembersihan kipas pendingin..."
-                                    />
-                                </Field>
-
-                                <Field
-                                    label="Biaya Aktual Komponen / Suku Cadang (Opsional)"
-                                    htmlFor="biaya_aktual"
-                                    error={formPerbaikan.errors.biaya_aktual}
-                                >
-                                    <TextInput
-                                        id="biaya_aktual"
-                                        type="number"
-                                        min="0"
-                                        className="block w-full"
-                                        value={formPerbaikan.data.biaya_aktual}
-                                        onChange={(e) => formPerbaikan.setData('biaya_aktual', e.target.value)}
-                                        placeholder="Contoh: 150000"
-                                    />
-                                </Field>
+                                        <Field
+                                            label="Biaya Aktual Komponen / Suku Cadang (Opsional)"
+                                            htmlFor="biaya_aktual"
+                                            error={formPerbaikan.errors.biaya_aktual}
+                                        >
+                                            <TextInput
+                                                id="biaya_aktual"
+                                                type="number"
+                                                min="0"
+                                                disabled={targetPerbaikan.bisa_diproses === false}
+                                                className="block w-full"
+                                                value={formPerbaikan.data.biaya_aktual}
+                                                onChange={(e) => formPerbaikan.setData('biaya_aktual', e.target.value)}
+                                                placeholder="Contoh: 150000"
+                                            />
+                                        </Field>
+                                    </>
+                                )}
 
                                 {isPerbaikanSelesai && (
                                     <Field
@@ -595,44 +836,53 @@ export default function TugasIndex({
                                     >
                                         <select
                                             id="kondisi_akhir"
-                                            className="block w-full rounded-lg border-line text-sm text-ink-900 focus:border-brand-600 focus:ring-brand-600"
+                                            disabled={targetPerbaikan.bisa_diproses === false}
+                                            className="block w-full rounded-lg border-line text-sm text-ink-900 focus:border-brand-600 focus:ring-brand-600 disabled:bg-surface disabled:cursor-not-allowed"
                                             value={formPerbaikan.data.kondisi_akhir}
                                             onChange={(e) => formPerbaikan.setData('kondisi_akhir', e.target.value)}
                                         >
                                             <option value="baik">Baik — Berfungsi normal</option>
                                             <option value="kurang_baik">Rusak Ringan — Berfungsi terbatas</option>
-                                            <option value="rusak_berat">
-                                                Rusak Berat — Tidak dapat diperbaiki / rekomendasi penghapusan
-                                            </option>
+                                            <option value="rusak_berat">Rusak Berat — Kondisi menurun</option>
                                         </select>
                                     </Field>
                                 )}
                             </form>
+
+                            {(targetPerbaikan.jalur_pengerjaan === 'internal' ||
+                                (targetPerbaikan.jalur_pengerjaan === 'vendor' && Boolean(targetPerbaikan.id_vendor || targetPerbaikan.nama_vendor)) ||
+                                targetPerbaikan.kebutuhan_barang?.length > 0) && (
+                                <div id="panel-kebutuhan-barang-teknisi">
+                                    <PanelKebutuhanBarangTeknisi
+                                        item={targetPerbaikan}
+                                        isPemeliharaan={false}
+                                        onToggleForm={setFormKebutuhanPerbaikanTerbuka}
+                                    />
+                                </div>
+                            )}
                         </div>
 
-                        <div className="flex items-center justify-between border-t border-line pt-4">
+                        <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
                             <p className="text-xs text-ink-500">
-                                {isPerbaikanSelesai
-                                    ? formPerbaikan.data.kondisi_akhir === 'rusak_berat'
-                                        ? 'Aset akan kembali aktif dengan kondisi "Rusak Berat" agar dapat diusulkan penghapusan.'
-                                        : 'Status aset akan diperbarui sesuai kondisi akhir yang dipilih.'
-                                    : 'Progres sementara akan disimpan tanpa mengubah status pengajuan.'}
+                                {targetPerbaikan.bisa_diproses === false
+                                    ? 'Sedang menunggu tindak lanjut / keputusan Kasi Aset.'
+                                    : isPerbaikanSelesai
+                                      ? 'Status aset dan pengajuan akan diperbarui langsung setelah disimpan.'
+                                      : 'Perubahan status dan hasil pemeriksaan akan tercatat di riwayat.'}
                             </p>
                             <div className="flex items-center gap-3">
                                 <SecondaryButton onClick={tutupModalPerbaikan} disabled={formPerbaikan.processing}>
-                                    Batal
+                                    {targetPerbaikan.bisa_diproses === false ? 'Tutup' : 'Batal'}
                                 </SecondaryButton>
-                                <PrimaryButton
-                                    type="submit"
-                                    form="form-update-perbaikan"
-                                    disabled={formPerbaikan.processing}
-                                >
-                                    {formPerbaikan.processing
-                                        ? 'Menyimpan...'
-                                        : isPerbaikanSelesai
-                                          ? 'Tandai Selesai'
-                                          : 'Simpan Progres'}
-                                </PrimaryButton>
+                                {targetPerbaikan.bisa_diproses !== false && (
+                                    <PrimaryButton
+                                        type="submit"
+                                        form="form-update-perbaikan"
+                                        disabled={formPerbaikan.processing}
+                                    >
+                                        {formPerbaikan.processing ? 'Menyimpan...' : 'Simpan Perubahan'}
+                                    </PrimaryButton>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -642,11 +892,11 @@ export default function TugasIndex({
             {/* Modal 2: Perbarui Realisasi Jadwal Pemeliharaan */}
             <Modal show={modalPemeliharaanBuka} onClose={tutupModalPemeliharaan} maxWidth="2xl">
                 {targetPemeliharaan && (
-                    <div className="p-6">
+                    <div className="p-6 max-h-[90vh] overflow-y-auto">
                         <div className="flex items-start justify-between border-b border-line pb-4">
                             <div>
                                 <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                    Pembaruan Realisasi Pemeliharaan
+                                    Pemeriksaan & Realisasi Pemeliharaan
                                 </span>
                                 <h3 className="text-xl font-bold text-ink-900">{targetPemeliharaan.jenis_pemeliharaan}</h3>
                                 <p className="text-xs text-ink-600 mt-0.5">
@@ -675,144 +925,108 @@ export default function TugasIndex({
                                 </div>
                             </div>
 
-                            {/* Formulir Realisasi Pemeliharaan */}
-                            {targetPemeliharaan.bisa_dikerjakan === false ? (
-                                <div className="rounded-lg border border-peringatan-200 bg-peringatan-50 p-4 text-xs text-peringatan-800 space-y-1">
-                                    <p className="font-semibold">Status pemeliharaan belum dapat diubah sebelum jadwal pelaksanaan</p>
-                                    <p>
-                                        Pemeliharaan ini dijadwalkan pada tanggal <strong>{targetPemeliharaan.tanggal_jadwal}</strong>. Anda baru dapat memperbarui status menjadi <em>Sedang Dikerjakan</em> atau <em>Selesai</em> pada atau setelah tanggal jadwal tersebut.
-                                    </p>
-                                </div>
-                            ) : null}
+                            <form id="form-update-pemeliharaan" onSubmit={kirimUpdatePemeliharaan} className="space-y-4">
+                                <PilihanTindakanTeknisiBertahap
+                                    item={targetPemeliharaan}
+                                    form={formPemeliharaan}
+                                    isPemeliharaan={true}
+                                    prefixId="pemeliharaan"
+                                    butuhKeterangan={butuhKeterangan}
+                                    butuhBukti={butuhBukti}
+                                    ciutkanAksi={formKebutuhanPemeliharaanTerbuka}
+                                    onFokusKebutuhanBarang={() => {
+                                        document.getElementById('panel-kebutuhan-barang-pemeliharaan')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                    }}
+                                />
 
-                            {formPemeliharaan.errors.status && (
-                                <div className="rounded-lg border border-bahaya-200 bg-bahaya-50 p-3 text-xs font-medium text-bahaya-700">
-                                    {formPemeliharaan.errors.status}
+                                {!formKebutuhanPemeliharaanTerbuka &&
+                                    (formPemeliharaan.data.aksi === 'kerjakan_sendiri' || formPemeliharaan.data.aksi === 'lanjutkan_vendor' || isPemeliharaanSelesai) && (
+                                    <>
+                                        <Field
+                                            label={isPemeliharaanSelesai ? 'Tanggal Pelaksanaan (Wajib)' : 'Tanggal Pelaksanaan'}
+                                            htmlFor="tanggal_pelaksanaan"
+                                            error={formPemeliharaan.errors.tanggal_pelaksanaan}
+                                        >
+                                            <TextInput
+                                                id="tanggal_pelaksanaan"
+                                                type="date"
+                                                className="block w-full"
+                                                disabled={targetPemeliharaan.bisa_diproses === false}
+                                                value={formPemeliharaan.data.tanggal_pelaksanaan}
+                                                onChange={(e) => formPemeliharaan.setData('tanggal_pelaksanaan', e.target.value)}
+                                                required={isPemeliharaanSelesai && targetPemeliharaan.bisa_diproses !== false}
+                                            />
+                                        </Field>
+
+                                        <Field
+                                            label={isPemeliharaanSelesai ? 'Uraian Pekerjaan Pemeliharaan (Wajib)' : 'Uraian Pekerjaan / Progres'}
+                                            htmlFor="uraian_pemeliharaan"
+                                            error={formPemeliharaan.errors.uraian}
+                                        >
+                                            <textarea
+                                                id="uraian_pemeliharaan"
+                                                rows={3}
+                                                disabled={targetPemeliharaan.bisa_diproses === false}
+                                                className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600 disabled:bg-surface disabled:cursor-not-allowed"
+                                                value={formPemeliharaan.data.uraian}
+                                                onChange={(e) => formPemeliharaan.setData('uraian', e.target.value)}
+                                                placeholder="Contoh: Pembersihan debu kipas pendingin, pengecekan koneksi kabel power..."
+                                                required={isPemeliharaanSelesai && targetPemeliharaan.bisa_diproses !== false}
+                                            />
+                                        </Field>
+
+                                        <Field
+                                            label="Biaya Pemeliharaan / Penggantian Bahan (Opsional)"
+                                            htmlFor="biaya_pemeliharaan"
+                                            error={formPemeliharaan.errors.biaya}
+                                        >
+                                            <TextInput
+                                                id="biaya_pemeliharaan"
+                                                type="number"
+                                                min="0"
+                                                className="block w-full"
+                                                disabled={targetPemeliharaan.bisa_diproses === false}
+                                                value={formPemeliharaan.data.biaya}
+                                                onChange={(e) => formPemeliharaan.setData('biaya', e.target.value)}
+                                                placeholder="Contoh: 75000"
+                                            />
+                                        </Field>
+                                    </>
+                                )}
+                            </form>
+
+                            {(targetPemeliharaan.jalur_pengerjaan === 'internal' ||
+                                (targetPemeliharaan.jalur_pengerjaan === 'vendor' && Boolean(targetPemeliharaan.id_vendor || targetPemeliharaan.nama_vendor)) ||
+                                targetPemeliharaan.kebutuhan_barang?.length > 0) && (
+                                <div id="panel-kebutuhan-barang-pemeliharaan">
+                                    <PanelKebutuhanBarangTeknisi
+                                        item={targetPemeliharaan}
+                                        isPemeliharaan={true}
+                                        onToggleForm={setFormKebutuhanPemeliharaanTerbuka}
+                                    />
                                 </div>
                             )}
-
-                            <form id="form-update-pemeliharaan" onSubmit={kirimUpdatePemeliharaan} className="space-y-4">
-                                <Field label="Status Pekerjaan Pemeliharaan" htmlFor="status_pemeliharaan">
-                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                        {[
-                                            {
-                                                value: 'dalam_proses',
-                                                label: 'Sedang Dikerjakan',
-                                                sub: 'Pekerjaan masih berlangsung / catat progres',
-                                                nada: 'info',
-                                            },
-                                            {
-                                                value: 'selesai',
-                                                label: 'Selesai Dilaksanakan',
-                                                sub: 'Seluruh kegiatan pemeliharaan telah rampung',
-                                                nada: 'sukses',
-                                            },
-                                        ].map((opt) => (
-                                            <label
-                                                key={opt.value}
-                                                className={`flex items-start gap-2.5 rounded-lg border p-3 transition ${
-                                                    targetPemeliharaan.bisa_dikerjakan === false
-                                                        ? 'cursor-not-allowed opacity-60 border-line bg-surface'
-                                                        : formPemeliharaan.data.status === opt.value
-                                                          ? opt.nada === 'sukses'
-                                                              ? 'cursor-pointer border-brand-500 bg-brand-50/60'
-                                                              : 'cursor-pointer border-info-500 bg-info-50/60'
-                                                          : 'cursor-pointer border-line hover:bg-surface'
-                                                }`}
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name="status_pemeliharaan"
-                                                    value={opt.value}
-                                                    disabled={targetPemeliharaan.bisa_dikerjakan === false}
-                                                    checked={formPemeliharaan.data.status === opt.value}
-                                                    onChange={(e) => formPemeliharaan.setData('status', e.target.value)}
-                                                    className="mt-0.5 text-brand-600 focus:ring-brand-600"
-                                                />
-                                                <div>
-                                                    <p className="text-sm font-semibold text-ink-900">{opt.label}</p>
-                                                    <p className="text-[11px] text-ink-500">{opt.sub}</p>
-                                                </div>
-                                            </label>
-                                        ))}
-                                    </div>
-                                </Field>
-
-                                <Field
-                                    label={isPemeliharaanSelesai ? 'Tanggal Pelaksanaan (Wajib)' : 'Tanggal Pelaksanaan'}
-                                    htmlFor="tanggal_pelaksanaan"
-                                    error={formPemeliharaan.errors.tanggal_pelaksanaan}
-                                >
-                                    <TextInput
-                                        id="tanggal_pelaksanaan"
-                                        type="date"
-                                        className="block w-full"
-                                        disabled={targetPemeliharaan.bisa_dikerjakan === false}
-                                        value={formPemeliharaan.data.tanggal_pelaksanaan}
-                                        onChange={(e) => formPemeliharaan.setData('tanggal_pelaksanaan', e.target.value)}
-                                        required={isPemeliharaanSelesai}
-                                    />
-                                </Field>
-
-                                <Field
-                                    label={isPemeliharaanSelesai ? 'Uraian Pekerjaan Pemeliharaan (Wajib)' : 'Uraian Pekerjaan / Progres'}
-                                    htmlFor="uraian_pemeliharaan"
-                                    error={formPemeliharaan.errors.uraian}
-                                >
-                                    <textarea
-                                        id="uraian_pemeliharaan"
-                                        rows={3}
-                                        disabled={targetPemeliharaan.bisa_dikerjakan === false}
-                                        className="block w-full rounded-lg border-line text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:ring-brand-600 disabled:bg-surface disabled:cursor-not-allowed"
-                                        value={formPemeliharaan.data.uraian}
-                                        onChange={(e) => formPemeliharaan.setData('uraian', e.target.value)}
-                                        placeholder="Contoh: Pembersihan debu kipas pendingin, pengecekan koneksi kabel power, dan pengujian stabilitas sistem normal..."
-                                        required={isPemeliharaanSelesai}
-                                    />
-                                </Field>
-
-                                <Field
-                                    label="Biaya Pemeliharaan / Penggantian Bahan (Opsional)"
-                                    htmlFor="biaya_pemeliharaan"
-                                    error={formPemeliharaan.errors.biaya}
-                                >
-                                    <TextInput
-                                        id="biaya_pemeliharaan"
-                                        type="number"
-                                        min="0"
-                                        className="block w-full"
-                                        disabled={targetPemeliharaan.bisa_dikerjakan === false}
-                                        value={formPemeliharaan.data.biaya}
-                                        onChange={(e) => formPemeliharaan.setData('biaya', e.target.value)}
-                                        placeholder="Contoh: 75000"
-                                    />
-                                </Field>
-                            </form>
                         </div>
 
-                        <div className="flex items-center justify-between border-t border-line pt-4">
+                        <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
                             <p className="text-xs text-ink-500">
-                                {targetPemeliharaan.bisa_dikerjakan === false
-                                    ? `Menunggu tanggal jadwal pelaksanaan (${targetPemeliharaan.tanggal_jadwal}).`
+                                {targetPemeliharaan.bisa_diproses === false
+                                    ? 'Menunggu tindak lanjut / keputusan Kasi Aset.'
                                     : isPemeliharaanSelesai
-                                      ? '✓ Data pemeliharaan akan ditandai selesai dan tercatat di riwayat aset.'
-                                      : 'Progres pemeliharaan akan disimpan dalam status "Sedang Dikerjakan".'}
+                                      ? 'Pemeliharaan akan langsung selesai dan tercatat di riwayat aset.'
+                                      : 'Progres pemeriksaan atau pengerjaan akan disimpan.'}
                             </p>
                             <div className="flex items-center gap-3">
                                 <SecondaryButton onClick={tutupModalPemeliharaan} disabled={formPemeliharaan.processing}>
-                                    {targetPemeliharaan.bisa_dikerjakan === false ? 'Tutup' : 'Batal'}
+                                    {targetPemeliharaan.bisa_diproses === false ? 'Tutup' : 'Batal'}
                                 </SecondaryButton>
-                                {targetPemeliharaan.bisa_dikerjakan !== false && (
+                                {targetPemeliharaan.bisa_diproses !== false && (
                                     <PrimaryButton
                                         type="submit"
                                         form="form-update-pemeliharaan"
                                         disabled={formPemeliharaan.processing}
                                     >
-                                        {formPemeliharaan.processing
-                                            ? 'Menyimpan...'
-                                            : isPemeliharaanSelesai
-                                              ? 'Selesaikan Pemeliharaan'
-                                              : 'Simpan Progres'}
+                                        {formPemeliharaan.processing ? 'Menyimpan...' : 'Simpan Perubahan'}
                                     </PrimaryButton>
                                 )}
                             </div>

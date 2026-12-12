@@ -27,4 +27,14 @@ class Vendor extends Model
     {
         return $this->hasMany(PemeliharaanAset::class, 'id_vendor', 'id_vendor');
     }
+
+    public function penawaranVendor()
+    {
+        return $this->hasMany(PenawaranVendor::class, 'id_vendor', 'id_vendor');
+    }
+
+    public function evaluasiHasil()
+    {
+        return $this->hasMany(EvaluasiHasilVendor::class, 'id_vendor', 'id_vendor');
+    }
 }
