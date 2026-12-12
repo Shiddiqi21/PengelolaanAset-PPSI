@@ -103,6 +103,31 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
                 ->has('pengadaanMenunggu', 2)
             );
 
+        // 2a. Kandidat vendor ganda (vendor_id duplikat) ditolak oleh validasi backend
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.evaluasi-vendor.pemilihan'), [
+                'item_ids' => [$item1->id_item_pengadaan],
+                'id_vendor_terpilih' => $vendorA->id_vendor,
+                'alasan_pemilihan' => 'Tes duplikat kandidat vendor.',
+                'kandidat' => [
+                    [
+                        'id_vendor' => $vendorA->id_vendor,
+                        'harga_penawaran' => 43500000,
+                        'lama_garansi' => '3 Tahun',
+                        'metode_pembayaran' => 'LS',
+                        'estimasi_hari_pengiriman' => 5,
+                    ],
+                    [
+                        'id_vendor' => $vendorA->id_vendor,
+                        'harga_penawaran' => 44000000,
+                        'lama_garansi' => '2 Tahun',
+                        'metode_pembayaran' => 'GU',
+                        'estimasi_hari_pengiriman' => 7,
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('kandidat.1.id_vendor');
+
         // 2. Tahap 1: Kasi Aset membandingkan 2 kandidat vendor (LS vs GU) untuk item lintas departemen + alasan pemilihan
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.pemilihan'), [
@@ -137,6 +162,68 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
         $this->assertEquals($vendorA->id_vendor, $item1->fresh()->id_vendor);
         $this->assertEquals($vendorA->id_vendor, $item2->fresh()->id_vendor);
 
+        // 2b. Item yang sudah punya vendor ditolak jika dikirim ulang lewat form buat evaluasi baru
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.evaluasi-vendor.pemilihan'), [
+                'item_ids' => [$item1->id_item_pengadaan],
+                'id_vendor_terpilih' => $vendorB->id_vendor,
+                'alasan_pemilihan' => 'Mencoba buat duplikat evaluasi pada item yang sudah ada vendor.',
+                'kandidat' => [[
+                    'id_vendor' => $vendorB->id_vendor,
+                    'harga_penawaran' => 45000000,
+                    'lama_garansi' => '1 Tahun',
+                    'metode_pembayaran' => 'GU',
+                    'estimasi_hari_pengiriman' => 10,
+                ]],
+            ])
+            ->assertSessionHasErrors('item_ids');
+
+        // 2c. Ubah Vendor pada riwayat Tahap 1 memperbarui vendor di item tanpa membuat duplikat riwayat
+        $this->actingAs($kasiAset)
+            ->put(route('kasi-aset.evaluasi-vendor.pemilihan.update', $evaluasi->id_evaluasi_vendor), [
+                'id_vendor_terpilih' => $vendorB->id_vendor,
+                'alasan_pemilihan' => 'Vendor B memberikan diskon akhir dan stok siap kirim lebih cepat.',
+                'kandidat' => [
+                    [
+                        'id_vendor' => $vendorA->id_vendor,
+                        'harga_penawaran' => 43500000,
+                        'lama_garansi' => '3 Tahun Resmi',
+                        'metode_pembayaran' => 'LS',
+                        'estimasi_hari_pengiriman' => 5,
+                    ],
+                    [
+                        'id_vendor' => $vendorB->id_vendor,
+                        'harga_penawaran' => 42000000,
+                        'lama_garansi' => '2 Tahun Resmi',
+                        'metode_pembayaran' => 'LS',
+                        'estimasi_hari_pengiriman' => 3,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals(1, EvaluasiVendor::query()->count());
+        $this->assertEquals($vendorB->id_vendor, $evaluasi->fresh()->id_vendor_terpilih);
+        $this->assertEquals($vendorB->id_vendor, $item1->fresh()->id_vendor);
+        $this->assertEquals($vendorB->id_vendor, $item2->fresh()->id_vendor);
+
+        // Kembalikan ke vendorA sebelum lanjut ke Tahap 2
+        $this->actingAs($kasiAset)
+            ->put(route('kasi-aset.evaluasi-vendor.pemilihan.update', $evaluasi->id_evaluasi_vendor), [
+                'id_vendor_terpilih' => $vendorA->id_vendor,
+                'alasan_pemilihan' => 'Kembali ke Vendor A karena garansi 3 tahun resmi.',
+                'kandidat' => [
+                    [
+                        'id_vendor' => $vendorA->id_vendor,
+                        'harga_penawaran' => 43500000,
+                        'lama_garansi' => '3 Tahun Resmi',
+                        'metode_pembayaran' => 'LS',
+                        'estimasi_hari_pengiriman' => 5,
+                    ],
+                ],
+            ])
+            ->assertRedirect();
+
         // 3. Tahap 2 (dalam rangkaian evaluasi yang sama): Saat barang tiba, Kasi Aset mengisi evaluasi penerimaan & meneruskan ke Operator
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.penerimaan', $evaluasi->id_evaluasi_vendor), [
@@ -149,6 +236,21 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
                 'teruskan_ke_operator' => true,
             ])
             ->assertRedirect();
+
+        // Setelah Tahap 2 selesai, Ubah Vendor harus ditolak
+        $this->actingAs($kasiAset)
+            ->put(route('kasi-aset.evaluasi-vendor.pemilihan.update', $evaluasi->id_evaluasi_vendor), [
+                'id_vendor_terpilih' => $vendorB->id_vendor,
+                'alasan_pemilihan' => 'Coba ubah setelah tahap 2 selesai.',
+                'kandidat' => [[
+                    'id_vendor' => $vendorB->id_vendor,
+                    'harga_penawaran' => 42000000,
+                    'lama_garansi' => '2 Tahun',
+                    'metode_pembayaran' => 'LS',
+                    'estimasi_hari_pengiriman' => 3,
+                ]],
+            ])
+            ->assertSessionHasErrors('evaluasi');
 
         $evaluasi->refresh();
         $this->assertEquals('selesai', $evaluasi->status_evaluasi);

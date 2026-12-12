@@ -689,7 +689,7 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                                 type="file"
                                 ref={berkasInputRef}
                                 multiple
-                                accept=".pdf,.jpg,.jpeg,.png"
+                                accept=".pdf,.doc,.docx"
                                 onChange={handlePilihBerkas}
                                 className="hidden"
                                 id="unggah-lampiran"
@@ -718,7 +718,7 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
                                     atau seret berkas ke area ini
                                 </p>
                                 <p className="mt-1 text-xs text-ink-500">
-                                    Format didukung: PDF, JPG, JPEG, PNG • Maksimal 10 MB per berkas
+                                    Format didukung: PDF, DOC, DOCX • Maksimal 10 MB per berkas
                                 </p>
                             </label>
 

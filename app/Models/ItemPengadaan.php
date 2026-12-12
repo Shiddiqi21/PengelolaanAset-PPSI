@@ -12,8 +12,9 @@ class ItemPengadaan extends Model
     protected $primaryKey = 'id_item_pengadaan';
 
     protected $fillable = [
-        'id_pengajuan', 'id_kategori', 'id_vendor', 'nama_barang',
-        'spesifikasi', 'foto_barang_path', 'jumlah', 'estimasi_anggaran', 'status_persetujuan',
+        'id_pengajuan', 'id_kategori', 'id_vendor',
+        'tanggal_diterima_kasi', 'catatan_penerimaan_kasi', 'nota_path', 'diteruskan_operator_at',
+        'nama_barang', 'spesifikasi', 'foto_barang_path', 'jumlah', 'jumlah_usulan', 'estimasi_anggaran', 'status_persetujuan',
     ];
 
     protected function casts(): array
@@ -21,6 +22,8 @@ class ItemPengadaan extends Model
         return [
             'jumlah' => 'integer',
             'estimasi_anggaran' => 'decimal:2',
+            'tanggal_diterima_kasi' => 'date',
+            'diteruskan_operator_at' => 'datetime',
         ];
     }
 

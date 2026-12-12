@@ -29,6 +29,7 @@ class EvaluasiVendor extends Model
         'kelengkapan_dokumen',
         'skor_vendor',
         'catatan_penerimaan',
+        'nota_path',
         'waktu_evaluasi_penerimaan',
     ];
 

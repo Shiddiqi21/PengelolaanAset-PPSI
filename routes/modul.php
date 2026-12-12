@@ -46,8 +46,15 @@ Route::middleware('role:kasi-aset')->prefix('kasi-aset')->group(function () {
     Route::get('/disposisi', [PengajuanController::class, 'disposisiKasiIndex'])->name('kasi-aset.disposisi');
     Route::post('/disposisi/tetapkan-vendor', [PengajuanController::class, 'tetapkanVendorKasi'])->name('kasi-aset.disposisi.tetapkan-vendor');
     Route::post('/disposisi/terima-grup-vendor', [PengajuanController::class, 'terimaBarangGrupVendorKasi'])->name('kasi-aset.disposisi.terima-grup-vendor');
+    Route::post('/disposisi/item/{itemPengadaan}/terima', [PengajuanController::class, 'catatPenerimaanItemKasi'])
+        ->whereNumber('itemPengadaan')
+        ->name('kasi-aset.disposisi.item.terima');
+    Route::post('/disposisi/item/{itemPengadaan}/teruskan-operator', [PengajuanController::class, 'teruskanItemKeOperatorKasi'])
+        ->whereNumber('itemPengadaan')
+        ->name('kasi-aset.disposisi.item.teruskan');
     Route::get('/evaluasi-vendor', [EvaluasiVendorController::class, 'index'])->name('kasi-aset.evaluasi-vendor');
     Route::post('/evaluasi-vendor/pemilihan', [EvaluasiVendorController::class, 'storePemilihan'])->name('kasi-aset.evaluasi-vendor.pemilihan');
+    Route::put('/evaluasi-vendor/{evaluasiVendor}/pemilihan', [EvaluasiVendorController::class, 'updatePemilihan'])->name('kasi-aset.evaluasi-vendor.pemilihan.update');
     Route::post('/evaluasi-vendor/{evaluasiVendor}/penerimaan', [EvaluasiVendorController::class, 'storePenerimaan'])->name('kasi-aset.evaluasi-vendor.penerimaan');
     Route::post('/disposisi/{pengajuan}', [PengajuanController::class, 'prosesDisposisiKasi'])->name('kasi-aset.disposisi.proses');
     Route::get('/monitoring-penerimaan', [PenerimaanController::class, 'monitoringKasi'])->name('kasi-aset.monitoring-penerimaan');
@@ -80,6 +87,15 @@ Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara)
 
     Route::get('/penerimaan', [PenerimaanController::class, 'index'])->name('penerimaan.index');
     Route::post('/penerimaan', [PenerimaanController::class, 'store'])->name('penerimaan.store');
+    Route::get('/penerimaan/item/{itemPenerimaan}/foto', [PenerimaanController::class, 'lihatFotoItem'])
+        ->whereNumber('itemPenerimaan')
+        ->name('penerimaan.item.foto');
+    Route::get('/evaluasi-vendor/{evaluasiVendor}/nota', [EvaluasiVendorController::class, 'lihatNota'])
+        ->whereNumber('evaluasiVendor')
+        ->name('evaluasi-vendor.nota');
+    Route::get('/disposisi/item/{itemPengadaan}/nota', [PengajuanController::class, 'lihatNotaItem'])
+        ->whereNumber('itemPengadaan')
+        ->name('disposisi.item.nota');
     Route::get('/mutasi', [MutasiController::class, 'indexOperator'])->name('mutasi.index');
     Route::post('/mutasi/{pengajuan}/proses', [MutasiController::class, 'proses'])->name('mutasi.proses');
     Route::get('/penghapusan', [PenghapusanController::class, 'indexOperator'])->name('penghapusan.index');

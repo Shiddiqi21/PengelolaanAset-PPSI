@@ -203,6 +203,38 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
+    private function siapkanVendorDanTerimaKasi(Pengajuan $pengajuan, User $kasiAset): void
+    {
+        if ($pengajuan->jenis_pengajuan !== 'pengadaan') {
+            return;
+        }
+        $vendor = \App\Models\Vendor::query()->firstOrCreate(
+            ['nama_vendor' => 'CV Mitra Pengadaan Test'],
+            ['kontak' => '081234567890', 'alamat' => 'Padang']
+        );
+        $pengajuan->itemPengadaan()
+            ->where(function ($q) {
+                $q->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak');
+            })
+            ->update(['id_vendor' => $vendor->id_vendor]);
+
+        \App\Models\EvaluasiVendor::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'pengajuan_ids' => [$pengajuan->id_pengajuan],
+            'id_vendor_terpilih' => $vendor->id_vendor,
+            'id_kasi_aset' => $kasiAset->id_pengguna,
+            'kandidat_vendor' => [],
+            'harga_penawaran_terpilih' => 10000000,
+            'lama_garansi' => '1 Tahun',
+            'metode_pembayaran' => 'LS',
+            'estimasi_hari_pengiriman' => 7,
+            'alasan_pemilihan' => 'Mitra resmi pengadaan.',
+            'status_evaluasi' => 'selesai',
+            'tanggal_pemilihan' => now(),
+            'waktu_evaluasi_penerimaan' => now(),
+        ]);
+    }
+
     public function test_kasi_aset_can_dispose_confirmed_proposal_to_operator(): void
     {
         $kasiAset = $this->akun(PeranNama::KASI_ASET);
@@ -217,6 +249,8 @@ class PengajuanApprovalTest extends TestCase
                 ->where('modeKasiDisposisi', true)
                 ->has('daftarPemeriksaan.data', 1)
             );
+
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
 
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
@@ -247,6 +281,8 @@ class PengajuanApprovalTest extends TestCase
         $kasiAset = $this->akun(PeranNama::KASI_ASET);
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $pengajuan = $this->buatPengajuan($pemohon, 'diteruskan_kasi');
+
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
 
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
@@ -1099,6 +1135,8 @@ class PengajuanApprovalTest extends TestCase
             );
 
         // 5. Kasi Aset mendisposisikan ke Operator -> masuk antrean eksekusi Operator
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
+
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
                 'catatan' => 'Silakan dieksekusi oleh Operator.',
@@ -1309,6 +1347,8 @@ class PengajuanApprovalTest extends TestCase
             ])
             ->assertRedirect(route('kepala-kantor.pengajuan'));
 
+        $this->siapkanVendorDanTerimaKasi($usulan, $kasiAset);
+
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $usulan->id_pengajuan), [
                 'catatan' => 'Didisposisikan ke Operator.',
@@ -1416,6 +1456,8 @@ class PengajuanApprovalTest extends TestCase
         $this->assertEquals('ditolak', $item2->fresh()->status_persetujuan);
 
         // 5. Kasi Aset konfirmasi barang diterima -> Operator hanya melihat item1 di halaman penerimaan
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
+
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
                 'catatan' => 'Barang PC Workstation telah diterima Kasi Aset.',

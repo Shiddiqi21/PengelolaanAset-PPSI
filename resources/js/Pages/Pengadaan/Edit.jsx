@@ -844,7 +844,7 @@ export default function Edit({
                                     ref={berkasInputRef}
                                     type="file"
                                     multiple
-                                    accept=".pdf,.jpg,.jpeg,.png"
+                                    accept=".pdf,.doc,.docx"
                                     onChange={handlePilihBerkas}
                                     className="hidden"
                                     id="input-lampiran-berkas"
@@ -856,7 +856,7 @@ export default function Edit({
                                     + Pilih berkas dokumen baru
                                 </label>
                                 <p className="mt-1 text-xs text-ink-500">
-                                    Format berkas: PDF, JPG, JPEG, PNG • Ukuran maks: 10 MB per berkas
+                                    Format berkas: PDF, DOC, DOCX • Ukuran maks: 10 MB per berkas
                                 </p>
                             </div>
                         </IsiKartu>

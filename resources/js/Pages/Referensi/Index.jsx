@@ -13,18 +13,11 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import Tabs from '../Pengguna/Tabs';
 
-export default function Index({ daftarVendor = [], daftarKategori = [], daftarGedung = [] }) {
-    const [vendorEdit, setVendorEdit] = useState(null);
+export default function Index({ daftarKategori = [], daftarGedung = [] }) {
     const [kategoriEdit, setKategoriEdit] = useState(null);
     const [gedungEdit, setGedungEdit] = useState(null);
     const [targetHapus, setTargetHapus] = useState(null);
     const [memprosesHapus, setMemprosesHapus] = useState(false);
-
-    const formVendor = useForm({
-        nama_vendor: '',
-        kontak: '',
-        alamat: '',
-    });
 
     const formKategori = useForm({
         nama_kategori: '',
@@ -35,38 +28,6 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
         nama_gedung: '',
         keterangan: '',
     });
-
-    // --- Vendor Handlers ---
-    const mulaiEditVendor = (v) => {
-        setVendorEdit(v);
-        formVendor.clearErrors();
-        formVendor.setData({
-            nama_vendor: v.nama_vendor || '',
-            kontak: v.kontak || '',
-            alamat: v.alamat || '',
-        });
-    };
-
-    const batalEditVendor = () => {
-        setVendorEdit(null);
-        formVendor.reset();
-        formVendor.clearErrors();
-    };
-
-    const simpanVendor = (e) => {
-        e.preventDefault();
-        if (vendorEdit) {
-            formVendor.put(route('referensi.vendor.update', vendorEdit.id_vendor), {
-                preserveScroll: true,
-                onSuccess: () => batalEditVendor(),
-            });
-            return;
-        }
-        formVendor.post(route('referensi.vendor.store'), {
-            preserveScroll: true,
-            onSuccess: () => formVendor.reset(),
-        });
-    };
 
     // --- Kategori Aset Handlers ---
     const mulaiEditKategori = (k) => {
@@ -136,9 +97,7 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
         setMemprosesHapus(true);
 
         let url = '';
-        if (targetHapus.tipe === 'vendor') {
-            url = route('referensi.vendor.destroy', targetHapus.id);
-        } else if (targetHapus.tipe === 'kategori') {
+        if (targetHapus.tipe === 'kategori') {
             url = route('referensi.kategori.destroy', targetHapus.id);
         } else if (targetHapus.tipe === 'gedung') {
             url = route('referensi.gedung.destroy', targetHapus.id);
@@ -152,66 +111,6 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
             },
         });
     };
-
-    const kolomVendor = [
-        {
-            judul: 'Nama vendor / pemasok',
-            render: (v) => <span className="font-semibold text-ink-900">{v.nama_vendor}</span>,
-        },
-        {
-            judul: 'Kontak',
-            render: (v) => <span className="text-ink-600">{v.kontak || '—'}</span>,
-        },
-        {
-            judul: 'Alamat',
-            render: (v) => <span className="text-ink-600">{v.alamat || '—'}</span>,
-        },
-        {
-            judul: 'Penerimaan terkait',
-            render: (v) => {
-                const jml = v.dipakai_count ?? v.penerimaan_aset_count ?? 0;
-                return (
-                    <Badge nada={jml > 0 ? 'info' : 'netral'}>
-                        {jml} transaksi
-                    </Badge>
-                );
-            },
-        },
-        {
-            judul: 'Aksi',
-            className: 'text-right',
-            render: (v) => {
-                const dipakai = (v.dipakai_count ?? v.penerimaan_aset_count ?? 0) > 0;
-                return (
-                    <div className="flex justify-end gap-4 text-xs font-semibold">
-                        <button
-                            type="button"
-                            onClick={() => mulaiEditVendor(v)}
-                            className="text-brand-600 hover:underline"
-                        >
-                            Ubah
-                        </button>
-                        {!dipakai && (
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setTargetHapus({
-                                        tipe: 'vendor',
-                                        labelTipe: 'vendor pemasok',
-                                        id: v.id_vendor,
-                                        nama: v.nama_vendor,
-                                    })
-                                }
-                                className="text-bahaya-600 hover:underline"
-                            >
-                                Hapus
-                            </button>
-                        )}
-                    </div>
-                );
-            },
-        },
-    ];
 
     const kolomKategori = [
         {
@@ -321,12 +220,12 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
 
     return (
         <AuthenticatedLayout>
-            <Head title="Data referensi (Vendor, Kategori, Gedung)" />
+            <Head title="Data referensi (Kategori, Gedung)" />
 
             <PageHeader
                 breadcrumb={['FTI', 'Pengguna & hak akses', 'Data referensi']}
                 judul="Data referensi master"
-                deskripsi="Kelola daftar vendor pemasok pengadaan, kategori aset inventaris, serta gedung FTI Universitas Andalas."
+                deskripsi="Kelola daftar kategori aset inventaris serta gedung FTI Universitas Andalas."
                 aksi={
                     <div className="flex flex-wrap gap-2">
                         <Link href={route('lokasi.index')}>
@@ -342,80 +241,7 @@ export default function Index({ daftarVendor = [], daftarKategori = [], daftarGe
             <Tabs aktif="referensi" />
 
             <div className="space-y-6">
-                {/* 1. CRUD VENDOR PEMASOK */}
-                <Card
-                    judul="Daftar vendor & pemasok pengadaan"
-                >
-                    <IsiKartu className="border-b border-line">
-                        <form onSubmit={simpanVendor} className="grid grid-cols-1 items-start gap-3 md:grid-cols-12">
-                            <Field
-                                label={vendorEdit ? `Ubah vendor: ${vendorEdit.nama_vendor}` : 'Nama vendor / perusahaan'}
-                                htmlFor="nama_vendor"
-                                error={formVendor.errors.nama_vendor}
-                                className="md:col-span-4"
-                            >
-                                <TextInput
-                                    id="nama_vendor"
-                                    value={formVendor.data.nama_vendor}
-                                    onChange={(e) => formVendor.setData('nama_vendor', e.target.value)}
-                                    placeholder="Contoh: PT Solusi Teknologi Andalas"
-                                    className="block w-full"
-                                    required
-                                />
-                            </Field>
-
-                            <Field
-                                label="Kontak / Telepon"
-                                htmlFor="kontak_vendor"
-                                error={formVendor.errors.kontak}
-                                className="md:col-span-3"
-                            >
-                                <TextInput
-                                    id="kontak_vendor"
-                                    value={formVendor.data.kontak}
-                                    onChange={(e) => formVendor.setData('kontak', e.target.value)}
-                                    placeholder="Contoh: 0751-72499 / 0812..."
-                                    className="block w-full"
-                                />
-                            </Field>
-
-                            <Field
-                                label="Alamat vendor"
-                                htmlFor="alamat_vendor"
-                                error={formVendor.errors.alamat}
-                                className="md:col-span-3"
-                            >
-                                <TextInput
-                                    id="alamat_vendor"
-                                    value={formVendor.data.alamat}
-                                    onChange={(e) => formVendor.setData('alamat', e.target.value)}
-                                    placeholder="Contoh: Jl. Khatib Sulaiman No. 45 Padang"
-                                    className="block w-full"
-                                />
-                            </Field>
-
-                            <div className="mt-6 flex items-center gap-2 md:col-span-2">
-                                <PrimaryButton disabled={formVendor.processing}>
-                                    {vendorEdit ? 'Simpan' : '+ Tambah'}
-                                </PrimaryButton>
-                                {vendorEdit && (
-                                    <SecondaryButton type="button" onClick={batalEditVendor}>
-                                        Batal
-                                    </SecondaryButton>
-                                )}
-                            </div>
-                        </form>
-                    </IsiKartu>
-
-                    <DataTable
-                        kolom={kolomVendor}
-                        baris={daftarVendor}
-                        kunciBaris="id_vendor"
-                        kosong={<EmptyState judul="Belum ada data vendor" deskripsi="Tambahkan vendor pemasok melalui formulir di atas." />}
-                    />
-                </Card>
-
-                {/* 2. CRUD KATEGORI ASET */}
+                {/* 1. CRUD KATEGORI ASET */}
                 <Card
                     judul="Daftar kategori aset"
                 >

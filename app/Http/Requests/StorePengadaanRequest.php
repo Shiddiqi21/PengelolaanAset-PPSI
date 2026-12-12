@@ -41,7 +41,7 @@ class StorePengadaanRequest extends FormRequest
             'lampiran' => (! $isUpdate && $isDiajukan)
                 ? ['required', 'array', 'min:1']
                 : ['nullable', 'array'],
-            'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'lampiran.*' => ['file', 'mimes:pdf,doc,docx', 'max:10240'],
             'hapus_dokumen' => ['nullable', 'array'],
             'hapus_dokumen.*' => ['integer', 'exists:dokumen,id_dokumen'],
         ];
@@ -124,7 +124,7 @@ class StorePengadaanRequest extends FormRequest
             'lampiran.required_if' => 'Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.',
             'lampiran.min' => 'Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.',
             'lampiran.*.file' => 'Berkas Surat Pengajuan tidak valid.',
-            'lampiran.*.mimes' => 'Berkas Surat Pengajuan harus berformat PDF, JPG, JPEG, atau PNG.',
+            'lampiran.*.mimes' => 'Berkas Surat Pengajuan hanya boleh berformat PDF atau Word (DOC/DOCX).',
             'lampiran.*.max' => 'Ukuran berkas Surat Pengajuan maksimal 10 MB per berkas.',
         ];
     }

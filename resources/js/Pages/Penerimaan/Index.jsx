@@ -266,7 +266,14 @@ export default function PenerimaanIndex({
                       jumlah_diterima: aktif ? sisa : 0,
                       spesifikasi_diterima: item.spesifikasi || '',
                       hasil_verifikasi: 'sesuai',
+                      kesesuaian_jumlah: 'sesuai',
+                      kesesuaian_spesifikasi: 'sesuai',
+                      kondisi_fisik: 'baik',
+                      status_fungsi: 'berfungsi',
                       catatan_kekurangan: '',
+                      foto_barang: null,
+                      foto_preview: item.foto_url || null,
+                      punya_foto_tersimpan: Boolean(item.foto_url),
                   };
               })
             : [];
@@ -275,6 +282,8 @@ export default function PenerimaanIndex({
             ...form.data,
             id_pengajuan: id,
             id_vendor: vendorDefaultId,
+            metode_perolehan: form.data.metode_perolehan || 'Pengadaan',
+            catatan: '',
             sesuai_penempatan_pengajuan: true,
             id_ruangan: selected?.id_ruangan_default ? String(selected.id_ruangan_default) : '',
             id_pengguna_pj: selected?.id_pengguna_pj_default ? String(selected.id_pengguna_pj_default) : '',
@@ -335,7 +344,36 @@ export default function PenerimaanIndex({
         form.setData('items', nextItems);
     };
 
-    // Handler submit form verifikasi
+    const handlePilihFotoItem = (index, e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const nextItems = [...form.data.items];
+        if (nextItems[index].foto_preview && nextItems[index].foto_preview.startsWith('blob:')) {
+            URL.revokeObjectURL(nextItems[index].foto_preview);
+        }
+        nextItems[index] = {
+            ...nextItems[index],
+            foto_barang: file,
+            foto_preview: URL.createObjectURL(file),
+        };
+        form.setData('items', nextItems);
+    };
+
+    const hapusFotoItem = (index) => {
+        const nextItems = [...form.data.items];
+        if (nextItems[index].foto_preview && nextItems[index].foto_preview.startsWith('blob:')) {
+            URL.revokeObjectURL(nextItems[index].foto_preview);
+        }
+        nextItems[index] = {
+            ...nextItems[index],
+            foto_barang: null,
+            foto_preview: null,
+            punya_foto_tersimpan: false,
+        };
+        form.setData('items', nextItems);
+    };
+
+    // Handler submit form verifikasi akhir (Kirim ke Kasi Aset)
     const handleSubmit = (e) => {
         e.preventDefault();
         setFormPeringatan(null);
@@ -343,7 +381,7 @@ export default function PenerimaanIndex({
         const isHibah = form.data.jenis_penerimaan === 'hibah';
 
         if (!form.data.metode_perolehan.trim()) {
-            setFormPeringatan('Metode perolehan barang wajib diketik manual oleh operator.');
+            setFormPeringatan('Metode perolehan barang wajib diisi.');
             return;
         }
 
@@ -352,24 +390,19 @@ export default function PenerimaanIndex({
             return;
         }
 
-        if (!tanpaVendor && !form.data.id_vendor) {
-            setFormPeringatan('Pilih vendor pemasok atau aktifkan input manual pihak pemberi barang.');
-            return;
-        }
-
-        if (tanpaVendor && !form.data.pemberi_barang.trim()) {
-            setFormPeringatan('Nama pihak pemberi barang / pemberi hibah wajib diketik manual.');
-            return;
-        }
-
-        if (!form.data.nomor_nota.trim()) {
-            setFormPeringatan('Nomor nota / surat serah terima barang wajib diisi.');
-            return;
-        }
-
-        if (!isHibah && form.data.bukti_nota && form.data.bukti_nota.size > 5 * 1024 * 1024) {
-            setFormPeringatan('Ukuran berkas bukti nota / surat jalan maksimal 5 MB.');
-            return;
+        if (isHibah) {
+            if (!form.data.pemberi_barang.trim()) {
+                setFormPeringatan('Nama pihak pemberi barang / pemberi hibah wajib diisi.');
+                return;
+            }
+            if (!form.data.nomor_nota.trim()) {
+                setFormPeringatan('Nomor surat hibah / tanda terima barang wajib diisi.');
+                return;
+            }
+            if (form.data.bukti_nota && form.data.bukti_nota.size > 5 * 1024 * 1024) {
+                setFormPeringatan('Ukuran berkas bukti surat hibah / dokumen serah terima maksimal 5 MB.');
+                return;
+            }
         }
 
         if (form.data.items.length === 0) {
@@ -399,11 +432,11 @@ export default function PenerimaanIndex({
             );
 
             if (itemAktif.length === 0) {
-                setFormPeringatan('Centang minimal satu barang yang diterima dari vendor pada nota ini.');
+                setFormPeringatan('Centang minimal satu barang yang diperiksa.');
                 return;
             }
 
-            // Cek validasi catatan kekurangan untuk item yang dipilih pada nota vendor ini
+            // Cek validasi catatan kekurangan & bukti foto barang wajib pada submit akhir
             for (let i = 0; i < itemAktif.length; i++) {
                 const itm = itemAktif[i];
                 const isKurang = itm.hasil_verifikasi === 'kurang';
@@ -412,6 +445,13 @@ export default function PenerimaanIndex({
                 if ((isKurang || isTidakSesuai) && !itm.catatan_kekurangan.trim()) {
                     setFormPeringatan(
                         `Catatan kekurangan wajib diisi untuk barang "${itm.nama_barang}" karena hasil verifikasi berstatus ${itm.hasil_verifikasi}.`
+                    );
+                    return;
+                }
+
+                if (!itm.foto_barang && !itm.punya_foto_tersimpan) {
+                    setFormPeringatan(
+                        `Bukti foto barang wajib diunggah untuk "${itm.nama_barang}" sebelum mengirim ke Kasi Aset.`
                     );
                     return;
                 }
@@ -424,7 +464,7 @@ export default function PenerimaanIndex({
     const eksekusiSimpanVerifikasi = () => {
         form.post(route('penerimaan.store'), {
             preserveScroll: true,
-            forceFormData: Boolean(form.data.bukti_nota),
+            forceFormData: true,
             onSuccess: () => {
                 setKonfirmasiSimpanBuka(false);
                 form.reset();
@@ -602,14 +642,16 @@ export default function PenerimaanIndex({
                 judul="Verifikasi penerimaan aset"
                 deskripsi="Pencatatan kedatangan fisik barang dari vendor serta verifikasi kesesuaian jumlah dan spesifikasi sebelum didaftarkan ke master aset."
             >
-                <SecondaryButton
-                    type="button"
-                    onClick={() =>
-                        kartuVendorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                    }
-                >
-                    Kelola vendor pemasok
-                </SecondaryButton>
+                {isKasiAset && (
+                    <SecondaryButton
+                        type="button"
+                        onClick={() =>
+                            kartuVendorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }
+                    >
+                        Kelola vendor pemasok
+                    </SecondaryButton>
+                )}
             </PageHeader>
 
             <div className="space-y-6">
@@ -978,6 +1020,61 @@ export default function PenerimaanIndex({
                                                                 </SelectInput>
                                                             </td>
                                                             <td className="px-4 py-3 space-y-2">
+                                                                {/* 4 Indikator Pemeriksaan Fisik */}
+                                                                <div className="grid grid-cols-2 gap-1.5">
+                                                                    <div>
+                                                                        <label className="block text-[10px] font-medium text-ink-500">Kesesuaian Jumlah</label>
+                                                                        <SelectInput
+                                                                            disabled={!aktif}
+                                                                            value={item.kesesuaian_jumlah || 'sesuai'}
+                                                                            onChange={(e) => updateItem(idx, 'kesesuaian_jumlah', e.target.value)}
+                                                                            className="w-full !py-1 text-[11px]"
+                                                                        >
+                                                                            <option value="sesuai">Sesuai</option>
+                                                                            <option value="kurang">Kurang</option>
+                                                                            <option value="lebih">Lebih</option>
+                                                                            <option value="tidak_sesuai">Tidak sesuai</option>
+                                                                        </SelectInput>
+                                                                    </div>
+                                                                    <div>
+                                                                        <label className="block text-[10px] font-medium text-ink-500">Kesesuaian Spesifikasi</label>
+                                                                        <SelectInput
+                                                                            disabled={!aktif}
+                                                                            value={item.kesesuaian_spesifikasi || 'sesuai'}
+                                                                            onChange={(e) => updateItem(idx, 'kesesuaian_spesifikasi', e.target.value)}
+                                                                            className="w-full !py-1 text-[11px]"
+                                                                        >
+                                                                            <option value="sesuai">Sesuai</option>
+                                                                            <option value="tidak_sesuai">Tidak sesuai</option>
+                                                                        </SelectInput>
+                                                                    </div>
+                                                                    <div>
+                                                                        <label className="block text-[10px] font-medium text-ink-500">Kondisi Fisik</label>
+                                                                        <SelectInput
+                                                                            disabled={!aktif}
+                                                                            value={item.kondisi_fisik || 'baik'}
+                                                                            onChange={(e) => updateItem(idx, 'kondisi_fisik', e.target.value)}
+                                                                            className="w-full !py-1 text-[11px]"
+                                                                        >
+                                                                            <option value="baik">Baik</option>
+                                                                            <option value="kurang_baik">Kurang baik</option>
+                                                                            <option value="rusak">Rusak</option>
+                                                                        </SelectInput>
+                                                                    </div>
+                                                                    <div>
+                                                                        <label className="block text-[10px] font-medium text-ink-500">Status Fungsi</label>
+                                                                        <SelectInput
+                                                                            disabled={!aktif}
+                                                                            value={item.status_fungsi || 'berfungsi'}
+                                                                            onChange={(e) => updateItem(idx, 'status_fungsi', e.target.value)}
+                                                                            className="w-full !py-1 text-[11px]"
+                                                                        >
+                                                                            <option value="berfungsi">Berfungsi</option>
+                                                                            <option value="tidak_berfungsi">Tidak berfungsi</option>
+                                                                        </SelectInput>
+                                                                    </div>
+                                                                </div>
+
                                                                 <TextInput
                                                                     type="text"
                                                                     disabled={!aktif}
@@ -1009,6 +1106,58 @@ export default function PenerimaanIndex({
                                                                         </span>
                                                                     )}
                                                                 </div>
+
+                                                                {/* Unggah Bukti Foto Barang per Item */}
+                                                                <div className="rounded-md border border-line bg-white p-2">
+                                                                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-600 mb-1.5">
+                                                                        Bukti Foto Barang *
+                                                                    </p>
+                                                                    <div className="flex items-center gap-2.5">
+                                                                        {item.foto_preview && (
+                                                                            <div className="relative inline-block shrink-0">
+                                                                                <img
+                                                                                    src={item.foto_preview}
+                                                                                    alt={`Foto ${item.nama_barang}`}
+                                                                                    className="h-14 w-14 rounded border border-line object-cover"
+                                                                                />
+                                                                                <button
+                                                                                    type="button"
+                                                                                    disabled={!aktif}
+                                                                                    onClick={() => hapusFotoItem(idx)}
+                                                                                    className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-bahaya-600 text-[10px] font-bold text-white"
+                                                                                    title="Hapus foto"
+                                                                                >
+                                                                                    ×
+                                                                                </button>
+                                                                            </div>
+                                                                        )}
+                                                                        <div className="min-w-0 flex-1">
+                                                                            <input
+                                                                                type="file"
+                                                                                accept=".jpg,.jpeg,.png"
+                                                                                disabled={!aktif}
+                                                                                id={`operator-foto-item-${idx}`}
+                                                                                onChange={(e) => handlePilihFotoItem(idx, e)}
+                                                                                className="hidden"
+                                                                            />
+                                                                            <label
+                                                                                htmlFor={`operator-foto-item-${idx}`}
+                                                                                className={`inline-flex items-center rounded border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-brand-700 ${
+                                                                                    aktif ? 'cursor-pointer hover:bg-brand-50' : 'opacity-50 cursor-not-allowed'
+                                                                                }`}
+                                                                            >
+                                                                                {item.foto_preview ? 'Ganti foto' : '+ Unggah foto barang'}
+                                                                            </label>
+                                                                            <p className="mt-0.5 truncate text-[10px] text-ink-500">
+                                                                                {item.foto_barang
+                                                                                    ? item.foto_barang.name
+                                                                                    : item.punya_foto_tersimpan
+                                                                                      ? 'Foto tersimpan.'
+                                                                                      : 'Wajib JPG/PNG maks. 5 MB'}
+                                                                            </p>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
                                                             </td>
                                                         </tr>
                                                     );
@@ -1019,124 +1168,63 @@ export default function PenerimaanIndex({
                                 </div>
                             )}
 
-                            {/* Metadata Pengiriman & Vendor / Pihak Pemberi Hibah */}
-                            {(() => {
-                                const isModePengadaan = form.data.jenis_penerimaan === 'pengadaan';
-                                const vendorDalamPengajuan = [];
-                                if (pengajuanTerpilih?.item_pengadaan) {
-                                    pengajuanTerpilih.item_pengadaan.forEach((it) => {
-                                        if (
-                                            it.id_vendor &&
-                                            !vendorDalamPengajuan.some(
-                                                (v) => String(v.id_vendor) === String(it.id_vendor)
-                                            )
-                                        ) {
-                                            vendorDalamPengajuan.push({
-                                                id_vendor: it.id_vendor,
-                                                nama_vendor: it.vendor?.nama_vendor || `Vendor #${it.id_vendor}`,
-                                            });
-                                        }
-                                    });
-                                }
-                                const opsiVendorTampil =
-                                    isModePengadaan && vendorDalamPengajuan.length > 0
-                                        ? vendorDalamPengajuan
-                                        : daftarVendor;
-                                const vendorTerkunci =
-                                    isModePengadaan &&
-                                    (!pengajuanTerpilih || vendorDalamPengajuan.length === 1);
+                            {/* Sumber Penyerah Barang & Dokumen Serah Terima (Khusus Tab 2: Penerimaan Langsung Barang Hibah) */}
+                            {form.data.jenis_penerimaan === 'hibah' && (
+                                <div className="space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+                                            Sumber Penyerah Barang &amp; Dokumen Serah Terima
+                                        </span>
+                                    </div>
 
-                                return (
-                                    <div className="space-y-3">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
-                                                Sumber Penyerah Barang & Dokumen Serah Terima
-                                            </span>
-                                            {isModePengadaan && (
-                                                <span className="text-[11px] text-ink-500">
-                                                    {vendorDalamPengajuan.length > 1
-                                                        ? `Multi-vendor (${vendorDalamPengajuan.length} vendor pada pengajuan ini)`
-                                                        : 'Vendor mengikuti data pengajuan pengadaan'}
-                                                </span>
-                                            )}
-                                        </div>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                        <Field
+                                            label="Pihak pemberi hibah"
+                                            htmlFor="pemberi_barang"
+                                            error={form.errors.pemberi_barang}
+                                        >
+                                            <TextInput
+                                                id="pemberi_barang"
+                                                type="text"
+                                                placeholder="Contoh: Ikatan Alumni FTI Unand / Kementerian Komdigi"
+                                                value={form.data.pemberi_barang}
+                                                onChange={(e) => form.setData('pemberi_barang', e.target.value)}
+                                                className="w-full"
+                                            />
+                                        </Field>
 
-                                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                            {!isModePengadaan ? (
-                                                <Field
-                                                    label="Pihak pemberi hibah"
-                                                    htmlFor="pemberi_barang"
-                                                    error={form.errors.pemberi_barang}
-                                                >
-                                                    <TextInput
-                                                        id="pemberi_barang"
-                                                        type="text"
-                                                        placeholder="Contoh: Ikatan Alumni FTI Unand / Kementerian Komdigi"
-                                                        value={form.data.pemberi_barang}
-                                                        onChange={(e) => form.setData('pemberi_barang', e.target.value)}
-                                                        className="w-full"
-                                                    />
-                                                </Field>
-                                            ) : (
-                                                <Field
-                                                    label="Vendor pemasok"
-                                                    htmlFor="id_vendor"
-                                                    error={form.errors.id_vendor}
-                                                >
-                                                    <SelectInput
-                                                        id="id_vendor"
-                                                        disabled={vendorTerkunci}
-                                                        value={form.data.id_vendor}
-                                                        onChange={(e) => handleGantiVendorPengadaan(e.target.value)}
-                                                        className="w-full"
-                                                    >
-                                                        <option value="">
-                                                            {!pengajuanTerpilih
-                                                                ? '-- Pilih pengajuan terlebih dahulu --'
-                                                                : '-- Pilih vendor pemasok --'}
-                                                        </option>
-                                                        {opsiVendorTampil.map((v) => (
-                                                            <option key={v.id_vendor} value={v.id_vendor}>
-                                                                {v.nama_vendor}
-                                                            </option>
-                                                        ))}
-                                                    </SelectInput>
-                                                </Field>
-                                            )}
+                                        <Field
+                                            label="Nomor surat hibah / tanda terima"
+                                            htmlFor="nomor_nota"
+                                            error={form.errors.nomor_nota}
+                                        >
+                                            <TextInput
+                                                id="nomor_nota"
+                                                type="text"
+                                                placeholder="Contoh: HBH-FTI-2026-001"
+                                                value={form.data.nomor_nota}
+                                                onChange={(e) => form.setData('nomor_nota', e.target.value)}
+                                                className="w-full"
+                                            />
+                                        </Field>
+
+                                        <Field
+                                            label="Tanggal terima"
+                                            htmlFor="tanggal_terima"
+                                            error={form.errors.tanggal_terima}
+                                        >
+                                            <TextInput
+                                                id="tanggal_terima"
+                                                type="date"
+                                                value={form.data.tanggal_terima}
+                                                onChange={(e) => form.setData('tanggal_terima', e.target.value)}
+                                                className="w-full"
+                                            />
+                                        </Field>
+                                    </div>
 
                                     <Field
-                                        label={form.data.jenis_penerimaan === 'hibah' ? 'Nomor surat hibah / tanda terima' : 'Nomor nota / surat jalan'}
-                                        htmlFor="nomor_nota"
-                                        error={form.errors.nomor_nota}
-                                    >
-                                        <TextInput
-                                            id="nomor_nota"
-                                            type="text"
-                                            placeholder={form.data.jenis_penerimaan === 'hibah' ? 'Contoh: HBH-FTI-2026-001' : 'Contoh: SJ-2026-0891'}
-                                            value={form.data.nomor_nota}
-                                            onChange={(e) => form.setData('nomor_nota', e.target.value)}
-                                            className="w-full"
-                                        />
-                                    </Field>
-
-                                    <Field
-                                        label="Tanggal terima"
-                                        htmlFor="tanggal_terima"
-                                        error={form.errors.tanggal_terima}
-                                    >
-                                        <TextInput
-                                            id="tanggal_terima"
-                                            type="date"
-                                            value={form.data.tanggal_terima}
-                                            onChange={(e) => form.setData('tanggal_terima', e.target.value)}
-                                            className="w-full"
-                                        />
-                                    </Field>
-                                </div>
-
-                                {form.data.jenis_penerimaan === 'pengadaan' && (
-                                    <Field
-                                        label="Bukti Nota / Surat Jalan (opsional)"
+                                        label="Bukti Surat Hibah / Dokumen Serah Terima (opsional)"
                                         htmlFor="bukti_nota"
                                         petunjuk="PDF, JPG, atau PNG (maks. 5 MB)"
                                         error={form.errors.bukti_nota}
@@ -1175,10 +1263,8 @@ export default function PenerimaanIndex({
                                             </p>
                                         )}
                                     </Field>
-                                )}
-                                    </div>
-                                );
-                            })()}
+                                </div>
+                            )}
 
                             {/* Catatan Umum */}
                             <Field
@@ -1311,10 +1397,10 @@ export default function PenerimaanIndex({
                                 )}
                             </div>
 
-                            {/* Tombol Simpan */}
+                            {/* Tombol Aksi: Kirim ke Kasi Aset */}
                             <div className="flex justify-end pt-2">
-                                <PrimaryButton disabled={form.processing}>
-                                    {form.processing ? 'Menyimpan...' : 'Simpan hasil verifikasi'}
+                                <PrimaryButton type="submit" disabled={form.processing}>
+                                    {form.processing ? 'Mengirim...' : 'Kirim ke Kasi Aset'}
                                 </PrimaryButton>
                             </div>
                         </form>
@@ -1376,7 +1462,8 @@ export default function PenerimaanIndex({
                     </IsiKartu>
                 </Card>
 
-                {/* Bagian CRUD Referensi Vendor Pemasok */}
+                {/* Bagian CRUD Referensi Vendor Pemasok (Khusus Kasi Aset — Operator tidak memiliki akses CRUD vendor) */}
+                {isKasiAset && (
                 <div ref={kartuVendorRef}>
                     <Card
                         judul="Referensi vendor & pemasok pengadaan"
@@ -1518,8 +1605,10 @@ export default function PenerimaanIndex({
                         />
                     </Card>
                 </div>
+                )}
             </div>
 
+            {isKasiAset && (
             <ConfirmDialog
                 show={targetHapusVendor !== null}
                 judul="Hapus vendor pemasok ini?"
@@ -1530,6 +1619,7 @@ export default function PenerimaanIndex({
                 onKonfirmasi={konfirmasiHapusVendor}
                 onTutup={() => setTargetHapusVendor(null)}
             />
+            )}
 
             {/* Modal Detail Verifikasi Penerimaan */}
             <Modal
@@ -1690,22 +1780,33 @@ export default function PenerimaanIndex({
 
             <ConfirmDialog
                 show={konfirmasiSimpanBuka}
-                judul="Simpan verifikasi penerimaan & registrasi aset?"
-                pesan="Data kedatangan barang akan dicatat dan unit yang sesuai akan teregistrasi di Master Aset. Lokasi ruangan & penanggung jawab akan aktif otomatis setelah BAST dibuat."
+                judul="Kirim hasil pengecekan penerimaan ke Kasi Aset?"
+                pesan="Hasil pengecekan fisik, bukti foto barang, dan rencana penempatan akan dikirim ke halaman Monitoring Penerimaan Kasi Aset untuk diverifikasi. Lokasi ruangan & penanggung jawab akan aktif otomatis setelah BAST dibuat."
                 rincian={
-                    pengajuanTerpilih ? (
+                    form.data.jenis_penerimaan === 'hibah' ? (
+                        <div className="space-y-1">
+                            <p>
+                                <strong>Pihak Pemberi Hibah:</strong> {form.data.pemberi_barang || '-'}
+                            </p>
+                            <p>
+                                <strong>Nomor Surat Hibah:</strong> {form.data.nomor_nota || '-'}
+                            </p>
+                            {form.data.bukti_nota && (
+                                <p>
+                                    <strong>Bukti Dokumen:</strong> {form.data.bukti_nota.name}
+                                </p>
+                            )}
+                            <p>
+                                <strong>Ruangan Penempatan:</strong>{' '}
+                                {daftarRuangan.find((r) => String(r.id_ruangan) === String(form.data.id_ruangan))
+                                    ?.nama_ruangan || 'Gudang / Penyimpanan'}
+                            </p>
+                        </div>
+                    ) : pengajuanTerpilih ? (
                         <div className="space-y-1">
                             <p>
                                 <strong>Pengajuan:</strong> {pengajuanTerpilih.nomor_pengajuan} — {pengajuanTerpilih.perihal}
                             </p>
-                            <p>
-                                <strong>Nota / Surat Jalan:</strong> {form.data.nomor_nota || '-'}
-                            </p>
-                            {form.data.bukti_nota && (
-                                <p>
-                                    <strong>Bukti Nota:</strong> {form.data.bukti_nota.name}
-                                </p>
-                            )}
                             <p>
                                 <strong>Ruangan Penempatan:</strong>{' '}
                                 {daftarRuangan.find((r) => String(r.id_ruangan) === String(form.data.id_ruangan))
@@ -1723,7 +1824,7 @@ export default function PenerimaanIndex({
                         </div>
                     ) : null
                 }
-                labelKonfirmasi="Ya, Simpan & Daftarkan Aset"
+                labelKonfirmasi="Ya, Kirim ke Kasi Aset"
                 memproses={form.processing}
                 onKonfirmasi={eksekusiSimpanVerifikasi}
                 onTutup={() => setKonfirmasiSimpanBuka(false)}

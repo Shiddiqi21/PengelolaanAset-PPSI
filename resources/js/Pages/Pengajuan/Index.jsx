@@ -341,7 +341,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                             <option value="ditolak_wadek2">Ditolak / Revisi (Konfirmasi Kakan)</option>
                             <option value="diteruskan_kasi">Menunggu Disposisi Kasi Aset</option>
                             <option value="disetujui_pimpinan">Didisposisikan ke Operator</option>
-                            <option value="diproses">Dalam Perbaikan</option>
+                            <option value="diproses">Diproses Operator / Dalam Perbaikan</option>
                             <option value="selesai">Selesai</option>
                             <option value="ditolak">Ditolak</option>
                         </SelectInput>

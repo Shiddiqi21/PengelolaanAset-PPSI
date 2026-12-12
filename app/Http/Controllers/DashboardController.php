@@ -424,7 +424,7 @@ class DashboardController extends Controller
             ->take(5)
             ->get()
             ->map(function (RiwayatStatusPengajuan $r) {
-                $meta = PengajuanController::getStatusMeta($r->status_baru);
+                $meta = PengajuanController::getStatusMeta($r->status_baru, false, $r->pengajuan?->jenis_pengajuan);
 
                 return [
                     'ikon' => 'selesai',
@@ -509,7 +509,7 @@ class DashboardController extends Controller
             'total' => $totalSaya,
             'baris' => $pengajuanSaya->map(function (Pengajuan $p) use ($user) {
                 $isTampungan = (int) $p->id_pemohon !== (int) $user->id_pengguna && $p->status === 'draft';
-                $meta = PengajuanController::getStatusMeta($p->status, $p->is_revisi);
+                $meta = PengajuanController::getStatusMeta($p->status, $p->is_revisi, $p->jenis_pengajuan);
 
                 return [
                     'nomor' => $p->nomor_pengajuan,
@@ -524,13 +524,13 @@ class DashboardController extends Controller
         ];
 
         $perkembangan = RiwayatStatusPengajuan::query()
-            ->with(['pengajuan:id_pengajuan,nomor_pengajuan', 'pengguna:id_pengguna,nama_lengkap'])
+            ->with(['pengajuan:id_pengajuan,nomor_pengajuan,jenis_pengajuan', 'pengguna:id_pengguna,nama_lengkap'])
             ->whereHas('pengajuan', $queryUnitDanSaya)
             ->latest('waktu')
             ->take(5)
             ->get()
             ->map(function (RiwayatStatusPengajuan $r) {
-                $meta = PengajuanController::getStatusMeta($r->status_baru);
+                $meta = PengajuanController::getStatusMeta($r->status_baru, false, $r->pengajuan?->jenis_pengajuan);
 
                 return [
                     'ikon' => 'selesai',

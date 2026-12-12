@@ -110,7 +110,31 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
 
         $this->assertSame('diteruskan_kasi', $pengajuan->fresh()->status);
 
-        // 4. Kasi Aset disposisi ke Operator
+        // 4. Kasi Aset disposisi ke Operator (untuk pengadaan: pastikan vendor & penerimaan Kasi sudah tercatat)
+        if ($pengajuan->jenis_pengajuan === 'pengadaan') {
+            $pengajuan->itemPengadaan()
+                ->where(function ($q) {
+                    $q->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak');
+                })
+                ->update(['id_vendor' => $this->vendor->id_vendor]);
+
+            \App\Models\EvaluasiVendor::query()->create([
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'pengajuan_ids' => [$pengajuan->id_pengajuan],
+                'id_vendor_terpilih' => $this->vendor->id_vendor,
+                'id_kasi_aset' => $this->kasiAset->id_pengguna,
+                'kandidat_vendor' => [],
+                'harga_penawaran_terpilih' => 15000000,
+                'lama_garansi' => '1 Tahun',
+                'metode_pembayaran' => 'LS',
+                'estimasi_hari_pengiriman' => 7,
+                'alasan_pemilihan' => 'Vendor rekanan FTI.',
+                'status_evaluasi' => 'selesai',
+                'tanggal_pemilihan' => now(),
+                'waktu_evaluasi_penerimaan' => now(),
+            ]);
+        }
+
         $this->actingAs($this->kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
                 'catatan' => 'Silakan dieksekusi oleh Operator Aset.',

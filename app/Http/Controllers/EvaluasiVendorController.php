@@ -11,8 +11,11 @@ use App\Services\PengajuanStatusService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class EvaluasiVendorController extends Controller
 {
@@ -45,18 +48,46 @@ class EvaluasiVendorController extends Controller
         }
 
         $semuaPengajuanMap = Pengajuan::query()
+            ->with('itemPengadaan')
             ->where('jenis_pengajuan', 'pengadaan')
-            ->pluck('nomor_pengajuan', 'id_pengajuan');
+            ->get(['id_pengajuan', 'nomor_pengajuan', 'status'])
+            ->keyBy('id_pengajuan');
 
         $daftarEvaluasi = $evaluasiQuery->get()->map(function (EvaluasiVendor $ev) use ($semuaPengajuanMap) {
             $ids = collect($ev->pengajuan_ids ?: ($ev->id_pengajuan ? [$ev->id_pengajuan] : []))->map(fn ($id) => (int) $id)->values();
-            $nomorList = $ids->map(fn ($id) => $semuaPengajuanMap[$id] ?? "#{$id}")->values()->all();
+            $nomorList = $ids->map(fn ($id) => $semuaPengajuanMap[$id]->nomor_pengajuan ?? "#{$id}")->values()->all();
+            $sudahDiteruskanOperator = $ids->contains(function ($id) use ($semuaPengajuanMap) {
+                $status = $semuaPengajuanMap[$id]->status ?? null;
+
+                return in_array($status, ['disetujui_pimpinan', 'diproses', 'selesai'], true);
+            });
+            $bisaUbahVendor = $ev->status_evaluasi === 'pemilihan' && ! $sudahDiteruskanOperator;
+
+            $jumlahItemBelumVendor = 0;
+            $pengajuanBelumLengkapVendor = [];
+            foreach ($ids as $pid) {
+                $pgd = $semuaPengajuanMap[$pid] ?? null;
+                if (! $pgd) {
+                    continue;
+                }
+                $belum = $pgd->itemPengadaan
+                    ->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak' && empty($it->id_vendor))
+                    ->count();
+                if ($belum > 0) {
+                    $jumlahItemBelumVendor += $belum;
+                    $pengajuanBelumLengkapVendor[] = $pgd->nomor_pengajuan;
+                }
+            }
 
             return [
                 'id_evaluasi_vendor' => $ev->id_evaluasi_vendor,
                 'id_pengajuan' => $ev->id_pengajuan,
                 'pengajuan_ids' => $ids->all(),
                 'nomor_pengajuan_list' => $nomorList,
+                'bisa_ubah_vendor' => $bisaUbahVendor,
+                'semua_item_bervendor' => $jumlahItemBelumVendor === 0,
+                'jumlah_item_belum_vendor' => $jumlahItemBelumVendor,
+                'pengajuan_belum_lengkap_vendor' => $pengajuanBelumLengkapVendor,
                 'id_vendor_terpilih' => $ev->id_vendor_terpilih,
                 'nama_vendor_terpilih' => $ev->vendorTerpilih?->nama_vendor ?? '-',
                 'kasi_nama' => $ev->kasiAset?->nama_lengkap ?? '-',
@@ -75,6 +106,7 @@ class EvaluasiVendorController extends Controller
                 'kelengkapan_dokumen' => $ev->kelengkapan_dokumen,
                 'skor_vendor' => $ev->skor_vendor,
                 'catatan_penerimaan' => $ev->catatan_penerimaan,
+                'nota_url' => $ev->nota_path ? route('evaluasi-vendor.nota', $ev->id_evaluasi_vendor, false) : null,
                 'waktu_evaluasi_penerimaan' => $ev->waktu_evaluasi_penerimaan?->format('d M Y, H:i') ?? null,
             ];
         })->values();
@@ -105,11 +137,20 @@ class EvaluasiVendorController extends Controller
             ->sortByDesc('rata_skor')
             ->values();
 
-        // Item pengadaan menunggu Kasi Aset (status diteruskan_kasi) agar bisa langsung dibuatkan evaluasi pemilihan
+        // Item pengadaan menunggu Kasi Aset (tetap tampilkan pengajuan yang masih memiliki item tanpa vendor)
         $pengadaanMenunggu = Pengajuan::query()
             ->with(['pemohon.unit', 'itemPengadaan.vendor', 'itemPengadaan.kategori'])
             ->where('jenis_pengajuan', 'pengadaan')
-            ->where('status', 'diteruskan_kasi')
+            ->where(function ($q) {
+                $q->where('status', 'diteruskan_kasi')
+                    ->orWhere(function ($sub) {
+                        $sub->whereIn('status', ['disetujui_pimpinan', 'diproses'])
+                            ->whereHas('itemPengadaan', function ($qi) {
+                                $qi->whereNull('id_vendor')
+                                    ->where(fn ($s) => $s->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak'));
+                            });
+                    });
+            })
             ->orderByDesc('tanggal_pengajuan')
             ->get()
             ->map(function (Pengajuan $p) {
@@ -159,7 +200,7 @@ class EvaluasiVendorController extends Controller
             'id_vendor_terpilih' => ['required', 'integer', 'exists:vendor,id_vendor'],
             'alasan_pemilihan' => ['required', 'string', 'min:5', 'max:2000'],
             'kandidat' => ['required', 'array', 'min:1'],
-            'kandidat.*.id_vendor' => ['required', 'integer', 'exists:vendor,id_vendor'],
+            'kandidat.*.id_vendor' => ['required', 'integer', 'distinct', 'exists:vendor,id_vendor'],
             'kandidat.*.harga_penawaran' => ['required', 'numeric', 'min:0'],
             'kandidat.*.lama_garansi' => ['required', 'string', 'max:100'],
             'kandidat.*.metode_pembayaran' => ['required', 'string', 'in:LS,GU'],
@@ -170,21 +211,32 @@ class EvaluasiVendorController extends Controller
             'alasan_pemilihan.required' => 'Alasan pemilihan vendor wajib diisi untuk pertanggungjawaban.',
             'alasan_pemilihan.min' => 'Alasan pemilihan vendor minimal 5 karakter.',
             'kandidat.required' => 'Minimal satu kandidat vendor wajib dimasukkan untuk perbandingan.',
+            'kandidat.*.id_vendor.distinct' => 'Vendor yang sama tidak boleh dipilih lebih dari satu kali pada baris kandidat.',
             'kandidat.*.metode_pembayaran.in' => 'Metode pembayaran harus LS (Langsung) atau GU (Hutang).',
         ]);
 
         $items = ItemPengadaan::query()
-            ->with('pengajuan')
+            ->with(['pengajuan', 'vendor'])
             ->whereIn('id_item_pengadaan', $validated['item_ids'])
             ->get()
             ->filter(fn ($it) => $it->pengajuan
                 && $it->pengajuan->jenis_pengajuan === 'pengadaan'
-                && $it->pengajuan->status === 'diteruskan_kasi'
+                && in_array($it->pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true)
                 && ($it->status_persetujuan ?? 'disetujui') !== 'ditolak');
 
         if ($items->isEmpty()) {
             return back()->withErrors([
                 'item_ids' => 'Tidak ada item pengadaan aktif yang sedang menunggu di Kasi Aset.',
+            ]);
+        }
+
+        // Tolak jika ada item yang sudah memiliki vendor aktif agar tidak duplikat evaluasi
+        $itemSudahBervendor = $items->first(fn ($it) => ! empty($it->id_vendor));
+        if ($itemSudahBervendor) {
+            $namaVendorLama = $itemSudahBervendor->vendor?->nama_vendor ?? 'vendor terpilih';
+
+            return back()->withErrors([
+                'item_ids' => "Item \"{$itemSudahBervendor->nama_barang}\" sudah memiliki vendor ({$namaVendorLama}). Gunakan tombol Ubah Vendor pada riwayat evaluasi jika ingin mengganti vendor.",
             ]);
         }
 
@@ -252,6 +304,112 @@ class EvaluasiVendorController extends Controller
     }
 
     /**
+     * Ubah Vendor & Perbandingan Kandidat pada riwayat evaluasi yang masih di Tahap 1
+     * (belum masuk Tahap 2 / belum diteruskan ke Operator) tanpa membuat duplikat riwayat.
+     */
+    public function updatePemilihan(Request $request, EvaluasiVendor $evaluasiVendor): RedirectResponse
+    {
+        if ($evaluasiVendor->status_evaluasi !== 'pemilihan') {
+            return back()->withErrors([
+                'evaluasi' => 'Vendor tidak dapat diubah karena evaluasi sudah masuk Tahap 2 (barang sudah diterima).',
+            ]);
+        }
+
+        $idsPengajuan = collect($evaluasiVendor->pengajuan_ids ?: ($evaluasiVendor->id_pengajuan ? [$evaluasiVendor->id_pengajuan] : []))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $sudahDiteruskanOperator = Pengajuan::query()
+            ->whereIn('id_pengajuan', $idsPengajuan)
+            ->whereIn('status', ['disetujui_pimpinan', 'diproses', 'selesai'])
+            ->exists();
+
+        if ($sudahDiteruskanOperator) {
+            return back()->withErrors([
+                'evaluasi' => 'Vendor tidak dapat diubah karena pengajuan terkait sudah diteruskan ke Operator.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'id_vendor_terpilih' => ['required', 'integer', 'exists:vendor,id_vendor'],
+            'alasan_pemilihan' => ['required', 'string', 'min:5', 'max:2000'],
+            'kandidat' => ['required', 'array', 'min:1'],
+            'kandidat.*.id_vendor' => ['required', 'integer', 'distinct', 'exists:vendor,id_vendor'],
+            'kandidat.*.harga_penawaran' => ['required', 'numeric', 'min:0'],
+            'kandidat.*.lama_garansi' => ['required', 'string', 'max:100'],
+            'kandidat.*.metode_pembayaran' => ['required', 'string', 'in:LS,GU'],
+            'kandidat.*.estimasi_hari_pengiriman' => ['required', 'integer', 'min:1', 'max:365'],
+        ], [
+            'id_vendor_terpilih.required' => 'Pilih satu vendor pemenang dari daftar kandidat.',
+            'alasan_pemilihan.required' => 'Alasan pemilihan vendor wajib diisi untuk pertanggungjawaban.',
+            'alasan_pemilihan.min' => 'Alasan pemilihan vendor minimal 5 karakter.',
+            'kandidat.required' => 'Minimal satu kandidat vendor wajib dimasukkan untuk perbandingan.',
+            'kandidat.*.id_vendor.distinct' => 'Vendor yang sama tidak boleh dipilih lebih dari satu kali pada baris kandidat.',
+            'kandidat.*.metode_pembayaran.in' => 'Metode pembayaran harus LS (Langsung) atau GU (Hutang).',
+        ]);
+
+        $vendorMap = Vendor::query()
+            ->whereIn('id_vendor', collect($validated['kandidat'])->pluck('id_vendor')->push($validated['id_vendor_terpilih'])->unique())
+            ->pluck('nama_vendor', 'id_vendor');
+
+        $kandidatTerpilih = collect($validated['kandidat'])
+            ->first(fn ($k) => (int) $k['id_vendor'] === (int) $validated['id_vendor_terpilih']);
+
+        if (! $kandidatTerpilih) {
+            return back()->withErrors([
+                'id_vendor_terpilih' => 'Vendor terpilih harus termasuk dalam daftar kandidat vendor yang dibandingkan.',
+            ]);
+        }
+
+        $kandidatFormatted = collect($validated['kandidat'])->map(fn ($k) => [
+            'id_vendor' => (int) $k['id_vendor'],
+            'nama_vendor' => $vendorMap[(int) $k['id_vendor']] ?? 'Vendor',
+            'harga_penawaran' => (float) $k['harga_penawaran'],
+            'lama_garansi' => trim($k['lama_garansi']),
+            'metode_pembayaran' => $k['metode_pembayaran'],
+            'estimasi_hari_pengiriman' => (int) $k['estimasi_hari_pengiriman'],
+            'terpilih' => (int) $k['id_vendor'] === (int) $validated['id_vendor_terpilih'],
+        ])->values()->all();
+
+        $idVendorLama = (int) $evaluasiVendor->id_vendor_terpilih;
+        $idVendorBaru = (int) $validated['id_vendor_terpilih'];
+
+        DB::transaction(function () use ($request, $evaluasiVendor, $idsPengajuan, $idVendorLama, $idVendorBaru, $validated, $kandidatTerpilih, $kandidatFormatted, $vendorMap) {
+            if (! empty($idsPengajuan) && $idVendorLama !== $idVendorBaru) {
+                ItemPengadaan::query()
+                    ->whereIn('id_pengajuan', $idsPengajuan)
+                    ->where('id_vendor', $idVendorLama)
+                    ->update(['id_vendor' => $idVendorBaru]);
+            }
+
+            $evaluasiVendor->update([
+                'id_vendor_terpilih' => $idVendorBaru,
+                'kandidat_vendor' => $kandidatFormatted,
+                'harga_penawaran_terpilih' => (float) $kandidatTerpilih['harga_penawaran'],
+                'lama_garansi' => trim($kandidatTerpilih['lama_garansi']),
+                'metode_pembayaran' => $kandidatTerpilih['metode_pembayaran'],
+                'estimasi_hari_pengiriman' => (int) $kandidatTerpilih['estimasi_hari_pengiriman'],
+                'alasan_pemilihan' => trim($validated['alasan_pemilihan']),
+            ]);
+
+            $namaVendor = $vendorMap[$idVendorBaru] ?? 'Vendor';
+            ActivityLogger::record(
+                'ubah_evaluasi_vendor',
+                'evaluasi_vendor',
+                $evaluasiVendor->id_evaluasi_vendor,
+                "Memperbarui pilihan vendor menjadi {$namaVendor} ({$kandidatTerpilih['metode_pembayaran']}, garansi {$kandidatTerpilih['lama_garansi']}, estimasi {$kandidatTerpilih['estimasi_hari_pengiriman']} hari). Alasan: {$validated['alasan_pemilihan']}",
+                $request->user()->id_pengguna
+            );
+        });
+
+        $namaVendor = $vendorMap[$idVendorBaru] ?? 'Vendor';
+
+        return back()->with('status', "Pilihan vendor pada riwayat evaluasi berhasil diperbarui menjadi {$namaVendor}.");
+    }
+
+    /**
      * Tahap 2 Rangkaian Evaluasi: Evaluasi kinerja vendor saat barang diterima oleh Kasi Aset,
      * sekaligus meneruskan pengajuan terkait ke Operator untuk pengecekan fisik & distribusi.
      */
@@ -270,6 +428,7 @@ class EvaluasiVendorController extends Controller
             'kelengkapan_dokumen' => ['required', 'string', 'in:lengkap,tidak_lengkap'],
             'skor_vendor' => ['required', 'integer', 'min:1', 'max:5'],
             'catatan_penerimaan' => ['nullable', 'string', 'max:2000'],
+            'nota_pembelian' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'teruskan_ke_operator' => ['nullable', 'boolean'],
         ], [
             'tanggal_diterima.required' => 'Tanggal aktual barang diterima wajib diisi.',
@@ -277,12 +436,60 @@ class EvaluasiVendorController extends Controller
             'kesesuaian_spesifikasi.required' => 'Pilih penilaian kesesuaian spesifikasi barang.',
             'kelengkapan_dokumen.required' => 'Pilih penilaian kelengkapan dokumen/faktur.',
             'skor_vendor.required' => 'Berikan skor penilaian vendor (1 sampai 5).',
+            'nota_pembelian.mimes' => 'Format nota/faktur harus berupa PDF, JPG, JPEG, atau PNG.',
+            'nota_pembelian.max' => 'Ukuran file nota/faktur maksimal 5 MB.',
         ]);
 
         $teruskan = $request->boolean('teruskan_ke_operator', true);
         $diteruskanCount = 0;
 
-        DB::transaction(function () use ($request, $evaluasiVendor, $validated, $teruskan, &$diteruskanCount) {
+        // Validasi tegas: input Barang Diterima (Tahap 2) terkunci sampai 100% item pengajuan terkait memiliki vendor
+        $idsCek = collect($evaluasiVendor->pengajuan_ids ?: ($evaluasiVendor->id_pengajuan ? [$evaluasiVendor->id_pengajuan] : []))
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $pengajuanCek = Pengajuan::query()
+            ->with('itemPengadaan')
+            ->whereIn('id_pengajuan', $idsCek)
+            ->where('jenis_pengajuan', 'pengadaan')
+            ->get();
+
+        $belumLengkapNomor = [];
+        $totalItemBelum = 0;
+        foreach ($pengajuanCek as $pgd) {
+            $belumCount = $pgd->itemPengadaan
+                ->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak' && empty($it->id_vendor))
+                ->count();
+            if ($belumCount > 0) {
+                $totalItemBelum += $belumCount;
+                $belumLengkapNomor[] = $pgd->nomor_pengajuan;
+            }
+        }
+
+        if ($totalItemBelum > 0) {
+            $daftarNomor = implode(', ', $belumLengkapNomor);
+            $pesanError = "Pengajuan ({$daftarNomor}) belum dapat dicatat barang diterima atau diteruskan ke Operator karena masih terdapat {$totalItemBelum} item yang belum ditetapkan vendornya. Lengkapi pemilihan vendor untuk seluruh item terlebih dahulu.";
+
+            return back()->withErrors([
+                'evaluasi' => $pesanError,
+                'teruskan_ke_operator' => $pesanError,
+            ]);
+        }
+
+        $notaPath = $evaluasiVendor->nota_path;
+        if ($request->hasFile('nota_pembelian')) {
+            $fileNota = $request->file('nota_pembelian');
+            $ext = strtolower($fileNota->getClientOriginalExtension() ?: $fileNota->extension() ?: 'pdf');
+            $notaPath = $fileNota->storeAs(
+                'nota-penerimaan',
+                "eval-{$evaluasiVendor->id_evaluasi_vendor}-" . Str::uuid() . ".{$ext}",
+                'public'
+            );
+        }
+
+        DB::transaction(function () use ($request, $evaluasiVendor, $validated, $teruskan, $idsCek, $notaPath, &$diteruskanCount) {
             $evaluasiVendor->update([
                 'status_evaluasi' => 'selesai',
                 'tanggal_diterima' => $validated['tanggal_diterima'],
@@ -291,8 +498,23 @@ class EvaluasiVendorController extends Controller
                 'kelengkapan_dokumen' => $validated['kelengkapan_dokumen'],
                 'skor_vendor' => (int) $validated['skor_vendor'],
                 'catatan_penerimaan' => trim((string) ($validated['catatan_penerimaan'] ?? '')) ?: null,
+                'nota_path' => $notaPath,
                 'waktu_evaluasi_penerimaan' => now(),
             ]);
+
+            // Tandai item milik vendor terpilih pada pengajuan terkait sudah diterima Kasi Aset
+            $updateItemPayload = [
+                'tanggal_diterima_kasi' => $validated['tanggal_diterima'],
+                'diteruskan_operator_at' => $teruskan ? now() : null,
+            ];
+            if ($notaPath) {
+                $updateItemPayload['nota_path'] = $notaPath;
+            }
+            ItemPengadaan::query()
+                ->whereIn('id_pengajuan', $idsCek)
+                ->where('id_vendor', $evaluasiVendor->id_vendor_terpilih)
+                ->where(fn ($q) => $q->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak'))
+                ->update($updateItemPayload);
 
             if ($teruskan) {
                 $ids = collect($evaluasiVendor->pengajuan_ids ?: ($evaluasiVendor->id_pengajuan ? [$evaluasiVendor->id_pengajuan] : []))
@@ -313,6 +535,16 @@ class EvaluasiVendorController extends Controller
                     . "[Barang Diterima Kasi & Evaluasi Vendor: {$namaVendor}, Skor {$validated['skor_vendor']}/5, Pengiriman: {$validated['ketepatan_pengiriman']}]";
 
                 foreach ($daftarPengajuan as $pengajuan) {
+                    // Jangan pindahkan status pengajuan keluar dari 'diteruskan_kasi' bila masih ada item lain yang belum punya vendor
+                    $pengajuan->loadMissing('itemPengadaan');
+                    $adaItemBelumVendor = $pengajuan->itemPengadaan
+                        ->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak')
+                        ->contains(fn ($it) => empty($it->id_vendor));
+
+                    if ($adaItemBelumVendor) {
+                        continue;
+                    }
+
                     $this->statusService->catatDisposisiKasiAset(
                         $pengajuan,
                         $request->user()->id_pengguna,
@@ -336,5 +568,17 @@ class EvaluasiVendorController extends Controller
             : 'Evaluasi penerimaan vendor berhasil disimpan.';
 
         return back()->with('status', $pesan);
+    }
+
+    /**
+     * Tampilkan file Nota / Faktur Pembelian yang diunggah pada Evaluasi Vendor (Tahap 2).
+     */
+    public function lihatNota(EvaluasiVendor $evaluasiVendor): BinaryFileResponse
+    {
+        if (! $evaluasiVendor->nota_path || ! Storage::disk('public')->exists($evaluasiVendor->nota_path)) {
+            abort(404, 'Berkas nota pembelian tidak ditemukan.');
+        }
+
+        return response()->file(Storage::disk('public')->path($evaluasiVendor->nota_path));
     }
 }
