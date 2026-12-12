@@ -20,6 +20,8 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Support\PeranNama;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -367,24 +369,58 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $itemPerbaikan->update(['status_perbaikan' => 'disetujui']);
         $itemPerbaikan->pengajuan->update(['status' => 'disetujui_pimpinan']);
 
-        // 4. Operator menugaskan Vendor Eksternal beserta Teknisi Penanggung Jawab
+        // 4. Operator menugaskan Teknisi internal terlebih dahulu (alur baru: keputusan vendor ditentukan teknisi setelah pemeriksaan)
         $this->actingAs($operator)->post(route('perbaikan.tugaskan', $itemPerbaikan->id_item_perbaikan), [
-            'jenis_pelaksana' => 'vendor',
-            'id_vendor' => $vendor->id_vendor,
+            'jenis_pelaksana' => 'teknisi',
             'id_teknisi' => $teknisi->id_pengguna,
-            'catatan' => 'Butuh penggantian panel resmi vendor',
+            'catatan' => 'Mohon periksa kerusakan panel LCD terlebih dahulu',
         ])->assertRedirect(route('perbaikan.index'));
 
         $itemPerbaikan->refresh();
         $asetA->refresh();
-        $this->assertTrue($itemPerbaikan->perlu_vendor);
-        $this->assertEquals($vendor->id_vendor, $itemPerbaikan->id_vendor);
         $this->assertEquals($teknisi->id_pengguna, $itemPerbaikan->id_teknisi);
-        $this->assertEquals('dalam_perbaikan', $itemPerbaikan->status_perbaikan);
         $this->assertEquals('dalam_perbaikan', $asetA->status_aset);
+
+        // 4b. Teknisi memeriksa dan melaporkan butuh bantuan vendor + melampirkan bukti bon/dokumen
+        Storage::fake('public');
+        $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $itemPerbaikan->id_item_perbaikan), [
+            'aksi' => 'butuh_vendor',
+            'hasil_pemeriksaan' => 'Panel LCD pecah bagian dalam, butuh service center resmi',
+            'alasan_tindak_lanjut' => 'Penggantian panel resmi hanya tersedia di vendor',
+            'bukti_pemeriksaan' => UploadedFile::fake()->create('bukti_panel.jpg', 50, 'image/jpeg'),
+        ])->assertRedirect(route('teknisi.tugas', ['tab' => 'perbaikan']));
+
+        // 4c. Kasi Aset mencatat penawaran & menetapkan vendor lewat alur Evaluasi Vendor Perbaikan
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $this->actingAs($kasiAset)->post(route('kasi-aset.evaluasi-vendor.penawaran.store', [
+            'tipe' => 'perbaikan',
+            'id' => $itemPerbaikan->id_item_perbaikan,
+        ]), [
+            'id_vendor' => $vendor->id_vendor,
+            'harga_penawaran' => 1200000,
+            'rincian_pekerjaan' => 'Penggantian panel LCD resmi',
+            'garansi_pekerjaan' => '6 Bulan',
+            'metode_pembayaran' => 'langsung',
+        ])->assertRedirect();
+
+        $penawaran = \App\Models\PenawaranVendor::query()->latest('id_penawaran_vendor')->firstOrFail();
+
+        $this->actingAs($kasiAset)->post(route('kasi-aset.evaluasi-vendor.tetapkan', [
+            'tipe' => 'perbaikan',
+            'id' => $itemPerbaikan->id_item_perbaikan,
+        ]), [
+            'id_penawaran_vendor' => $penawaran->id_penawaran_vendor,
+            'alasan_pemilihan' => 'Vendor resmi dengan harga wajar dan garansi 6 bulan.',
+            'catatan_kasi' => 'Disetujui diteruskan ke vendor resmi.',
+        ])->assertRedirect();
+
+        $itemPerbaikan->refresh();
+        $this->assertTrue((bool) $itemPerbaikan->perlu_vendor);
+        $this->assertEquals($vendor->id_vendor, $itemPerbaikan->id_vendor);
 
         // 5. Teknisi Penanggung Jawab menginputkan hasil perbaikan vendor di halaman teknisi
         $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $itemPerbaikan->id_item_perbaikan), [
+            'aksi' => 'selesai',
             'status_perbaikan' => 'selesai',
             'hasil_pemeriksaan' => 'Panel LCD pecah bagian dalam',
             'hasil_perbaikan' => 'Panel layar telah diganti unit baru oleh vendor',
@@ -422,10 +458,12 @@ class PenyempurnaanAlurAsetTest extends TestCase
             'id_teknisi' => $teknisi->id_pengguna,
             'deskripsi_kerusakan' => 'Motherboard korslet berat',
             'status_perbaikan' => 'dalam_perbaikan',
+            'jalur_pengerjaan' => 'internal',
         ]);
 
         // Kasus A: Teknisi menyatakan tidak ekonomis diperbaiki -> kondisi_akhir = rusak_berat
         $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $ip1->id_item_perbaikan), [
+            'aksi' => 'selesai',
             'status_perbaikan' => 'selesai',
             'hasil_pemeriksaan' => 'IC power dan chipset utama terbakar permanen',
             'hasil_perbaikan' => 'Tidak layak diperbaiki karena biaya melebihi harga aset; direkomendasikan penghapusan',
@@ -450,9 +488,11 @@ class PenyempurnaanAlurAsetTest extends TestCase
             'id_teknisi' => $teknisi->id_pengguna,
             'deskripsi_kerusakan' => 'Baterai drop',
             'status_perbaikan' => 'dalam_perbaikan',
+            'jalur_pengerjaan' => 'internal',
         ]);
 
         $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $ip2->id_item_perbaikan), [
+            'aksi' => 'selesai',
             'status_perbaikan' => 'selesai',
             'hasil_perbaikan' => 'Berfungsi normal saat terhubung adaptor daya langsung',
             'kondisi_akhir' => 'kurang_baik',

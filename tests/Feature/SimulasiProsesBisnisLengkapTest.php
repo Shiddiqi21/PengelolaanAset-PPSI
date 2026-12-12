@@ -477,9 +477,17 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
 
         $this->assertSame('dalam_perbaikan', $asetInternal->fresh()->status_aset);
 
-        // Teknisi menyelesaikan -> aset otomatis kembali 'aktif' & kondisi 'baik'
+        // Teknisi memilih jalur kerjakan sendiri lalu menyelesaikan -> aset otomatis kembali 'aktif' & kondisi 'baik'
         $this->actingAs($this->teknisi)
             ->post(route('teknisi.tugas.update', $item1->id_item_perbaikan), [
+                'aksi' => 'kerjakan_sendiri',
+                'hasil_pemeriksaan' => 'PSU rusak terbakar, bisa diganti internal.',
+            ])
+            ->assertRedirect(route('teknisi.tugas', ['tab' => 'perbaikan']));
+
+        $this->actingAs($this->teknisi)
+            ->post(route('teknisi.tugas.update', $item1->id_item_perbaikan), [
+                'aksi' => 'selesai',
                 'status_perbaikan' => 'selesai',
                 'hasil_pemeriksaan' => 'PSU rusak terbakar.',
                 'hasil_perbaikan' => 'PSU diganti baru dan lulus uji nyala 2 jam.',
@@ -491,17 +499,51 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
         $this->assertSame('aktif', $asetInternal->fresh()->status_aset);
         $this->assertSame('baik', $asetInternal->fresh()->kondisi);
 
-        // Jalur B: Operator tugaskan Vendor eksternal (dengan PIC teknisi internal) -> selesaikan vendor -> aset kembali 'aktif'
+        // Jalur B: Operator tugaskan Teknisi -> Teknisi lapor butuh vendor + bukti -> Kasi Aset setujui vendor -> selesaikan vendor -> aset kembali 'aktif'
         $this->actingAs($this->operator)
             ->post(route('perbaikan.tugaskan', $item2->id_item_perbaikan), [
-                'jenis_pelaksana' => 'vendor',
-                'id_vendor' => $this->vendor->id_vendor,
+                'jenis_pelaksana' => 'teknisi',
                 'id_teknisi' => $this->teknisi->id_pengguna,
-                'catatan' => 'Penggantian lampu proyektor ke service center resmi.',
+                'catatan' => 'Periksa lampu proyektor terlebih dahulu.',
             ])
             ->assertRedirect(route('perbaikan.index'));
 
         $this->assertSame('dalam_perbaikan', $asetVendor->fresh()->status_aset);
+
+        $this->actingAs($this->teknisi)
+            ->post(route('teknisi.tugas.update', $item2->id_item_perbaikan), [
+                'aksi' => 'butuh_vendor',
+                'hasil_pemeriksaan' => 'Lampu proyektor perlu diganti di service center resmi.',
+                'alasan_tindak_lanjut' => 'Suku cadang lampu khusus vendor resmi.',
+                'bukti_pemeriksaan' => UploadedFile::fake()->create('bukti_lampu.jpg', 50, 'image/jpeg'),
+            ])
+            ->assertRedirect(route('teknisi.tugas', ['tab' => 'perbaikan']));
+
+        $this->actingAs($this->kasiAset)
+            ->post(route('kasi-aset.evaluasi-vendor.penawaran.store', [
+                'tipe' => 'perbaikan',
+                'id' => $item2->id_item_perbaikan,
+            ]), [
+                'id_vendor' => $this->vendor->id_vendor,
+                'harga_penawaran' => 1850000,
+                'rincian_pekerjaan' => 'Penggantian lampu proyektor original',
+                'garansi_pekerjaan' => '6 Bulan',
+                'metode_pembayaran' => 'langsung',
+            ])
+            ->assertRedirect();
+
+        $penawaran = \App\Models\PenawaranVendor::query()->latest('id_penawaran_vendor')->firstOrFail();
+
+        $this->actingAs($this->kasiAset)
+            ->post(route('kasi-aset.evaluasi-vendor.tetapkan', [
+                'tipe' => 'perbaikan',
+                'id' => $item2->id_item_perbaikan,
+            ]), [
+                'id_penawaran_vendor' => $penawaran->id_penawaran_vendor,
+                'alasan_pemilihan' => 'Vendor resmi dengan suku cadang original.',
+                'catatan_kasi' => 'Lanjutkan penggantian lampu ke vendor resmi.',
+            ])
+            ->assertRedirect();
 
         $this->actingAs($this->operator)
             ->post(route('perbaikan.selesai-vendor', $item2->id_item_perbaikan), [
@@ -665,9 +707,17 @@ class SimulasiProsesBisnisLengkapTest extends TestCase
         $jadwal = PemeliharaanAset::latest('id_pemeliharaan')->firstOrFail();
         $this->assertSame('terjadwal', $jadwal->status);
 
-        // Teknisi menjalankan & menyelesaikan pemeliharaan
+        // Teknisi memilih kerjakan sendiri lalu menyelesaikan pemeliharaan
         $this->actingAs($this->teknisi)
             ->put(route('teknisi.pemeliharaan.update', $jadwal->id_pemeliharaan), [
+                'aksi' => 'kerjakan_sendiri',
+                'hasil_pemeriksaan' => 'Filter kotor, bisa dicuci internal.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($this->teknisi)
+            ->put(route('teknisi.pemeliharaan.update', $jadwal->id_pemeliharaan), [
+                'aksi' => 'selesai',
                 'status' => 'selesai',
                 'tanggal_pelaksanaan' => now()->toDateString(),
                 'uraian' => 'Filter dibersihkan, tekanan freon normal.',
