@@ -390,7 +390,10 @@ export default function KartuKendaliIndex({
 
                 {/* Lembar Dokumen Resmi DIR (Persis Struktur Foto Resmi FTI UNAND) */}
                 <div id="lembar-dir-wrapper" className="mx-auto max-w-4xl">
-                    <div className="rounded-2xl border border-line bg-white p-8 font-serif text-ink-900 shadow-xs sm:p-12">
+                    <div
+                        className="rounded-2xl border border-line bg-white p-8 text-ink-900 shadow-xs lining-nums tabular-nums sm:p-12"
+                        style={{ fontFamily: '"Times New Roman", Times, serif' }}
+                    >
                         {/* Kop Instansi dengan Logo FTI di Sebelah Kiri */}
                         <div className="relative flex items-center justify-center border-b-2 border-ink-900 pb-3">
                             <img
