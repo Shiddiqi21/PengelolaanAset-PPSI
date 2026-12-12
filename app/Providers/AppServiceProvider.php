@@ -24,6 +24,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Observers\ActivityObserver;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -43,6 +44,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         Vite::prefetch(concurrency: 3);
 
         // Aturan kata sandi untuk seluruh aplikasi: minimal 8 karakter, ada huruf dan angka.
