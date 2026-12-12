@@ -37,6 +37,7 @@ export default function MonitoringPenerimaan({ daftarPenerimaan, statistik = {},
     const [statusMonitoring, setStatusMonitoring] = useState(filters.status_monitoring || '');
     const [jenisPenerimaan, setJenisPenerimaan] = useState(filters.jenis_penerimaan || '');
     const [targetItem, setTargetItem] = useState(null);
+    const [fotoPerbesar, setFotoPerbesar] = useState(null);
     const isFirstRender = useRef(true);
 
     const formMonitoring = useForm({
@@ -303,29 +304,127 @@ export default function MonitoringPenerimaan({ daftarPenerimaan, statistik = {},
                                 { label: 'Metode perolehan', nilai: targetItem.metode_perolehan || '-' },
                                 {
                                     label: 'Vendor / Pemberi barang',
-                                    nilai: targetItem.vendor?.nama_vendor || targetItem.pemberi_barang || '-',
+                                    nilai: targetItem.vendor
+                                        ? `${targetItem.vendor.nama_vendor}${targetItem.vendor.kontak ? ` (${targetItem.vendor.kontak})` : ''}`
+                                        : targetItem.pemberi_barang || '-',
                                 },
-                                { label: 'Catatan penerimaan', nilai: targetItem.catatan || '-' },
+                                {
+                                    label: 'Ruangan penempatan tujuan',
+                                    nilai: targetItem.ruangan_tujuan
+                                        ? `${targetItem.ruangan_tujuan.nomor_ruangan ? `${targetItem.ruangan_tujuan.nomor_ruangan} - ` : ''}${targetItem.ruangan_tujuan.nama_ruangan}${targetItem.ruangan_tujuan.gedung?.nama_gedung ? ` (${targetItem.ruangan_tujuan.gedung.nama_gedung})` : ''}`
+                                        : 'Gudang / Belum ditentukan',
+                                },
+                                {
+                                    label: 'Penanggung jawab tujuan',
+                                    nilai: targetItem.pengguna_pj_tujuan
+                                        ? `${targetItem.pengguna_pj_tujuan.nama_lengkap}${targetItem.pengguna_pj_tujuan.nip ? ` (${targetItem.pengguna_pj_tujuan.nip})` : ''}`
+                                        : '-',
+                                },
+                                { label: 'Catatan pemeriksaan Operator', nilai: targetItem.catatan || '-' },
                             ]}
                         />
 
-                        <div className="space-y-2">
+                        <div className="space-y-2.5">
                             <p className="text-xs font-bold uppercase tracking-wider text-ink-600">
-                                Rincian Barang & Kode Inventaris Terdaftar
+                                Rincian Pemeriksaan 4 Indikator, Bukti Foto & Kode Aset
                             </p>
                             {(targetItem.item_penerimaan || []).map((it, idx) => (
-                                <div key={idx} className="rounded-lg border border-line bg-surface/60 p-3 text-xs space-y-1.5">
-                                    <div className="flex items-center justify-between">
-                                        <span className="font-semibold text-ink-900">
-                                            {it.nama_barang || it.item_pengadaan?.nama_barang || 'Barang'}
-                                        </span>
-                                        <Badge nada="info">{it.jumlah_diterima} unit ({it.hasil_verifikasi})</Badge>
+                                <div key={idx} className="rounded-lg border border-line bg-surface/60 p-3.5 text-xs space-y-2.5">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <div>
+                                            <span className="font-bold text-ink-900 text-sm">
+                                                {it.nama_barang || it.item_pengadaan?.nama_barang || 'Barang'}
+                                            </span>
+                                            {(it.kategori?.nama_kategori || it.item_pengadaan?.kategori?.nama_kategori) && (
+                                                <span className="ml-2 text-ink-500">
+                                                    ({it.kategori?.nama_kategori || it.item_pengadaan?.kategori?.nama_kategori})
+                                                </span>
+                                            )}
+                                            {it.item_pengadaan?.vendor?.nama_vendor && (
+                                                <p className="text-[11px] text-brand-700 font-medium mt-0.5">
+                                                    Vendor: {it.item_pengadaan.vendor.nama_vendor}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <Badge nada={it.hasil_verifikasi === 'sesuai' ? 'sukses' : it.hasil_verifikasi === 'kurang' ? 'peringatan' : 'bahaya'}>
+                                            {it.jumlah_diterima} unit ({it.hasil_verifikasi})
+                                        </Badge>
                                     </div>
-                                    <p className="text-ink-600">
-                                        Spesifikasi: {it.spesifikasi_diterima || it.item_pengadaan?.spesifikasi || '-'}
-                                    </p>
+
+                                    {/* 4 Indikator Pemeriksaan Operator */}
+                                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                        <div className="rounded border border-line bg-white p-2">
+                                            <p className="text-[10px] uppercase tracking-wider text-ink-500">Kesesuaian Jumlah</p>
+                                            <p className="mt-0.5 font-semibold capitalize text-ink-900">
+                                                {(it.kesesuaian_jumlah || it.hasil_verifikasi || 'sesuai').replace('_', ' ')}
+                                            </p>
+                                        </div>
+                                        <div className="rounded border border-line bg-white p-2">
+                                            <p className="text-[10px] uppercase tracking-wider text-ink-500">Kesesuaian Spesifikasi</p>
+                                            <p className="mt-0.5 font-semibold capitalize text-ink-900">
+                                                {(it.kesesuaian_spesifikasi || (it.hasil_verifikasi === 'tidak_sesuai' ? 'tidak_sesuai' : 'sesuai')).replace('_', ' ')}
+                                            </p>
+                                        </div>
+                                        <div className="rounded border border-line bg-white p-2">
+                                            <p className="text-[10px] uppercase tracking-wider text-ink-500">Kondisi Fisik</p>
+                                            <p className="mt-0.5 font-semibold capitalize text-ink-900">
+                                                {(it.kondisi_fisik || 'baik').replace('_', ' ')}
+                                            </p>
+                                        </div>
+                                        <div className="rounded border border-line bg-white p-2">
+                                            <p className="text-[10px] uppercase tracking-wider text-ink-500">Status Fungsi</p>
+                                            <p className="mt-0.5 font-semibold capitalize text-ink-900">
+                                                {(it.status_fungsi || 'berfungsi').replace('_', ' ')}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                        <div className="space-y-1 flex-1">
+                                            <p className="text-ink-700">
+                                                <span className="font-semibold text-ink-900">Spesifikasi diterima:</span>{' '}
+                                                {it.spesifikasi_diterima || it.item_pengadaan?.spesifikasi || '-'}
+                                            </p>
+                                            {it.catatan_kekurangan && (
+                                                <p className="rounded bg-bahaya-50/70 px-2 py-1 text-bahaya-700">
+                                                    <span className="font-semibold">Catatan Operator:</span> {it.catatan_kekurangan}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Bukti Foto Barang */}
+                                        <div className="shrink-0">
+                                            {it.foto_url ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setFotoPerbesar({
+                                                            url: it.foto_url,
+                                                            judul: it.nama_barang || it.item_pengadaan?.nama_barang || 'Foto Barang',
+                                                        })
+                                                    }
+                                                    className="group inline-flex flex-col items-center rounded-lg border border-line bg-white p-1.5 hover:border-brand-400"
+                                                    title="Klik untuk memperbesar foto barang"
+                                                >
+                                                    <img
+                                                        src={it.foto_url}
+                                                        alt={`Foto ${it.nama_barang || 'barang'}`}
+                                                        className="h-20 w-20 rounded object-cover group-hover:opacity-90"
+                                                    />
+                                                    <span className="mt-1 text-[10px] font-semibold text-brand-600 group-hover:underline">
+                                                        Perbesar foto 🔍
+                                                    </span>
+                                                </button>
+                                            ) : (
+                                                <span className="inline-block rounded border border-dashed border-line bg-white px-2.5 py-2 text-[11px] italic text-ink-400">
+                                                    Belum ada foto
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+
                                     {it.aset && it.aset.length > 0 && (
-                                        <div className="flex flex-wrap gap-1 pt-1">
+                                        <div className="flex flex-wrap gap-1 pt-1 border-t border-line/60">
                                             {it.aset.map((a) => (
                                                 <span
                                                     key={a.id_aset}
@@ -408,6 +507,33 @@ export default function MonitoringPenerimaan({ daftarPenerimaan, statistik = {},
                             </PrimaryButton>
                         </div>
                     </form>
+                )}
+            </Modal>
+
+            {/* Modal Perbesar Bukti Foto Barang */}
+            <Modal show={Boolean(fotoPerbesar)} onClose={() => setFotoPerbesar(null)} maxWidth="2xl">
+                {fotoPerbesar && (
+                    <div className="p-5 space-y-4">
+                        <div className="flex items-center justify-between border-b border-line pb-3">
+                            <h3 className="text-sm font-bold text-ink-900">
+                                Bukti Foto Barang: {fotoPerbesar.judul}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setFotoPerbesar(null)}
+                                className="text-xs font-semibold text-ink-500 hover:text-ink-900"
+                            >
+                                Tutup ✕
+                            </button>
+                        </div>
+                        <div className="flex justify-center bg-surface/60 rounded-lg p-3">
+                            <img
+                                src={fotoPerbesar.url}
+                                alt={fotoPerbesar.judul}
+                                className="max-h-[70vh] w-auto rounded-lg object-contain border border-line"
+                            />
+                        </div>
+                    </div>
                 )}
             </Modal>
         </AuthenticatedLayout>

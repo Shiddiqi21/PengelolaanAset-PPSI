@@ -30,15 +30,18 @@ class StorePengadaanRequest extends FormRequest
             'alasan' => ['required', 'string'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id_kategori' => ['required', 'integer', 'exists:kategori_aset,id_kategori'],
-            'items.*.id_vendor' => ['nullable', 'integer', 'exists:vendor,id_vendor'],
             'items.*.nama_barang' => ['required', 'string', 'max:150'],
             'items.*.spesifikasi' => ['required', 'string'],
             'items.*.jumlah' => ['required', 'integer', 'min:1'],
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0'],
+            'items.*.foto_barang' => (! $isUpdate && $isDiajukan)
+                ? ['required', 'file', 'mimes:jpg,jpeg,png', 'max:5120']
+                : ['nullable', 'file', 'mimes:jpg,jpeg,png', 'max:5120'],
+            'items.*.foto_barang_lama' => ['nullable', 'string', 'max:255'],
             'lampiran' => (! $isUpdate && $isDiajukan)
                 ? ['required', 'array', 'min:1']
                 : ['nullable', 'array'],
-            'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+            'lampiran.*' => ['file', 'mimes:pdf,doc,docx', 'max:10240'],
             'hapus_dokumen' => ['nullable', 'array'],
             'hapus_dokumen.*' => ['integer', 'exists:dokumen,id_dokumen'],
         ];
@@ -60,8 +63,26 @@ class StorePengadaanRequest extends FormRequest
                     if (($sisaDokumenLama + $dokumenBaruCount) < 1) {
                         $validator->errors()->add(
                             'lampiran',
-                            'Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.'
+                            'Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.'
                         );
+                    }
+
+                    $fotoLamaValid = $pengajuan->itemPengadaan()
+                        ->whereNotNull('foto_barang_path')
+                        ->pluck('foto_barang_path')
+                        ->all();
+
+                    foreach ((array) $this->input('items', []) as $idx => $item) {
+                        $adaFotoBaru = $this->hasFile("items.{$idx}.foto_barang");
+                        $fotoLama = $item['foto_barang_lama'] ?? null;
+                        $adaFotoLama = is_string($fotoLama) && $fotoLama !== '' && in_array($fotoLama, $fotoLamaValid, true);
+
+                        if (! $adaFotoBaru && ! $adaFotoLama) {
+                            $validator->errors()->add(
+                                "items.{$idx}.foto_barang",
+                                'Foto barang wajib diunggah sebelum mengirim pengajuan.'
+                            );
+                        }
                     }
                 }
             }
@@ -95,12 +116,16 @@ class StorePengadaanRequest extends FormRequest
             'items.*.harga_satuan.required' => 'Harga satuan estimasi wajib diisi.',
             'items.*.harga_satuan.numeric' => 'Harga satuan harus berupa angka.',
             'items.*.harga_satuan.min' => 'Harga satuan tidak boleh bernilai negatif.',
-            'lampiran.required' => 'Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.',
-            'lampiran.required_if' => 'Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.',
-            'lampiran.min' => 'Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.',
-            'lampiran.*.file' => 'Berkas lampiran tidak valid.',
-            'lampiran.*.mimes' => 'Berkas lampiran harus berformat PDF, JPG, JPEG, atau PNG.',
-            'lampiran.*.max' => 'Ukuran berkas lampiran maksimal 10 MB per berkas.',
+            'items.*.foto_barang.required' => 'Foto barang wajib diunggah untuk setiap item pengadaan.',
+            'items.*.foto_barang.image' => 'Foto barang harus berupa gambar (JPG, JPEG, atau PNG).',
+            'items.*.foto_barang.mimes' => 'Foto barang harus berformat JPG, JPEG, atau PNG.',
+            'items.*.foto_barang.max' => 'Ukuran foto barang maksimal 5 MB.',
+            'lampiran.required' => 'Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.',
+            'lampiran.required_if' => 'Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.',
+            'lampiran.min' => 'Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.',
+            'lampiran.*.file' => 'Berkas Surat Pengajuan tidak valid.',
+            'lampiran.*.mimes' => 'Berkas Surat Pengajuan hanya boleh berformat PDF atau Word (DOC/DOCX).',
+            'lampiran.*.max' => 'Ukuran berkas Surat Pengajuan maksimal 10 MB per berkas.',
         ];
     }
 }

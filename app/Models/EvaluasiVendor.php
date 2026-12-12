@@ -11,24 +11,57 @@ class EvaluasiVendor extends Model
     protected $primaryKey = 'id_evaluasi_vendor';
 
     protected $fillable = [
+        // Perbaikan & Pemeliharaan (termasuk multi-siklus)
         'jenis_pekerjaan',
+        'nomor_siklus',
         'id_item_perbaikan',
         'id_pemeliharaan',
         'id_aset',
         'id_teknisi',
-        'id_kasi',
-        'id_vendor_terpilih',
+        'alasan_teknisi',
+        'bukti_pemeriksaan_path',
+        'diminta_pada',
         'id_penawaran_terpilih',
+        'ditetapkan_pada',
+        // Pengadaan
+        'id_pengajuan',
+        'pengajuan_ids',
+        'kandidat_vendor',
+        'harga_penawaran_terpilih',
+        'lama_garansi',
+        'metode_pembayaran',
+        'estimasi_hari_pengiriman',
+        'tanggal_pemilihan',
+        'tanggal_diterima',
+        'ketepatan_pengiriman',
+        'kesesuaian_spesifikasi',
+        'kelengkapan_dokumen',
+        'skor_vendor',
+        'catatan_penerimaan',
+        'nota_path',
+        'waktu_evaluasi_penerimaan',
+        // Bersama (Perbaikan, Pemeliharaan, & Pengadaan)
+        'id_kasi_aset',
+        'id_vendor_terpilih',
         'alasan_pemilihan',
         'catatan_kasi',
         'status_evaluasi',
-        'ditetapkan_pada',
     ];
 
     protected function casts(): array
     {
         return [
+            'nomor_siklus' => 'integer',
+            'diminta_pada' => 'datetime',
             'ditetapkan_pada' => 'datetime',
+            'pengajuan_ids' => 'array',
+            'kandidat_vendor' => 'array',
+            'harga_penawaran_terpilih' => 'decimal:2',
+            'estimasi_hari_pengiriman' => 'integer',
+            'skor_vendor' => 'integer',
+            'tanggal_pemilihan' => 'datetime',
+            'tanggal_diterima' => 'date',
+            'waktu_evaluasi_penerimaan' => 'datetime',
         ];
     }
 
@@ -52,9 +85,14 @@ class EvaluasiVendor extends Model
         return $this->belongsTo(User::class, 'id_teknisi', 'id_pengguna');
     }
 
-    public function kasi()
+    public function kasiAset()
     {
-        return $this->belongsTo(User::class, 'id_kasi', 'id_pengguna');
+        return $this->belongsTo(User::class, 'id_kasi_aset', 'id_pengguna');
+    }
+
+    public function pengajuan()
+    {
+        return $this->belongsTo(Pengajuan::class, 'id_pengajuan', 'id_pengajuan');
     }
 
     public function vendorTerpilih()

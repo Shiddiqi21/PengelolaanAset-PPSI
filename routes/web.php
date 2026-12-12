@@ -43,9 +43,6 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::put('/sub-unit/{subUnit}', [UnitController::class, 'updateSubUnit'])->name('sub-unit.update');
         Route::delete('/sub-unit/{subUnit}', [UnitController::class, 'destroySubUnit'])->name('sub-unit.destroy');
         Route::get('/referensi', [ReferensiController::class, 'index'])->name('referensi.index');
-        Route::post('/referensi/vendor', [ReferensiController::class, 'storeVendor'])->name('referensi.vendor.store');
-        Route::put('/referensi/vendor/{vendor}', [ReferensiController::class, 'updateVendor'])->name('referensi.vendor.update');
-        Route::delete('/referensi/vendor/{vendor}', [ReferensiController::class, 'destroyVendor'])->name('referensi.vendor.destroy');
         Route::post('/referensi/kategori', [ReferensiController::class, 'storeKategori'])->name('referensi.kategori.store');
         Route::put('/referensi/kategori/{kategori}', [ReferensiController::class, 'updateKategori'])->name('referensi.kategori.update');
         Route::delete('/referensi/kategori/{kategori}', [ReferensiController::class, 'destroyKategori'])->name('referensi.kategori.destroy');
@@ -59,9 +56,12 @@ Route::middleware(['auth', 'aktif'])->group(function () {
     });
 
     Route::get('/panduan', [PanduanController::class, 'index'])->name('panduan');
-    Route::post('/referensi/vendor/cepat', [ReferensiController::class, 'storeVendorCepat'])
-        ->middleware('role:pemohon,pegawai,operator,kasi-aset,kepala-kantor')
-        ->name('referensi.vendor.cepat');
+    Route::middleware('role:kasi-aset')->group(function () {
+        Route::post('/referensi/vendor', [ReferensiController::class, 'storeVendor'])->name('referensi.vendor.store');
+        Route::put('/referensi/vendor/{vendor}', [ReferensiController::class, 'updateVendor'])->name('referensi.vendor.update');
+        Route::delete('/referensi/vendor/{vendor}', [ReferensiController::class, 'destroyVendor'])->name('referensi.vendor.destroy');
+        Route::post('/referensi/vendor/cepat', [ReferensiController::class, 'storeVendorCepat'])->name('referensi.vendor.cepat');
+    });
 
     // Galeri komponen UI untuk tim pengembang. Hanya tersedia di environment local.
     if (app()->environment('local')) {

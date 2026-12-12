@@ -1,10 +1,10 @@
 <?php
-
 use App\Http\Controllers\AsetController;
 use App\Http\Controllers\BastController;
 use App\Http\Controllers\CetakLabelController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EvaluasiVendorController;
+use App\Http\Controllers\FeedbackPengadaanController;
 use App\Http\Controllers\KartuKendaliController;
 use App\Http\Controllers\KebutuhanBarangPerbaikanController;
 use App\Http\Controllers\LaporanController;
@@ -44,6 +44,18 @@ Route::middleware('role:operator')->group(function () {
 Route::middleware('role:kasi-aset')->prefix('kasi-aset')->group(function () {
     Route::get('/', [DashboardController::class, 'kasiAset'])->name('kasi-aset.dashboard');
     Route::get('/disposisi', [PengajuanController::class, 'disposisiKasiIndex'])->name('kasi-aset.disposisi');
+    Route::post('/disposisi/tetapkan-vendor', [PengajuanController::class, 'tetapkanVendorKasi'])->name('kasi-aset.disposisi.tetapkan-vendor');
+    Route::post('/disposisi/terima-grup-vendor', [PengajuanController::class, 'terimaBarangGrupVendorKasi'])->name('kasi-aset.disposisi.terima-grup-vendor');
+    Route::post('/disposisi/item/{itemPengadaan}/terima', [PengajuanController::class, 'catatPenerimaanItemKasi'])
+        ->whereNumber('itemPengadaan')
+        ->name('kasi-aset.disposisi.item.terima');
+    Route::post('/disposisi/item/{itemPengadaan}/teruskan-operator', [PengajuanController::class, 'teruskanItemKeOperatorKasi'])
+        ->whereNumber('itemPengadaan')
+        ->name('kasi-aset.disposisi.item.teruskan');
+    Route::get('/evaluasi-vendor', [EvaluasiVendorController::class, 'index'])->name('kasi-aset.evaluasi-vendor');
+    Route::post('/evaluasi-vendor/pemilihan', [EvaluasiVendorController::class, 'storePemilihan'])->name('kasi-aset.evaluasi-vendor.pemilihan');
+    Route::put('/evaluasi-vendor/{evaluasiVendor}/pemilihan', [EvaluasiVendorController::class, 'updatePemilihan'])->name('kasi-aset.evaluasi-vendor.pemilihan.update');
+    Route::post('/evaluasi-vendor/{evaluasiVendor}/penerimaan', [EvaluasiVendorController::class, 'storePenerimaan'])->name('kasi-aset.evaluasi-vendor.penerimaan');
     Route::post('/disposisi/{pengajuan}', [PengajuanController::class, 'prosesDisposisiKasi'])->name('kasi-aset.disposisi.proses');
     Route::get('/monitoring-penerimaan', [PenerimaanController::class, 'monitoringKasi'])->name('kasi-aset.monitoring-penerimaan');
     Route::post('/monitoring-penerimaan/{penerimaan}', [PenerimaanController::class, 'verifikasiMonitoringKasi'])->name('kasi-aset.monitoring-penerimaan.verifikasi');
@@ -103,6 +115,15 @@ Route::middleware('role:operator,kasi-aset')->group(function () use ($sementara)
 
     Route::get('/penerimaan', [PenerimaanController::class, 'index'])->name('penerimaan.index');
     Route::post('/penerimaan', [PenerimaanController::class, 'store'])->name('penerimaan.store');
+    Route::get('/penerimaan/item/{itemPenerimaan}/foto', [PenerimaanController::class, 'lihatFotoItem'])
+        ->whereNumber('itemPenerimaan')
+        ->name('penerimaan.item.foto');
+    Route::get('/evaluasi-vendor/{evaluasiVendor}/nota', [EvaluasiVendorController::class, 'lihatNota'])
+        ->whereNumber('evaluasiVendor')
+        ->name('evaluasi-vendor.nota');
+    Route::get('/disposisi/item/{itemPengadaan}/nota', [PengajuanController::class, 'lihatNotaItem'])
+        ->whereNumber('itemPengadaan')
+        ->name('disposisi.item.nota');
     Route::get('/mutasi', [MutasiController::class, 'indexOperator'])->name('mutasi.index');
     Route::post('/mutasi/{pengajuan}/proses', [MutasiController::class, 'proses'])->name('mutasi.proses');
     Route::get('/penghapusan', [PenghapusanController::class, 'indexOperator'])->name('penghapusan.index');
@@ -222,6 +243,11 @@ Route::middleware('role:teknisi')->prefix('teknisi')->group(function () use ($se
     Route::get('/riwayat', [TeknisiTugasController::class, 'riwayat'])->name('teknisi.riwayat');
 });
 
+Route::middleware('role:pemohon,pegawai')->group(function () {
+    Route::get('/feedback-pengadaan', [FeedbackPengadaanController::class, 'index'])->name('feedback-pengadaan.index');
+    Route::post('/feedback-pengadaan/{pengajuan}', [FeedbackPengadaanController::class, 'store'])->whereNumber('pengajuan')->name('feedback-pengadaan.store');
+});
+
 Route::middleware('auth')->group(function () {
     Route::get('/pegawai', [DashboardController::class, 'pegawai'])->name('pegawai.dashboard');
     Route::get('/pegawai/aset', [AsetController::class, 'asetPribadi'])->name('pegawai.aset');
@@ -230,19 +256,32 @@ Route::middleware('auth')->group(function () {
     Route::get('/perbaikan/item/{itemPerbaikan}/foto', [PengajuanController::class, 'lihatFotoPerbaikan'])
         ->whereNumber('itemPerbaikan')
         ->name('perbaikan.foto');
+    // Bukti pemeriksaan Perbaikan
     Route::get('/perbaikan/item/{itemPerbaikan}/bukti-pemeriksaan', [TeknisiTugasController::class, 'lihatBuktiPerbaikan'])
         ->whereNumber('itemPerbaikan')
         ->name('perbaikan.bukti');
+
+    // Dokumen kebutuhan barang tambahan Perbaikan
     Route::get('/perbaikan/kebutuhan-barang/{kebutuhanBarang}/dokumen', [KebutuhanBarangPerbaikanController::class, 'lihatDokumen'])
         ->whereNumber('kebutuhanBarang')
         ->name('perbaikan.kebutuhan-barang.dokumen');
+
+    // Bukti pemeriksaan Pemeliharaan
     Route::get('/pemeliharaan/{pemeliharaan}/bukti-pemeriksaan', [TeknisiTugasController::class, 'lihatBuktiPemeliharaan'])
         ->whereNumber('pemeliharaan')
         ->name('pemeliharaan.bukti');
+
+    // Dokumen penawaran dan hasil evaluasi vendor
     Route::get('/evaluasi-vendor/penawaran/{penawaranVendor}/dokumen', [EvaluasiVendorController::class, 'lihatDokumenPenawaran'])
         ->whereNumber('penawaranVendor')
         ->name('evaluasi-vendor.penawaran.dokumen');
+
     Route::get('/evaluasi-vendor/hasil/{evaluasiHasil}/bukti', [EvaluasiVendorController::class, 'lihatBuktiHasil'])
         ->whereNumber('evaluasiHasil')
         ->name('evaluasi-vendor.hasil.bukti');
+
+    // Foto item Pengadaan
+    Route::get('/pengadaan/item/{itemPengadaan}/foto', [PengajuanController::class, 'lihatFotoPengadaan'])
+        ->whereNumber('itemPengadaan')
+        ->name('pengadaan.foto');
 });

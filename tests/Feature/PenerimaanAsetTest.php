@@ -92,6 +92,7 @@ class PenerimaanAsetTest extends TestCase
             'id_kategori' => $kategori->id_kategori,
             'nama_barang' => 'PC All-in-One Core i7',
             'spesifikasi' => 'Intel Core i7 13th Gen, 16GB RAM, 512GB SSD',
+            'foto_barang_path' => 'penerimaan/foto-barang/default-pc.jpg',
             'jumlah' => $jumlah,
             'estimasi_anggaran' => 24000000,
         ]);
@@ -210,7 +211,7 @@ class PenerimaanAsetTest extends TestCase
         $this->assertCount(2, $unitAset);
         $this->assertEquals(0, PenempatanAset::count());
         foreach ($unitAset as $aset) {
-            $this->assertMatchesRegularExpression('/^FTI-2026-\d{4}$/', $aset->kode_aset);
+            $this->assertMatchesRegularExpression('/^FTI-[A-Z0-9]+-\d{4}-2026$/', $aset->kode_aset);
             $this->assertEquals('baik', $aset->kondisi);
             $this->assertEquals('aktif', $aset->status_aset);
             $this->assertEquals(12000000.0, (float) $aset->harga_perolehan);
@@ -751,7 +752,42 @@ class PenerimaanAsetTest extends TestCase
         $this->assertEquals('disetujui', $itemDisetujui->fresh()->status_persetujuan);
         $this->assertEquals('ditolak', $itemDitolak->fresh()->status_persetujuan);
 
-        // Di halaman penerimaan Operator, hanya item yang disetujui Fakultas yang tampil
+        // Sebelum Kasi Aset menekan "Barang Diterima & Teruskan ke Operator", Operator belum melihat pengadaan di /penerimaan
+        $this->actingAs($operator)
+            ->get(route('penerimaan.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Penerimaan/Index')
+                ->has('daftarPengajuan', 0)
+            );
+
+        // Kasi Aset menetapkan vendor & mencatat penerimaan tahap 1 lalu meneruskan ke Operator
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $vendorDisposisi = $this->buatVendor('CV Mitra Server FTI');
+        $itemDisetujui->update(['id_vendor' => $vendorDisposisi->id_vendor]);
+        \App\Models\EvaluasiVendor::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'pengajuan_ids' => [$pengajuan->id_pengajuan],
+            'id_vendor_terpilih' => $vendorDisposisi->id_vendor,
+            'id_kasi_aset' => $kasiAset->id_pengguna,
+            'kandidat_vendor' => [],
+            'harga_penawaran_terpilih' => 15000000,
+            'lama_garansi' => '1 Tahun',
+            'metode_pembayaran' => 'LS',
+            'estimasi_hari_pengiriman' => 7,
+            'alasan_pemilihan' => 'Sesuai spesifikasi.',
+            'status_evaluasi' => 'selesai',
+            'tanggal_pemilihan' => now(),
+            'waktu_evaluasi_penerimaan' => now(),
+        ]);
+
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+                'catatan' => 'Barang Server Rack Mount telah tiba dan diterima Kasi Aset.',
+            ])
+            ->assertRedirect(route('kasi-aset.disposisi'));
+
+        // Setelah Kasi Aset konfirmasi barang diterima, Operator melihat pengadaan di /penerimaan (hanya item yang disetujui Fakultas)
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()
@@ -789,6 +825,7 @@ class PenerimaanAsetTest extends TestCase
             'id_kategori' => $kategori->id_kategori,
             'nama_barang' => 'Laptop Lab SI',
             'spesifikasi' => 'Core i7 16GB',
+            'foto_barang_path' => 'penerimaan/foto-barang/default-laptop.jpg',
             'jumlah' => 6,
             'estimasi_anggaran' => 90000000,
             'status_persetujuan' => 'disetujui',
@@ -799,6 +836,7 @@ class PenerimaanAsetTest extends TestCase
             'id_kategori' => $kategori->id_kategori,
             'nama_barang' => 'Meja Kerja Lab',
             'spesifikasi' => 'Kayu Jati 120x60',
+            'foto_barang_path' => 'penerimaan/foto-barang/default-meja.jpg',
             'jumlah' => 4,
             'estimasi_anggaran' => 8000000,
             'status_persetujuan' => 'disetujui',

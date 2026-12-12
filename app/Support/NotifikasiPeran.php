@@ -322,7 +322,7 @@ class NotifikasiPeran
                 if (! $r->pengajuan) {
                     continue;
                 }
-                $meta = PengajuanController::getStatusMeta($r->status_baru);
+                $meta = PengajuanController::getStatusMeta($r->status_baru, false, $r->pengajuan?->jenis_pengajuan);
                 $items[] = [
                     'id' => "unit-upd-{$r->id_riwayat_status}",
                     'judul' => "{$r->pengajuan->nomor_pengajuan} — {$meta['label']}",
@@ -398,7 +398,7 @@ class NotifikasiPeran
                 if (! $r->pengajuan) {
                     continue;
                 }
-                $meta = PengajuanController::getStatusMeta($r->status_baru);
+                $meta = PengajuanController::getStatusMeta($r->status_baru, false, $r->pengajuan?->jenis_pengajuan);
                 $items[] = [
                     'id' => "pgw-upd-{$r->id_riwayat_status}",
                     'judul' => "Usulan {$r->pengajuan->nomor_pengajuan}: {$meta['label']}",

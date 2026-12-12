@@ -11,6 +11,7 @@ import Timeline from '@/Components/ui/Timeline';
 import TombolLink from '@/Components/ui/TombolLink';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 function formatRupiah(angka) {
     if (!angka || angka === 0) return 'Rp 0';
@@ -24,15 +25,146 @@ function formatRupiah(angka) {
 
 export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peranPimpinan = 'dekan' }) {
     const isWadek2 = peranPimpinan === 'wadek2';
+    const isPengadaan = pengajuan.jenis_pengajuan === 'pengadaan';
     const ditolakOlehDekan = pengajuan.status === 'ditolak_dekan';
+    const bolehMemutuskan = Boolean(dapatDiputuskan);
+    const modePilihItemWadek = isWadek2 && bolehMemutuskan && !ditolakOlehDekan && isPengadaan;
+
+    const semuaIdItemPengadaan = isPengadaan
+        ? (pengajuan.items || [])
+              .filter((it) => it.status_persetujuan !== 'ditolak')
+              .map((it) => it.id)
+        : [];
+
+    const initialJumlahMap = isPengadaan
+        ? Object.fromEntries(
+              (pengajuan.items || []).map((it) => [it.id, Number(it.jumlah) || 1])
+          )
+        : {};
+
+    const [errorKlien, setErrorKlien] = useState('');
 
     const formKeputusan = useForm({
         keputusan: ditolakOlehDekan ? 'tolak' : 'setujui',
         catatan: '',
+        item_disetujui: semuaIdItemPengadaan,
+        item_jumlah_disetujui: initialJumlahMap,
     });
+
+    const ubahKeputusan = (nilai) => {
+        setErrorKlien('');
+        if (modePilihItemWadek && nilai === 'setujui') {
+            const semuaId = (pengajuan.items || []).map((it) => it.id);
+            const jumlahPenuh = Object.fromEntries(
+                (pengajuan.items || []).map((it) => [it.id, Number(it.jumlah) || 1])
+            );
+            formKeputusan.setData((prev) => ({
+                ...prev,
+                keputusan: nilai,
+                item_disetujui: semuaId,
+                item_jumlah_disetujui: jumlahPenuh,
+            }));
+            return;
+        }
+        formKeputusan.setData('keputusan', nilai);
+    };
+
+    const toggleItemDipilih = (idItem) => {
+        setErrorKlien('');
+        const saatIni = formKeputusan.data.item_disetujui || [];
+        const ada = saatIni.includes(idItem);
+        const baru = ada ? saatIni.filter((x) => x !== idItem) : [...saatIni, idItem];
+        const targetItem = (pengajuan.items || []).find((it) => it.id === idItem);
+        const mapBaru = { ...(formKeputusan.data.item_jumlah_disetujui || {}) };
+        mapBaru[idItem] = ada ? 0 : Math.max(1, Number(targetItem?.jumlah) || 1);
+        formKeputusan.setData((prev) => ({
+            ...prev,
+            item_disetujui: baru,
+            item_jumlah_disetujui: mapBaru,
+        }));
+    };
+
+    const ubahJumlahItemDipilih = (idItem, nilaiBaru, maksJumlah) => {
+        setErrorKlien('');
+        const parsed = Math.max(0, Math.min(maksJumlah, parseInt(nilaiBaru, 10) || 0));
+        const mapBaru = {
+            ...(formKeputusan.data.item_jumlah_disetujui || {}),
+            [idItem]: parsed,
+        };
+        const saatIni = formKeputusan.data.item_disetujui || [];
+        const itemBaru =
+            parsed > 0
+                ? saatIni.includes(idItem)
+                    ? saatIni
+                    : [...saatIni, idItem]
+                : saatIni.filter((x) => x !== idItem);
+        formKeputusan.setData((prev) => ({
+            ...prev,
+            item_disetujui: itemBaru,
+            item_jumlah_disetujui: mapBaru,
+        }));
+    };
+
+    const toggleSemuaItem = () => {
+        setErrorKlien('');
+        const semuaId = (pengajuan.items || []).map((it) => it.id);
+        const saatIni = formKeputusan.data.item_disetujui || [];
+        const pilihSemua = saatIni.length !== semuaId.length;
+        const mapBaru = Object.fromEntries(
+            (pengajuan.items || []).map((it) => [it.id, pilihSemua ? Number(it.jumlah) || 1 : 0])
+        );
+        formKeputusan.setData((prev) => ({
+            ...prev,
+            item_disetujui: pilihSemua ? semuaId : [],
+            item_jumlah_disetujui: mapBaru,
+        }));
+    };
+
+    const modeSebagian = modePilihItemWadek && formKeputusan.data.keputusan === 'sebagian_disetujui';
+
+    const totalEstimasiDipilih = modePilihItemWadek
+        ? (pengajuan.items || []).reduce((acc, it) => {
+              if (formKeputusan.data.keputusan === 'tolak') return acc;
+              if (formKeputusan.data.keputusan === 'setujui') {
+                  return acc + (Number(it.subtotal) || 0);
+              }
+              const qty = Number(formKeputusan.data.item_jumlah_disetujui?.[it.id] ?? 0);
+              const harga = Number(it.harga_satuan) || (Number(it.jumlah) > 0 ? Number(it.subtotal) / Number(it.jumlah) : 0);
+              return acc + qty * harga;
+          }, 0)
+        : pengajuan.total_estimasi;
 
     const handleKirimKeputusan = (e) => {
         e.preventDefault();
+        setErrorKlien('');
+
+        if (modePilihItemWadek) {
+            const kep = formKeputusan.data.keputusan;
+            if (kep === 'sebagian_disetujui') {
+                const items = pengajuan.items || [];
+                const jumlahDipilih = items.reduce(
+                    (sum, it) => sum + (Number(formKeputusan.data.item_jumlah_disetujui?.[it.id]) || 0),
+                    0
+                );
+                const totalUsulan = items.reduce((sum, it) => sum + (Number(it.jumlah) || 0), 0);
+
+                if (jumlahDipilih <= 0) {
+                    setErrorKlien('Untuk Setujui Sebagian, pilih minimal satu barang/unit yang disetujui.');
+                    return;
+                }
+                if (jumlahDipilih >= totalUsulan) {
+                    setErrorKlien('Untuk Setujui Sebagian, kurangi jumlah unit atau batal pilih minimal satu barang yang ditolak.');
+                    return;
+                }
+            } else if (kep === 'tolak' && !ditolakOlehDekan && !formKeputusan.data.catatan?.trim()) {
+                setErrorKlien('Alasan penolakan wajib diisi.');
+                return;
+            }
+        } else if (formKeputusan.data.keputusan === 'tolak' && !ditolakOlehDekan && !formKeputusan.data.catatan?.trim()) {
+            setErrorKlien('Alasan penolakan wajib diisi.');
+            return;
+        }
+
         formKeputusan.post(route('pimpinan.persetujuan.proses', pengajuan.id_pengajuan), {
             preserveScroll: true,
         });
@@ -48,8 +180,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
             waktu: r.waktu,
         };
     });
-
-    const bolehMemutuskan = Boolean(dapatDiputuskan);
 
     const totalNilaiPerolehan =
         pengajuan.total_nilai_perolehan ||
@@ -374,49 +504,147 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                     ) : (
                         <Card
                             judul="Rincian barang & usulan anggaran"
-                            deskripsi={`Daftar barang yang dimohonkan persetujuan (${pengajuan.items.length} item).`}
+                            deskripsi={
+                                modePilihItemWadek
+                                    ? `Centang barang yang disetujui Wakil Dekan II (${(formKeputusan.data.item_disetujui || []).length} dari ${pengajuan.items.length} item dipilih). Barang yang tidak dicentang tidak akan diteruskan untuk dibeli.`
+                                    : `Daftar barang yang dimohonkan persetujuan (${pengajuan.items.length} item).`
+                            }
                         >
+                            {formKeputusan.errors.item_disetujui && (
+                                <div className="px-4 pt-3">
+                                    <Alert nada="bahaya">{formKeputusan.errors.item_disetujui}</Alert>
+                                </div>
+                            )}
                             <div className="overflow-x-auto px-4 pb-4">
                                 <table className="min-w-full text-sm">
                                     <thead>
                                         <tr className="border-b border-line text-left text-xs font-semibold text-ink-500">
+                                            {modeSebagian && (
+                                                <th className="py-2.5 pr-2 text-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={
+                                                            pengajuan.items.length > 0 &&
+                                                            (formKeputusan.data.item_disetujui || []).length === pengajuan.items.length
+                                                        }
+                                                        onChange={toggleSemuaItem}
+                                                        className="rounded border-line text-brand-600 focus:ring-brand-600"
+                                                        title="Pilih / Batal pilih semua barang"
+                                                    />
+                                                </th>
+                                            )}
                                             <th className="py-2.5 pr-3">No</th>
                                             <th className="py-2.5 px-3">Kategori</th>
                                             <th className="py-2.5 px-3">Nama Barang / Aset</th>
                                             <th className="py-2.5 px-3">Spesifikasi</th>
-                                            <th className="py-2.5 px-3 text-center">Jumlah</th>
+                                            <th className="py-2.5 px-3 text-center">
+                                                {modeSebagian ? 'Jumlah Disetujui' : 'Jumlah'}
+                                            </th>
                                             <th className="py-2.5 pl-3 text-right">Estimasi Anggaran</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-line">
-                                        {pengajuan.items.map((it, idx) => (
-                                            <tr key={it.id ?? idx} className="align-top">
-                                                <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
-                                                <td className="py-3 px-3">
-                                                    <Badge nada="netral">{it.kategori}</Badge>
-                                                </td>
-                                                <td className="py-3 px-3 font-semibold text-ink-900">
-                                                    {it.nama_barang}
-                                                </td>
-                                                <td className="py-3 px-3 text-xs text-ink-600">
-                                                    {it.spesifikasi}
-                                                </td>
-                                                <td className="py-3 px-3 text-center font-medium text-ink-900">
-                                                    {it.jumlah}
-                                                </td>
-                                                <td className="py-3 pl-3 text-right font-medium text-ink-900">
-                                                    {formatRupiah(it.subtotal)}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                        {pengajuan.items.map((it, idx) => {
+                                            const qtyDisetujui = modeSebagian
+                                                ? Number(formKeputusan.data.item_jumlah_disetujui?.[it.id] ?? 0)
+                                                : Number(it.jumlah) || 0;
+                                            const terpilih = modePilihItemWadek
+                                                ? formKeputusan.data.keputusan === 'tolak'
+                                                    ? false
+                                                    : formKeputusan.data.keputusan === 'setujui'
+                                                      ? true
+                                                      : qtyDisetujui > 0
+                                                : it.status_persetujuan !== 'ditolak';
+                                            const hargaSatuan =
+                                                Number(it.harga_satuan) ||
+                                                (Number(it.jumlah) > 0 ? Number(it.subtotal) / Number(it.jumlah) : 0);
+                                            const subtotalTampil = modeSebagian
+                                                ? qtyDisetujui * hargaSatuan
+                                                : it.subtotal;
+                                            return (
+                                                <tr
+                                                    key={it.id ?? idx}
+                                                    className={`align-top ${!terpilih ? 'bg-surface/60 opacity-60' : ''}`}
+                                                >
+                                                    {modeSebagian && (
+                                                        <td className="py-3 pr-2 text-center">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={terpilih}
+                                                                onChange={() => toggleItemDipilih(it.id)}
+                                                                className="rounded border-line text-brand-600 focus:ring-brand-600"
+                                                            />
+                                                        </td>
+                                                    )}
+                                                    <td className="py-3 pr-3 text-ink-500">{idx + 1}</td>
+                                                    <td className="py-3 px-3">
+                                                        <Badge nada="netral">{it.kategori}</Badge>
+                                                    </td>
+                                                    <td className="py-3 px-3">
+                                                        <p className={`font-semibold ${terpilih ? 'text-ink-900' : 'line-through text-ink-500'}`}>
+                                                            {it.nama_barang}
+                                                        </p>
+                                                        {isPengadaan && !terpilih && (
+                                                            <Badge nada="bahaya" className="mt-1">
+                                                                Tidak dipilih Wadek II
+                                                            </Badge>
+                                                        )}
+                                                        {isPengadaan && !modePilihItemWadek && terpilih && pengajuan.items.some((x) => x.status_persetujuan === 'ditolak') && (
+                                                            <Badge nada="sukses" className="mt-1">
+                                                                Disetujui Wadek II
+                                                            </Badge>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 px-3 text-xs text-ink-600">
+                                                        <div>{it.spesifikasi}</div>
+                                                        {it.foto_url && (
+                                                            <div className="mt-2">
+                                                                <a href={it.foto_url} target="_blank" rel="noopener noreferrer" className="inline-block group">
+                                                                    <img src={it.foto_url} alt={`Foto ${it.nama_barang}`} className="h-16 w-16 rounded object-cover border border-line group-hover:opacity-90" />
+                                                                    <span className="block text-[10px] text-brand-600 group-hover:underline mt-0.5">Lihat foto barang ↗</span>
+                                                                </a>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 px-3 text-center font-medium text-ink-900">
+                                                        {modeSebagian ? (
+                                                            <div className="inline-flex flex-col items-center gap-1">
+                                                                <input
+                                                                    type="number"
+                                                                    min={0}
+                                                                    max={Number(it.jumlah) || 1}
+                                                                    value={qtyDisetujui}
+                                                                    onChange={(e) =>
+                                                                        ubahJumlahItemDipilih(
+                                                                            it.id,
+                                                                            e.target.value,
+                                                                            Number(it.jumlah) || 1
+                                                                        )
+                                                                    }
+                                                                    className="w-16 rounded-md border-line px-2 py-1 text-center text-xs font-semibold text-ink-900 focus:border-brand-600 focus:ring-brand-600"
+                                                                />
+                                                                <span className="text-[10px] text-ink-500">
+                                                                    dari {it.jumlah} unit
+                                                                </span>
+                                                            </div>
+                                                        ) : (
+                                                            it.jumlah
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 pl-3 text-right font-medium text-ink-900">
+                                                        {formatRupiah(subtotalTampil)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                     <tfoot>
                                         <tr className="border-t-2 border-line font-bold text-ink-900">
-                                            <td colSpan={5} className="py-3 text-right">
-                                                Total Komitmen Anggaran:
+                                            <td colSpan={modeSebagian ? 6 : 5} className="py-3 text-right">
+                                                {modePilihItemWadek ? 'Total Estimasi Barang Dipilih:' : 'Total Komitmen Anggaran:'}
                                             </td>
                                             <td className="py-3 pl-3 text-right text-brand-700">
-                                                {formatRupiah(pengajuan.total_estimasi)}
+                                                {formatRupiah(totalEstimasiDipilih)}
                                             </td>
                                         </tr>
                                     </tfoot>
@@ -489,9 +717,11 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                         </Alert>
                                     )}
 
+                                    {errorKlien && <Alert nada="bahaya">{errorKlien}</Alert>}
+
                                     {!ditolakOlehDekan && (
                                         <Field label={isWadek2 ? 'Hasil verifikasi Wakil Dekan II' : 'Pilihan keputusan Dekan'}>
-                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div className={`grid grid-cols-1 gap-3 ${modePilihItemWadek ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
                                                 <label
                                                     className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
                                                         formKeputusan.data.keputusan === 'setujui'
@@ -504,13 +734,51 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                                         name="keputusan"
                                                         value="setujui"
                                                         checked={formKeputusan.data.keputusan === 'setujui'}
-                                                        onChange={(e) => formKeputusan.setData('keputusan', e.target.value)}
+                                                        onChange={(e) => ubahKeputusan(e.target.value)}
                                                         className="mt-0.5 text-brand-600 focus:ring-brand-600"
                                                     />
-                                                    <p className="text-sm font-semibold text-ink-900">
-                                                        {isWadek2 ? 'Verifikasi Diterima' : 'Setujui Pengajuan'}
-                                                    </p>
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-ink-900">
+                                                            {modePilihItemWadek
+                                                                ? 'Setujui Semua'
+                                                                : isWadek2
+                                                                  ? 'Setujui & Disposisikan ke Kepala Kantor'
+                                                                  : 'Disposisikan ke Wakil Dekan II'}
+                                                        </p>
+                                                        {modePilihItemWadek && (
+                                                            <p className="mt-0.5 text-[11px] text-ink-500">
+                                                                Semua barang disetujui penuh.
+                                                            </p>
+                                                        )}
+                                                    </div>
                                                 </label>
+
+                                                {modePilihItemWadek && (
+                                                    <label
+                                                        className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
+                                                            formKeputusan.data.keputusan === 'sebagian_disetujui'
+                                                                ? 'border-amber-600 bg-amber-50/60'
+                                                                : 'border-line hover:bg-surface'
+                                                        }`}
+                                                    >
+                                                        <input
+                                                            type="radio"
+                                                            name="keputusan"
+                                                            value="sebagian_disetujui"
+                                                            checked={formKeputusan.data.keputusan === 'sebagian_disetujui'}
+                                                            onChange={(e) => ubahKeputusan(e.target.value)}
+                                                            className="mt-0.5 text-amber-600 focus:ring-amber-600"
+                                                        />
+                                                        <div>
+                                                            <p className="text-sm font-semibold text-ink-900">
+                                                                Setujui Sebagian
+                                                            </p>
+                                                            <p className="mt-0.5 text-[11px] text-ink-500">
+                                                                Pilih barang / sesuaikan jumlah unit di tabel atas.
+                                                            </p>
+                                                        </div>
+                                                    </label>
+                                                )}
 
                                                 <label
                                                     className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition ${
@@ -524,12 +792,19 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                                         name="keputusan"
                                                         value="tolak"
                                                         checked={formKeputusan.data.keputusan === 'tolak'}
-                                                        onChange={(e) => formKeputusan.setData('keputusan', e.target.value)}
+                                                        onChange={(e) => ubahKeputusan(e.target.value)}
                                                         className="mt-0.5 text-bahaya-600 focus:ring-bahaya-600"
                                                     />
-                                                    <p className="text-sm font-semibold text-ink-900">
-                                                        {isWadek2 ? 'Tolak / Minta Revisi' : 'Tolak Pengajuan'}
-                                                    </p>
+                                                    <div>
+                                                        <p className="text-sm font-semibold text-ink-900">
+                                                            {isWadek2 ? 'Tolak Semua / Minta Revisi' : 'Tolak Pengajuan'}
+                                                        </p>
+                                                        {modePilihItemWadek && (
+                                                            <p className="mt-0.5 text-[11px] text-ink-500">
+                                                                Wajib isi alasan penolakan.
+                                                            </p>
+                                                        )}
+                                                    </div>
                                                 </label>
                                             </div>
                                         </Field>
@@ -539,7 +814,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                         label={
                                             ditolakOlehDekan
                                                 ? 'Catatan Tambahan Wakil Dekan II (Opsional)'
-                                                : formKeputusan.data.keputusan === 'setujui'
+                                                : formKeputusan.data.keputusan !== 'tolak'
                                                   ? `Catatan / Arahan ${isWadek2 ? 'Wakil Dekan II' : 'Dekan'} (Opsional)`
                                                   : 'Alasan Penolakan / Revisi (Wajib)'
                                         }
@@ -550,7 +825,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                             value={formKeputusan.data.catatan}
                                             onChange={(e) => formKeputusan.setData('catatan', e.target.value)}
                                             placeholder={
-                                                formKeputusan.data.keputusan === 'setujui'
+                                                formKeputusan.data.keputusan !== 'tolak'
                                                     ? 'Tuliskan arahan pelaksanaan atau verifikasi anggaran...'
                                                     : 'Jelaskan alasan penolakan atau poin revisi yang diperlukan...'
                                             }
@@ -559,9 +834,15 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                                     </Field>
 
                                     <div className="flex justify-end gap-3 pt-2">
-                                        {formKeputusan.data.keputusan === 'setujui' && !ditolakOlehDekan ? (
+                                        {formKeputusan.data.keputusan !== 'tolak' && !ditolakOlehDekan ? (
                                             <PrimaryButton type="submit" disabled={formKeputusan.processing}>
-                                                {isWadek2 ? 'Terima & Teruskan ke Kepala Kantor' : 'Setujui & Arahkan ke Wadek II'}
+                                                {isWadek2
+                                                    ? modeSebagian
+                                                        ? `Setujui Sebagian (${(formKeputusan.data.item_disetujui || []).length} Barang) & Teruskan`
+                                                        : modePilihItemWadek
+                                                          ? 'Setujui Semua & Disposisikan ke Kepala Kantor'
+                                                          : 'Setujui & Disposisikan ke Kepala Kantor'
+                                                    : 'Disposisikan ke Wakil Dekan II'}
                                             </PrimaryButton>
                                         ) : (
                                             <DangerButton type="submit" disabled={formKeputusan.processing}>

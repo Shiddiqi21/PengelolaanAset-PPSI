@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Gedung;
+use App\Models\ItemPengadaan;
 use App\Models\KategoriAset;
+use App\Models\Pengajuan;
 use App\Models\Peran;
 use App\Models\Ruangan;
 use App\Models\SubUnit;
@@ -135,7 +137,8 @@ class PengadaanTest extends TestCase
             'nama_ruangan' => 'Laboratorium Rekayasa Perangkat Lunak',
         ]);
 
-        $fileRab = UploadedFile::fake()->create('rab_pengadaan.pdf', 500, 'application/pdf');
+        $fileRab = UploadedFile::fake()->create('surat_pengajuan.pdf', 500, 'application/pdf');
+        $fotoBarang = UploadedFile::fake()->create('pc_rakitan.jpg', 50, 'image/jpeg');
 
         $payload = [
             'aksi' => 'diajukan',
@@ -148,6 +151,7 @@ class PengadaanTest extends TestCase
                     'id_kategori' => $kategori->id_kategori,
                     'nama_barang' => 'PC Rakitan Core i7',
                     'spesifikasi' => 'Core i7-13700, RAM 32GB, RTX 3060, Monitor 24 inch',
+                    'foto_barang' => $fotoBarang,
                     'jumlah' => 10,
                     'harga_satuan' => 15000000,
                 ],
@@ -160,6 +164,12 @@ class PengadaanTest extends TestCase
 
         $response->assertRedirect(route('pemohon.pengajuan'))
             ->assertSessionHas('status', 'Pengajuan pengadaan berhasil dikirim.');
+
+        $itemTersimpan = ItemPengadaan::query()->where('nama_barang', 'PC Rakitan Core i7')->firstOrFail();
+        $this->assertNotNull($itemTersimpan->foto_barang_path);
+        $this->actingAs($pemohon)
+            ->get(route('pengadaan.foto', $itemTersimpan->id_item_pengadaan))
+            ->assertOk();
 
         $this->assertDatabaseHas('pengajuan', [
             'id_pemohon' => $pemohon->id_pengguna,
@@ -199,17 +209,34 @@ class PengadaanTest extends TestCase
             ->assertSessionHasErrors(['perihal', 'alasan', 'items']);
     }
 
-    public function test_pemohon_dapat_menambah_vendor_baru_dan_menyimpan_vendor_pada_pengadaan(): void
+    public function test_pengusul_tidak_dapat_memilih_vendor_dan_kasi_aset_mengelompokkan_serta_terima_barang(): void
     {
         $pemohon = $this->akun(PeranNama::PEMOHON);
+        $pegawai = $this->akun(PeranNama::PEGAWAI);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $operator = $this->akun(PeranNama::OPERATOR);
+
         $kategori = KategoriAset::query()->create([
             'kode_kategori' => 'KOMP-VND',
             'nama_kategori' => 'Perangkat TI',
             'masa_manfaat_tahun' => 4,
         ]);
 
-        // 1. Pemohon menambahkan vendor baru lewat tombol "+ Vendor Baru" (langsung tersimpan ke DB)
-        $resVendor = $this->actingAs($pemohon)
+        // 1. Pemohon dan Pegawai dilarang menambah vendor cepat (403)
+        $this->actingAs($pemohon)
+            ->postJson(route('referensi.vendor.cepat'), [
+                'nama_vendor' => 'PT Ilegal Pemohon',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($pegawai)
+            ->postJson(route('referensi.vendor.cepat'), [
+                'nama_vendor' => 'PT Ilegal Pegawai',
+            ])
+            ->assertForbidden();
+
+        // 2. Kasi Aset dapat menambah vendor baru secara cepat
+        $resVendor = $this->actingAs($kasiAset)
             ->postJson(route('referensi.vendor.cepat'), [
                 'nama_vendor' => 'PT Andalas Solusi Mandiri',
                 'kontak' => '081277778888',
@@ -220,12 +247,8 @@ class PengadaanTest extends TestCase
             ->assertJsonPath('vendor.nama_vendor', 'PT Andalas Solusi Mandiri');
 
         $idVendorBaru = $resVendor->json('vendor.id_vendor');
-        $this->assertDatabaseHas('vendor', [
-            'id_vendor' => $idVendorBaru,
-            'nama_vendor' => 'PT Andalas Solusi Mandiri',
-        ]);
 
-        // 2. Pemohon menyimpan pengajuan pengadaan dengan id_vendor tersebut
+        // 3. Meski pengusul mencoba menyelipkan id_vendor di payload, sistem tetap menyimpan id_vendor = null
         $this->actingAs($pemohon)
             ->post('/pemohon/pengajuan/pengadaan', [
                 'aksi' => 'draft',
@@ -242,9 +265,91 @@ class PengadaanTest extends TestCase
             ])
             ->assertRedirect(route('pemohon.pengajuan'));
 
-        $this->assertDatabaseHas('item_pengadaan', [
-            'nama_barang' => 'Switch 24 Port Managed',
-            'id_vendor' => $idVendorBaru,
+        $item = ItemPengadaan::query()->where('nama_barang', 'Switch 24 Port Managed')->firstOrFail();
+        $this->assertNull($item->id_vendor);
+
+        // 4. Setelah pengajuan masuk ke Kasi Aset (status diteruskan_kasi), Kasi Aset menentukan vendornya
+        $pengajuan = Pengajuan::query()->findOrFail($item->id_pengajuan);
+        $pengajuan->update(['status' => 'diteruskan_kasi']);
+
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.tetapkan-vendor'), [
+                'item_ids' => [$item->id_item_pengadaan],
+                'id_vendor' => $idVendorBaru,
+            ])
+            ->assertRedirect();
+
+        $this->assertEquals($idVendorBaru, $item->fresh()->id_vendor);
+
+        // 5. Sebelum Kasi Aset klik "Barang Diterima", Operator tidak dapat melihat atau menerima pengadaan ini
+        $this->actingAs($operator)
+            ->get(route('penerimaan.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Penerimaan/Index')
+                ->has('daftarPengajuan', 0)
+            );
+
+        // 6. Kasi Aset menekan "Barang Diterima & Teruskan ke Operator" per grup vendor
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.terima-grup-vendor'), [
+                'id_vendor' => $idVendorBaru,
+                'pengajuan_ids' => [$pengajuan->id_pengajuan],
+                'catatan' => 'Barang dari PT Andalas Solusi Mandiri sudah diterima di ruang Kasi Aset.',
+            ])
+            ->assertRedirect(route('kasi-aset.disposisi'));
+
+        $this->assertEquals('disetujui_pimpinan', $pengajuan->fresh()->status);
+
+        // 7. Kini pengadaan otomatis muncul di menu penerimaan Operator untuk pengecekan & distribusi
+        $this->actingAs($operator)
+            ->get(route('penerimaan.index'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Penerimaan/Index')
+                ->where('daftarPengajuan.0.id_pengajuan', $pengajuan->id_pengajuan)
+            );
+    }
+
+    public function test_pengajuan_pengadaan_wajib_foto_barang_dan_surat_pengajuan(): void
+    {
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $pegawai = $this->akun(PeranNama::PEGAWAI);
+        $kategori = KategoriAset::query()->create([
+            'kode_kategori' => 'KOMP-FT',
+            'nama_kategori' => 'Perangkat TI',
+            'masa_manfaat_tahun' => 4,
         ]);
+
+        // Kepala Unit mengirim pengadaan tanpa foto_barang dan tanpa Surat Pengajuan -> ditolak
+        $this->actingAs($pemohon)
+            ->post('/pemohon/pengajuan/pengadaan', [
+                'aksi' => 'diajukan',
+                'perihal' => 'Pengadaan Proyektor Ruang Kuliah',
+                'alasan' => 'Penggantian unit lama.',
+                'items' => [[
+                    'id_kategori' => $kategori->id_kategori,
+                    'nama_barang' => 'Proyektor Epson EB-X51',
+                    'spesifikasi' => '3800 Lumens XGA',
+                    'jumlah' => 1,
+                    'harga_satuan' => 6500000,
+                ]],
+            ])
+            ->assertSessionHasErrors(['items.0.foto_barang', 'lampiran']);
+
+        // Pegawai mengusulkan pengadaan tanpa foto_barang dan tanpa Surat Pengajuan -> ditolak
+        $this->actingAs($pegawai)
+            ->post(route('pegawai.usulan.pengadaan.store'), [
+                'perihal' => 'Usulan Printer Ruang Administrasi',
+                'alasan' => 'Kebutuhan cetak berkas akademik.',
+                'items' => [[
+                    'id_kategori' => $kategori->id_kategori,
+                    'nama_barang' => 'Printer Epson L3250',
+                    'spesifikasi' => 'EcoTank Wi-Fi All-in-One',
+                    'jumlah' => 1,
+                    'harga_satuan' => 3200000,
+                ]],
+            ])
+            ->assertSessionHasErrors(['items.0.foto_barang', 'lampiran']);
     }
 }

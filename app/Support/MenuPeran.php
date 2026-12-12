@@ -50,6 +50,7 @@ final class MenuPeran
 
             ['grup' => 'Monitoring & Disposisi', 'label' => 'Monitoring penerimaan', 'route' => 'kasi-aset.monitoring-penerimaan', 'cocok' => ['kasi-aset.monitoring-penerimaan*']],
             ['grup' => 'Monitoring & Disposisi', 'label' => 'Disposisi pengajuan', 'route' => 'kasi-aset.disposisi', 'cocok' => ['kasi-aset.disposisi*']],
+            ['grup' => 'Monitoring & Disposisi', 'label' => 'Evaluasi vendor', 'route' => 'kasi-aset.evaluasi-vendor', 'cocok' => ['kasi-aset.evaluasi-vendor*']],
 
             ['grup' => 'Eksekusi & Siklus Aset', 'label' => 'Penerimaan aset', 'route' => 'penerimaan.index', 'cocok' => ['penerimaan.*']],
             ['grup' => 'Eksekusi & Siklus Aset', 'label' => 'Mutasi aset', 'route' => 'mutasi.index', 'cocok' => ['mutasi.*']],
@@ -88,12 +89,14 @@ final class MenuPeran
             ['grup' => 'Pengajuan', 'label' => 'Pengajuan perbaikan', 'route' => 'pemohon.perbaikan', 'cocok' => ['pemohon.perbaikan', 'pemohon.perbaikan.*']],
             ['grup' => 'Pengajuan', 'label' => 'Pengajuan mutasi', 'route' => 'pemohon.mutasi', 'cocok' => ['pemohon.mutasi', 'pemohon.mutasi.*', 'pemohon.pengajuan.mutasi.*']],
             ['grup' => 'Pengajuan', 'label' => 'Pengajuan pengembalian', 'route' => 'pemohon.penghapusan', 'cocok' => ['pemohon.penghapusan', 'pemohon.penghapusan.*', 'pemohon.pengajuan.penghapusan.*']],
+            ['grup' => 'Pengajuan', 'label' => 'Feedback pengadaan', 'route' => 'feedback-pengadaan.index', 'cocok' => ['feedback-pengadaan.*']],
         ],
         'pegawai' => [
             ['label' => 'Dashboard', 'labelGanda' => 'Dashboard pribadi', 'route' => 'pegawai.dashboard', 'cocok' => ['pegawai.dashboard']],
             ['label' => 'Aset tanggung jawab pribadi', 'route' => 'pegawai.aset', 'cocok' => ['pegawai.aset', 'pegawai.aset.*']],
             ['label' => 'Usulan aset ke unit', 'route' => 'pegawai.usulan', 'cocok' => ['pegawai.usulan', 'pegawai.usulan.pengadaan.*', 'pegawai.usulan.perbaikan.*'], 'sembunyikanJikaPeran' => ['pemohon']],
             ['label' => 'Riwayat pengajuan saya', 'route' => 'pegawai.riwayat-pengajuan', 'cocok' => ['pegawai.riwayat-pengajuan', 'pegawai.riwayat-pengajuan.*'], 'sembunyikanJikaPeran' => ['pemohon']],
+            ['label' => 'Feedback pengadaan', 'route' => 'feedback-pengadaan.index', 'cocok' => ['feedback-pengadaan.*'], 'sembunyikanJikaPeran' => ['pemohon']],
         ],
         'teknisi' => [
             ['label' => 'Dashboard', 'route' => 'teknisi.dashboard', 'cocok' => ['teknisi.dashboard']],

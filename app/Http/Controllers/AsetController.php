@@ -36,6 +36,7 @@ class AsetController extends Controller
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'string', 'regex:/^(\d+|belum_ditempatkan)$/'],
             'pj' => ['nullable', 'string', 'regex:/^(\d+|sudah_ada|belum_ada)$/'],
+            'tahun' => ['nullable', 'integer', 'min:1990', 'max:2100'],
         ]);
 
         $aset = $this->bangunQueryFilter($filter)
@@ -66,6 +67,7 @@ class AsetController extends Controller
                 'status_label' => self::labelStatus($item->status_aset),
                 'harga_perolehan' => (float) ($item->harga_perolehan ?? 0),
                 'harga_perolehan_label' => self::formatRupiah((float) ($item->harga_perolehan ?? 0)),
+                'tahun_perolehan' => $item->tahun_perolehan,
             ]);
 
         return Inertia::render('Aset/Index', [
@@ -78,7 +80,15 @@ class AsetController extends Controller
                 'kondisi' => $filter['kondisi'] ?? '',
                 'lokasi' => isset($filter['lokasi']) ? (string) $filter['lokasi'] : '',
                 'pj' => isset($filter['pj']) ? (string) $filter['pj'] : '',
+                'tahun' => isset($filter['tahun']) ? (string) $filter['tahun'] : '',
             ],
+            'opsiTahun' => Aset::query()
+                ->whereNotNull('tahun_perolehan')
+                ->distinct()
+                ->orderByDesc('tahun_perolehan')
+                ->pluck('tahun_perolehan')
+                ->map(fn ($t) => (int) $t)
+                ->values(),
             'opsiKategori' => KategoriAset::query()
                 ->withCount(['aset', 'itemPengadaan'])
                 ->orderBy('kode_kategori')
@@ -101,6 +111,7 @@ class AsetController extends Controller
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'string', 'regex:/^(\d+|belum_ditempatkan)$/'],
             'pj' => ['nullable', 'string', 'regex:/^(\d+|sudah_ada|belum_ada)$/'],
+            'tahun' => ['nullable', 'integer', 'min:1990', 'max:2100'],
         ]);
 
         $user = $request->user();
@@ -156,6 +167,7 @@ class AsetController extends Controller
             })
             ->when($filter['kategori'] ?? null, fn (Builder $query, $kategori) => $query->where('id_kategori', (int) $kategori))
             ->when($filter['kondisi'] ?? null, fn (Builder $query, string $kondisi) => $query->where('kondisi', $kondisi))
+            ->when($filter['tahun'] ?? null, fn (Builder $query, $tahun) => $query->where('tahun_perolehan', (int) $tahun))
             ->when($filter['lokasi'] ?? null, function (Builder $query, $lokasi) {
                 $query->whereHas('penempatanAktif', fn (Builder $q) => $q->where('id_ruangan', (int) $lokasi));
             })
@@ -376,6 +388,7 @@ class AsetController extends Controller
             })
             ->when($filter['kategori'] ?? null, fn (Builder $query, $kategori) => $query->where('id_kategori', (int) $kategori))
             ->when($filter['kondisi'] ?? null, fn (Builder $query, string $kondisi) => $query->where('kondisi', $kondisi))
+            ->when($filter['tahun'] ?? null, fn (Builder $query, $tahun) => $query->where('tahun_perolehan', (int) $tahun))
             ->with([
                 'kategori:id_kategori,kode_kategori,nama_kategori',
                 'penempatanAktif.ruangan:id_ruangan,nomor_ruangan,nama_ruangan',
@@ -626,11 +639,10 @@ class AsetController extends Controller
 
     public function store(StoreAsetRequest $request): RedirectResponse
     {
+        $tahunPerolehan = (int) ($request->input('tahun_perolehan') ?: now()->year);
         $kodeAset = $request->filled('kode_aset')
             ? trim((string) $request->input('kode_aset'))
-            : $this->buatKodeOtomatis();
-
-        $tahunPerolehan = (int) ($request->input('tahun_perolehan') ?: now()->year);
+            : Aset::buatKodeAset((int) $request->input('id_kategori'), $tahunPerolehan);
         $tanggalPerolehan = trim((string) ($request->input('tanggal_perolehan') ?: now()->locale('id')->translatedFormat('j F Y')));
         $sumberDana = trim((string) ($request->input('sumber_dana') ?: "RKAT FTI {$tahunPerolehan}"));
         $nomorDokSumber = trim((string) ($request->input('nomor_dokumen_sumber') ?: "TER-{$tahunPerolehan}-0021"));
@@ -1112,6 +1124,7 @@ class AsetController extends Controller
             'kondisi' => ['nullable', 'in:baik,kurang_baik,rusak_berat'],
             'lokasi' => ['nullable', 'string', 'regex:/^(\d+|belum_ditempatkan)$/'],
             'pj' => ['nullable', 'string', 'regex:/^(\d+|sudah_ada|belum_ada)$/'],
+            'tahun' => ['nullable', 'integer', 'min:1990', 'max:2100'],
         ]);
 
         $baris = $this->bangunQueryFilter($filter)
@@ -1794,6 +1807,7 @@ class AsetController extends Controller
             ->when($filter['status'] ?? null, fn (Builder $query, string $status) => $query->where('status_aset', $status))
             ->when($filter['kategori'] ?? null, fn (Builder $query, $kategori) => $query->where('id_kategori', (int) $kategori))
             ->when($filter['kondisi'] ?? null, fn (Builder $query, string $kondisi) => $query->where('kondisi', $kondisi))
+            ->when($filter['tahun'] ?? null, fn (Builder $query, $tahun) => $query->where('tahun_perolehan', (int) $tahun))
             ->when($filter['lokasi'] ?? null, function (Builder $query, $lokasi) {
                 if ($lokasi === 'belum_ditempatkan') {
                     $query->whereDoesntHave('penempatanAktif');
@@ -1907,22 +1921,11 @@ class AsetController extends Controller
         ];
     }
 
-    private function buatKodeOtomatis(): string
+    private function buatKodeOtomatis(?int $idKategori = null, ?int $tahun = null): string
     {
-        $tahun = now()->year;
-        $prefix = "FTI-{$tahun}-";
+        $kategoriId = $idKategori ?? (int) (KategoriAset::query()->orderBy('kode_kategori')->value('id_kategori') ?: 0);
 
-        $terakhir = Aset::query()
-            ->where('kode_aset', 'like', "{$prefix}%")
-            ->orderByDesc('kode_aset')
-            ->value('kode_aset');
-
-        $urut = 1;
-        if ($terakhir && preg_match('/(\d+)$/', $terakhir, $cocok)) {
-            $urut = ((int) $cocok[1]) + 1;
-        }
-
-        return sprintf('FTI-%d-%04d', $tahun, $urut);
+        return Aset::buatKodeAset($kategoriId ?: null, $tahun ?? now()->year);
     }
 
     public static function labelKondisi(?string $kondisi): string

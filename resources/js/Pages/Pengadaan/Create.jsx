@@ -1,5 +1,4 @@
 import Modal from '@/Components/Modal';
-import ModalVendorBaru from '@/Components/ModalVendorBaru';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -37,15 +36,12 @@ function formatUkuranBerkas(bytes) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
 }
 
-export default function Create({ pemohon, kategoriAset = [], ruangan = [], daftarVendor = [] }) {
+export default function Create({ pemohon, kategoriAset = [], ruangan = [] }) {
     const berkasInputRef = useRef(null);
     const bannerErrorRef = useRef(null);
     const [aksiAktif, setAksiAktif] = useState(null);
     const [modalErrorBuka, setModalErrorBuka] = useState(false);
     const [daftarError, setDaftarError] = useState([]);
-    const [opsiVendor, setOpsiVendor] = useState(daftarVendor);
-    const [modalVendorBuka, setModalVendorBuka] = useState(false);
-    const [indeksItemVendor, setIndeksItemVendor] = useState(null);
 
     const { data, setData, post, processing, errors, transform } = useForm({
         aksi: 'diajukan',
@@ -56,26 +52,16 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
         items: [
             {
                 id_kategori: kategoriAset[0]?.id_kategori ? String(kategoriAset[0].id_kategori) : '',
-                id_vendor: '',
                 nama_barang: '',
                 spesifikasi: '',
+                foto_barang: null,
+                foto_preview: null,
                 jumlah: 1,
                 harga_satuan: '',
             },
         ],
         lampiran: [],
     });
-
-    const handleVendorBaruDibuat = (vendorBaru) => {
-        setOpsiVendor((prev) => {
-            const ada = prev.some((v) => String(v.id_vendor) === String(vendorBaru.id_vendor));
-            return ada ? prev : [...prev, vendorBaru].sort((a, b) => a.nama_vendor.localeCompare(b.nama_vendor));
-        });
-        if (indeksItemVendor !== null) {
-            perbaruiBarang(indeksItemVendor, 'id_vendor', String(vendorBaru.id_vendor));
-        }
-        setIndeksItemVendor(null);
-    };
 
     // Validasi kelengkapan data di sisi klien
     const validasiFormulirKlien = (dataForm, tipeAksi) => {
@@ -96,9 +82,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                 if (!it.id_kategori) {
                     listError.push(`Item #${no}: Kategori aset wajib dipilih.`);
                 }
-                if (!it.id_vendor) {
-                    listError.push(`Item #${no}: Vendor pemasok wajib dipilih (atau tambahkan vendor baru).`);
-                }
                 if (!it.nama_barang || !it.nama_barang.trim()) {
                     listError.push(`Item #${no}: Nama barang wajib diisi.`);
                 }
@@ -113,13 +96,16 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                 if (isNaN(harga) || harga <= 0 || it.harga_satuan === '') {
                     listError.push(`Item #${no}: Estimasi harga satuan wajib diisi berupa angka positif.`);
                 }
+                if (tipeAksi === 'diajukan' && !it.foto_barang) {
+                    listError.push(`Item #${no}: Foto barang wajib diunggah.`);
+                }
             });
         }
 
         if (tipeAksi === 'diajukan') {
             const jumlahLampiran = dataForm.lampiran && Array.isArray(dataForm.lampiran) ? dataForm.lampiran.length : 0;
             if (jumlahLampiran < 1) {
-                listError.push('Minimal satu berkas lampiran permohonan/RAB wajib diunggah sebelum mengirim pengajuan.');
+                listError.push('Surat Pengajuan wajib diunggah sebelum mengirim pengajuan.');
             }
         }
 
@@ -141,10 +127,41 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                 id_kategori: kategoriAset[0]?.id_kategori ? String(kategoriAset[0].id_kategori) : '',
                 nama_barang: '',
                 spesifikasi: '',
+                foto_barang: null,
+                foto_preview: null,
                 jumlah: 1,
                 harga_satuan: '',
             },
         ]);
+    };
+
+    // Pilih foto barang untuk baris item tertentu
+    const handlePilihFotoBarang = (indeks, e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const itemBaru = [...data.items];
+        if (itemBaru[indeks]?.foto_preview) {
+            URL.revokeObjectURL(itemBaru[indeks].foto_preview);
+        }
+        itemBaru[indeks] = {
+            ...itemBaru[indeks],
+            foto_barang: file,
+            foto_preview: URL.createObjectURL(file),
+        };
+        setData('items', itemBaru);
+    };
+
+    const hapusFotoBarang = (indeks) => {
+        const itemBaru = [...data.items];
+        if (itemBaru[indeks]?.foto_preview) {
+            URL.revokeObjectURL(itemBaru[indeks].foto_preview);
+        }
+        itemBaru[indeks] = {
+            ...itemBaru[indeks],
+            foto_barang: null,
+            foto_preview: null,
+        };
+        setData('items', itemBaru);
     };
 
     // Hapus baris barang
@@ -535,41 +552,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                                         </div>
 
                                         <Field
-                                            label="Vendor pemasok"
-                                            wajib
-                                            error={errors[`items.${index}.id_vendor`]}
-                                        >
-                                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                                <div className="flex-1">
-                                                    <SelectInput
-                                                        value={item.id_vendor || ''}
-                                                        onChange={(e) =>
-                                                            perbaruiBarang(index, 'id_vendor', e.target.value)
-                                                        }
-                                                        className="w-full"
-                                                    >
-                                                        <option value="">-- Pilih vendor pemasok --</option>
-                                                        {opsiVendor.map((v) => (
-                                                            <option key={v.id_vendor} value={v.id_vendor}>
-                                                                {v.nama_vendor}
-                                                            </option>
-                                                        ))}
-                                                    </SelectInput>
-                                                </div>
-                                                <SecondaryButton
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setIndeksItemVendor(index);
-                                                        setModalVendorBuka(true);
-                                                    }}
-                                                    className="shrink-0 whitespace-nowrap !py-2 text-xs"
-                                                >
-                                                    + Vendor Baru
-                                                </SecondaryButton>
-                                            </div>
-                                        </Field>
-
-                                        <Field
                                             label="Spesifikasi teknis"
                                             error={errors[`items.${index}.spesifikasi`]}
                                         >
@@ -626,6 +608,52 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                                                 </div>
                                             </Field>
                                         </div>
+
+                                        <Field
+                                            label="Foto barang (referensi / contoh produk)"
+                                            wajib
+                                            error={errors[`items.${index}.foto_barang`]}
+                                        >
+                                            <div className="flex flex-wrap items-center gap-3">
+                                                {item.foto_preview ? (
+                                                    <div className="relative inline-block">
+                                                        <img
+                                                            src={item.foto_preview}
+                                                            alt={`Foto ${item.nama_barang || 'barang'}`}
+                                                            className="h-20 w-20 rounded-lg border border-line object-cover"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => hapusFotoBarang(index)}
+                                                            className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-bahaya-600 text-[10px] font-bold text-white shadow hover:bg-bahaya-700"
+                                                            title="Hapus foto barang"
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </div>
+                                                ) : null}
+                                                <div>
+                                                    <input
+                                                        type="file"
+                                                        accept=".jpg,.jpeg,.png"
+                                                        id={`foto-barang-${index}`}
+                                                        onChange={(e) => handlePilihFotoBarang(index, e)}
+                                                        className="hidden"
+                                                    />
+                                                    <label
+                                                        htmlFor={`foto-barang-${index}`}
+                                                        className="inline-flex cursor-pointer items-center rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm transition hover:bg-surface"
+                                                    >
+                                                        {item.foto_barang ? 'Ganti foto barang' : '+ Unggah foto barang'}
+                                                    </label>
+                                                    <p className="mt-1 text-[11px] text-ink-500">
+                                                        {item.foto_barang
+                                                            ? `${item.foto_barang.name} (${formatUkuranBerkas(item.foto_barang.size)})`
+                                                            : 'Wajib JPG/JPEG/PNG, maks. 5 MB.'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </Field>
                                     </div>
                                 </div>
                             ))}
@@ -651,16 +679,17 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                         </IsiKartu>
                     </Card>
 
-                    {/* 3. Kartu Lampiran RAB dan Dokumen */}
+                    {/* 3. Kartu Surat Pengajuan */}
                     <Card
-                        judul="Lampiran RAB dan spesifikasi"
+                        judul="Surat Pengajuan *"
+                        deskripsi="Wajib mengunggah berkas Surat Pengajuan resmi sebelum mengirim pengajuan."
                     >
                         <IsiKartu className="space-y-4">
                             <input
                                 type="file"
                                 ref={berkasInputRef}
                                 multiple
-                                accept=".pdf,.jpg,.jpeg,.png"
+                                accept=".pdf,.doc,.docx"
                                 onChange={handlePilihBerkas}
                                 className="hidden"
                                 id="unggah-lampiran"
@@ -689,7 +718,7 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                                     atau seret berkas ke area ini
                                 </p>
                                 <p className="mt-1 text-xs text-ink-500">
-                                    Format didukung: PDF, JPG, JPEG, PNG • Maksimal 10 MB per berkas
+                                    Format didukung: PDF, DOC, DOCX • Maksimal 10 MB per berkas
                                 </p>
                             </label>
 
@@ -917,14 +946,6 @@ export default function Create({ pemohon, kategoriAset = [], ruangan = [], dafta
                     </div>
                 </div>
             </Modal>
-            <ModalVendorBaru
-                show={modalVendorBuka}
-                onClose={() => {
-                    setModalVendorBuka(false);
-                    setIndeksItemVendor(null);
-                }}
-                onCreated={handleVendorBaruDibuat}
-            />
         </AuthenticatedLayout>
     );
 }

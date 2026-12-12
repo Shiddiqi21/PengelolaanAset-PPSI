@@ -136,13 +136,14 @@ class PengajuanApprovalTest extends TestCase
     {
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $pengajuan = $this->buatPengajuan($pemohon, 'draft');
+        $pengajuan->itemPengadaan()->update(['foto_barang_path' => 'dokumen/pengadaan/foto/contoh.jpg']);
 
         Dokumen::query()->create([
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'id_pengunggah' => $pemohon->id_pengguna,
             'jenis_dokumen' => 'surat_pengajuan',
-            'nama_file' => 'surat_rab.pdf',
-            'path_file' => 'dokumen/pengadaan/surat_rab.pdf',
+            'nama_file' => 'surat_pengajuan.pdf',
+            'path_file' => 'dokumen/pengadaan/surat_pengajuan.pdf',
             'tanggal_unggah' => now(),
         ]);
 
@@ -202,6 +203,38 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
+    private function siapkanVendorDanTerimaKasi(Pengajuan $pengajuan, User $kasiAset): void
+    {
+        if ($pengajuan->jenis_pengajuan !== 'pengadaan') {
+            return;
+        }
+        $vendor = \App\Models\Vendor::query()->firstOrCreate(
+            ['nama_vendor' => 'CV Mitra Pengadaan Test'],
+            ['kontak' => '081234567890', 'alamat' => 'Padang']
+        );
+        $pengajuan->itemPengadaan()
+            ->where(function ($q) {
+                $q->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak');
+            })
+            ->update(['id_vendor' => $vendor->id_vendor]);
+
+        \App\Models\EvaluasiVendor::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'pengajuan_ids' => [$pengajuan->id_pengajuan],
+            'id_vendor_terpilih' => $vendor->id_vendor,
+            'id_kasi_aset' => $kasiAset->id_pengguna,
+            'kandidat_vendor' => [],
+            'harga_penawaran_terpilih' => 10000000,
+            'lama_garansi' => '1 Tahun',
+            'metode_pembayaran' => 'LS',
+            'estimasi_hari_pengiriman' => 7,
+            'alasan_pemilihan' => 'Mitra resmi pengadaan.',
+            'status_evaluasi' => 'selesai',
+            'tanggal_pemilihan' => now(),
+            'waktu_evaluasi_penerimaan' => now(),
+        ]);
+    }
+
     public function test_kasi_aset_can_dispose_confirmed_proposal_to_operator(): void
     {
         $kasiAset = $this->akun(PeranNama::KASI_ASET);
@@ -216,6 +249,8 @@ class PengajuanApprovalTest extends TestCase
                 ->where('modeKasiDisposisi', true)
                 ->has('daftarPemeriksaan.data', 1)
             );
+
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
 
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
@@ -246,6 +281,8 @@ class PengajuanApprovalTest extends TestCase
         $kasiAset = $this->akun(PeranNama::KASI_ASET);
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $pengajuan = $this->buatPengajuan($pemohon, 'diteruskan_kasi');
+
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
 
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
@@ -546,7 +583,7 @@ class PengajuanApprovalTest extends TestCase
                 'catatan' => 'Anggaran RKAT tersedia, diteruskan ke Kepala Kantor.',
             ])
             ->assertRedirect(route('pimpinan.persetujuan'))
-            ->assertSessionHas('status', 'Pengajuan diverifikasi diterima oleh Wakil Dekan II dan diteruskan ke Kepala Kantor.');
+            ->assertSessionHas('status', 'Pengajuan disetujui Wakil Dekan II dan didisposisikan ke Kepala Kantor untuk diteruskan ke Kasi Aset.');
 
         $this->assertDatabaseHas('pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -946,12 +983,13 @@ class PengajuanApprovalTest extends TestCase
                         'id_kategori' => $kategori->id_kategori,
                         'nama_barang' => 'Server GPU RTX 4090 Dual',
                         'spesifikasi' => '128GB RAM, 2TB NVMe',
+                        'foto_barang' => UploadedFile::fake()->create('server_gpu.jpg', 50, 'image/jpeg'),
                         'jumlah' => 2,
                         'harga_satuan' => 60000000,
                     ],
                 ],
                 'lampiran' => [
-                    UploadedFile::fake()->create('rab_final.pdf', 200, 'application/pdf'),
+                    UploadedFile::fake()->create('surat_pengajuan_final.pdf', 200, 'application/pdf'),
                 ],
             ])
             ->assertRedirect(route('pemohon.pengajuan.show', $pengajuan->id_pengajuan))
@@ -1097,6 +1135,8 @@ class PengajuanApprovalTest extends TestCase
             );
 
         // 5. Kasi Aset mendisposisikan ke Operator -> masuk antrean eksekusi Operator
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
+
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
                 'catatan' => 'Silakan dieksekusi oleh Operator.',
@@ -1198,6 +1238,7 @@ class PengajuanApprovalTest extends TestCase
             );
 
         // 2. Pegawai menyampaikan usulan pengadaan -> tersimpan sebagai draft (Ditampung Kepala Unit)
+        Storage::fake('public');
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.pengadaan.store'), [
                 'perihal' => 'Usulan Monitor Tambahan Ruang Dosen',
@@ -1207,9 +1248,13 @@ class PengajuanApprovalTest extends TestCase
                         'id_kategori' => $kategori->id_kategori,
                         'nama_barang' => 'Monitor IPS 27 Inch',
                         'spesifikasi' => 'Resolusi 2K QHD, HDMI',
+                        'foto_barang' => UploadedFile::fake()->create('monitor_ips.jpg', 50, 'image/jpeg'),
                         'jumlah' => 2,
                         'harga_satuan' => 3500000,
                     ],
+                ],
+                'lampiran' => [
+                    UploadedFile::fake()->create('surat_pengajuan_monitor.pdf', 150, 'application/pdf'),
                 ],
             ])
             ->assertRedirect(route('pegawai.riwayat-pengajuan'));
@@ -1246,8 +1291,8 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPengajuan.data.0.status_label', 'Tampungan Usulan Unit')
             );
 
-        // 4. Kepala Unit melengkapi lampiran berkas & mengajukan resmi ke tingkat Fakultas
-        Storage::fake('public');
+        // 4. Kepala Unit melengkapi lampiran berkas & mengajukan resmi ke tingkat Fakultas (mempertahankan foto barang dari Pegawai)
+        $fotoBarangPegawai = $usulan->itemPengadaan()->firstOrFail()->foto_barang_path;
         $this->actingAs($kepalaUnit)
             ->put(route('pemohon.pengajuan.update', $usulan->id_pengajuan), [
                 'aksi' => 'diajukan',
@@ -1259,6 +1304,7 @@ class PengajuanApprovalTest extends TestCase
                         'id_kategori' => $kategori->id_kategori,
                         'nama_barang' => 'Monitor IPS 27 Inch',
                         'spesifikasi' => 'Resolusi 2K QHD, HDMI',
+                        'foto_barang_lama' => $fotoBarangPegawai,
                         'jumlah' => 2,
                         'harga_satuan' => 3500000,
                     ],
@@ -1301,6 +1347,8 @@ class PengajuanApprovalTest extends TestCase
             ])
             ->assertRedirect(route('kepala-kantor.pengajuan'));
 
+        $this->siapkanVendorDanTerimaKasi($usulan, $kasiAset);
+
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $usulan->id_pengajuan), [
                 'catatan' => 'Didisposisikan ke Operator.',
@@ -1318,6 +1366,112 @@ class PengajuanApprovalTest extends TestCase
                 ->where('riwayatUsulan.0.id_pengajuan', $usulan->id_pengajuan)
                 ->where('riwayatUsulan.0.status', 'disetujui_pimpinan')
                 ->where('riwayatUsulan.0.status_label', 'Didisposisikan ke Operator')
+            );
+    }
+
+    public function test_wadek2_dapat_memilih_sebagian_item_pengadaan_lalu_diteruskan_kepala_kantor_ke_kasi(): void
+    {
+        $pemohon = $this->akun(PeranNama::PEMOHON);
+        $dekan = $this->akun(PeranNama::PIMPINAN_1);
+        $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
+        $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
+        $kasiAset = $this->akun(PeranNama::KASI_ASET);
+        $operator = $this->akun(PeranNama::OPERATOR);
+
+        $kategori = KategoriAset::query()->create([
+            'kode_kategori' => 'KOMP-WD2',
+            'nama_kategori' => 'Perangkat TI',
+            'masa_manfaat_tahun' => 4,
+        ]);
+
+        $pengajuan = Pengajuan::query()->create([
+            'id_pemohon' => $pemohon->id_pengguna,
+            'nomor_pengajuan' => 'PGD-2026-WD201',
+            'jenis_pengajuan' => 'pengadaan',
+            'tanggal_pengajuan' => now(),
+            'keterangan' => "Perihal: Pengadaan 2 Perangkat Lab\nAlasan & Manfaat: Kebutuhan praktikum.",
+            'status' => 'diajukan',
+        ]);
+
+        $item1 = ItemPengadaan::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'PC Workstation Lab',
+            'spesifikasi' => 'Core i7, RAM 32GB',
+            'foto_barang_path' => 'dokumen/pengadaan/foto/pc.jpg',
+            'jumlah' => 2,
+            'estimasi_anggaran' => 30000000,
+        ]);
+
+        $item2 = ItemPengadaan::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_kategori' => $kategori->id_kategori,
+            'nama_barang' => 'Drone Kamera',
+            'spesifikasi' => '4K Gimbal',
+            'foto_barang_path' => 'dokumen/pengadaan/foto/drone.jpg',
+            'jumlah' => 1,
+            'estimasi_anggaran' => 15000000,
+        ]);
+
+        // 1. Dekan mendisposisikan ke Wadek II
+        $this->actingAs($dekan)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Disposisi ke Wakil Dekan II untuk pemilihan prioritas.',
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'));
+
+        // 2. Wadek II tidak bisa menyetujui tanpa memilih minimal 1 item jika item_disetujui dikirim kosong
+        $this->actingAs($wadek2)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Coba tanpa item',
+                'item_disetujui' => [],
+            ])
+            ->assertSessionHasErrors('item_disetujui');
+
+        // 3. Wadek II hanya menyetujui item1 (PC Workstation), item2 (Drone) tidak dipilih -> disposisi ke Kepala Kantor
+        $this->actingAs($wadek2)
+            ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'setujui',
+                'catatan' => 'Hanya PC Workstation yang diprioritaskan tahun ini.',
+                'item_disetujui' => [$item1->id_item_pengadaan],
+            ])
+            ->assertRedirect(route('pimpinan.persetujuan'));
+
+        $this->assertEquals('disetujui_wadek2', $pengajuan->fresh()->status);
+        $this->assertEquals('disetujui', $item1->fresh()->status_persetujuan);
+        $this->assertEquals('ditolak', $item2->fresh()->status_persetujuan);
+
+        // 4. Kepala Kantor meneruskan ke Kasi Aset tanpa mengubah hasil pilihan Wadek II
+        $this->actingAs($kepalaKantor)
+            ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
+                'keputusan' => 'teruskan_kasi',
+                'catatan' => 'Diteruskan ke Kasi Aset untuk proses pembelian.',
+            ])
+            ->assertRedirect(route('kepala-kantor.pengajuan'));
+
+        $this->assertEquals('diteruskan_kasi', $pengajuan->fresh()->status);
+        $this->assertEquals('disetujui', $item1->fresh()->status_persetujuan);
+        $this->assertEquals('ditolak', $item2->fresh()->status_persetujuan);
+
+        // 5. Kasi Aset konfirmasi barang diterima -> Operator hanya melihat item1 di halaman penerimaan
+        $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
+
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
+                'catatan' => 'Barang PC Workstation telah diterima Kasi Aset.',
+            ])
+            ->assertRedirect(route('kasi-aset.disposisi'));
+
+        $this->actingAs($operator)
+            ->get(route('penerimaan.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Penerimaan/Index')
+                ->where('daftarPengajuan.0.id_pengajuan', $pengajuan->id_pengajuan)
+                ->has('daftarPengajuan.0.item_pengadaan', 1)
+                ->where('daftarPengajuan.0.item_pengadaan.0.id_item_pengadaan', $item1->id_item_pengadaan)
             );
     }
 }

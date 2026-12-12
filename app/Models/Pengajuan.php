@@ -92,4 +92,14 @@ class Pengajuan extends Model
     {
         return $this->hasMany(BeritaAcara::class, 'id_pengajuan', 'id_pengajuan');
     }
+
+    public function evaluasiVendor()
+    {
+        return $this->hasMany(EvaluasiVendor::class, 'id_pengajuan', 'id_pengajuan');
+    }
+
+    public function feedbackPengadaan()
+    {
+        return $this->hasMany(FeedbackPengadaan::class, 'id_pengajuan', 'id_pengajuan');
+    }
 }

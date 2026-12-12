@@ -30,13 +30,14 @@ const TAB_STATUS = [
     { nilai: 'dihapus', label: 'Dihapus' },
 ];
 
-export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, opsiPj = [] }) {
+export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, opsiPj = [], opsiTahun = [] }) {
     const [q, setQ] = useState(filter.q ?? '');
     const [status, setStatus] = useState(filter.status ?? '');
     const [kategori, setKategori] = useState(filter.kategori ?? '');
     const [kondisi, setKondisi] = useState(filter.kondisi ?? '');
     const [lokasi, setLokasi] = useState(filter.lokasi ?? '');
     const [pj, setPj] = useState(filter.pj ?? '');
+    const [tahun, setTahun] = useState(filter.tahun ?? '');
     const [modalImpor, setModalImpor] = useState(false);
     const [kategoriEdit, setKategoriEdit] = useState(null);
     const [targetHapusKategori, setTargetHapusKategori] = useState(null);
@@ -99,7 +100,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
         });
     };
 
-    const adaFilter = q !== '' || status !== '' || kategori !== '' || kondisi !== '' || lokasi !== '' || pj !== '';
+    const adaFilter = q !== '' || status !== '' || kategori !== '' || kondisi !== '' || lokasi !== '' || pj !== '' || tahun !== '';
 
     const terapkan = (nilaiBaru) => {
         const params = Object.fromEntries(
@@ -129,7 +130,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
         }
 
         timerCari.current = setTimeout(() => {
-            terapkan({ q: nilai, status, kategori, kondisi, lokasi, pj });
+            terapkan({ q: nilai, status, kategori, kondisi, lokasi, pj, tahun });
         }, 300);
     };
 
@@ -138,12 +139,12 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
         if (timerCari.current) {
             clearTimeout(timerCari.current);
         }
-        terapkan({ q, status, kategori, kondisi, lokasi, pj });
+        terapkan({ q, status, kategori, kondisi, lokasi, pj, tahun });
     };
 
     const pilihTabStatus = (nilaiStatus) => {
         setStatus(nilaiStatus);
-        terapkan({ q, status: nilaiStatus, kategori, kondisi, lokasi, pj });
+        terapkan({ q, status: nilaiStatus, kategori, kondisi, lokasi, pj, tahun });
     };
 
     const aturUlang = () => {
@@ -153,6 +154,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
         setKondisi('');
         setLokasi('');
         setPj('');
+        setTahun('');
         terapkan({});
     };
 
@@ -168,7 +170,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
     };
 
     const paramEkspor = Object.fromEntries(
-        Object.entries({ q, status, kategori, kondisi, lokasi, pj }).filter(([, v]) => v !== '')
+        Object.entries({ q, status, kategori, kondisi, lokasi, pj, tahun }).filter(([, v]) => v !== '')
     );
 
     const kolom = [
@@ -180,6 +182,12 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
         {
             kunci: 'nama_barang',
             judul: 'Nama aset',
+        },
+        {
+            kunci: 'tahun_perolehan',
+            judul: 'Tahun perolehan',
+            className: 'whitespace-nowrap text-center',
+            render: (b) => b.tahun_perolehan || '-',
         },
         {
             kunci: 'lokasi',
@@ -297,14 +305,14 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                         )}
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                         <SelectInput
                             id="filter-kategori"
                             value={kategori}
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setKategori(val);
-                                terapkan({ q, status, kategori: val, kondisi, lokasi, pj });
+                                terapkan({ q, status, kategori: val, kondisi, lokasi, pj, tahun });
                             }}
                             aria-label="Filter kategori"
                             className="w-full py-2.5 text-sm"
@@ -318,12 +326,31 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                         </SelectInput>
 
                         <SelectInput
+                            id="filter-tahun"
+                            value={tahun}
+                            onChange={(e) => {
+                                const val = e.target.value;
+                                setTahun(val);
+                                terapkan({ q, status, kategori, kondisi, lokasi, pj, tahun: val });
+                            }}
+                            aria-label="Filter tahun perolehan"
+                            className="w-full py-2.5 text-sm"
+                        >
+                            <option value="">Semua tahun perolehan</option>
+                            {opsiTahun.map((t) => (
+                                <option key={t} value={t}>
+                                    Tahun {t}
+                                </option>
+                            ))}
+                        </SelectInput>
+
+                        <SelectInput
                             id="filter-kondisi"
                             value={kondisi}
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setKondisi(val);
-                                terapkan({ q, status, kategori, kondisi: val, lokasi, pj });
+                                terapkan({ q, status, kategori, kondisi: val, lokasi, pj, tahun });
                             }}
                             aria-label="Filter kondisi"
                             className="w-full py-2.5 text-sm"
@@ -340,7 +367,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setLokasi(val);
-                                terapkan({ q, status, kategori, kondisi, lokasi: val, pj });
+                                terapkan({ q, status, kategori, kondisi, lokasi: val, pj, tahun });
                             }}
                             aria-label="Filter lokasi"
                             className="w-full py-2.5 text-sm"
@@ -360,7 +387,7 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                             onChange={(e) => {
                                 const val = e.target.value;
                                 setPj(val);
-                                terapkan({ q, status, kategori, kondisi, lokasi, pj: val });
+                                terapkan({ q, status, kategori, kondisi, lokasi, pj: val, tahun });
                             }}
                             aria-label="Filter penanggung jawab"
                             className="w-full py-2.5 text-sm"

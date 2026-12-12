@@ -25,6 +25,7 @@ class PenerimaanAset extends Model
         'nomor_nota',
         'catatan',
         'status_monitoring_kasi',
+        'is_draft',
         'catatan_monitoring_kasi',
         'id_kasi_pemeriksa',
         'waktu_monitoring_kasi',
@@ -35,6 +36,7 @@ class PenerimaanAset extends Model
         return [
             'tanggal_terima' => 'date',
             'waktu_monitoring_kasi' => 'datetime',
+            'is_draft' => 'boolean',
         ];
     }
 

@@ -22,6 +22,11 @@ class ItemPenerimaan extends Model
         'jumlah_diterima',
         'spesifikasi_diterima',
         'hasil_verifikasi',
+        'kesesuaian_jumlah',
+        'kesesuaian_spesifikasi',
+        'kondisi_fisik',
+        'status_fungsi',
+        'foto_barang_path',
         'catatan_kekurangan',
     ];
 
