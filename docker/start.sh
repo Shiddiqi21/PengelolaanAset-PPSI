@@ -27,11 +27,15 @@ php artisan storage:link
 # Run database migrations safely
 php artisan migrate --force
 
-# Auto-seed initial roles, accounts, units, and references ONLY on fresh empty DB
+# Auto-seed initial roles, accounts, units, and references on fresh DB
 PERAN_COUNT=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo \Illuminate\Support\Facades\DB::table('peran')->count();" 2>/dev/null || echo "0")
+USER_COUNT=$(php -r "require 'vendor/autoload.php'; \$app = require 'bootstrap/app.php'; \$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo \Illuminate\Support\Facades\DB::table('pengguna')->count();" 2>/dev/null || echo "0")
 if [ "$PERAN_COUNT" = "0" ]; then
     echo "[Railway Startup] Database kosong terdeteksi, menjalankan DatabaseSeeder awal..."
     php artisan db:seed --force
+elif [ "$USER_COUNT" -le "1" ]; then
+    echo "[Railway Startup] Melengkapi 12 akun awal untuk 8 peran FTI..."
+    php artisan db:seed --class=PeranDanAdminSeeder --force
 fi
 
 # Optimize Laravel caches for production

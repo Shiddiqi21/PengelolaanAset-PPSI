@@ -131,8 +131,9 @@ class PeranDanAdminSeeder extends Seeder
 
         $passwordAkun = 'password123';
 
-        // Di production akun contoh tidak dibuat. Hanya admin awal, dan hanya bila
-        // ADMIN_AWAL_PASSWORD diisi di .env. Setelah masuk, segera ganti kata sandinya.
+        // Di production wajib mengisi ADMIN_AWAL_PASSWORD di .env.
+        // Secara bawaan seluruh 12 akun 8 peran awal dibuat agar seluruh alur peran siap digunakan;
+        // set SEED_ONLY_ADMIN=true bila hanya ingin membuat akun operator awal saja.
         if (app()->environment('production')) {
             $passwordAkun = env('ADMIN_AWAL_PASSWORD');
 
@@ -142,7 +143,9 @@ class PeranDanAdminSeeder extends Seeder
                 return;
             }
 
-            $akun = [$akun[0]];
+            if (filter_var(env('SEED_ONLY_ADMIN', false), FILTER_VALIDATE_BOOL)) {
+                $akun = [$akun[0]];
+            }
         }
 
         foreach ($akun as [$username, $email, $nip, $nama, $peran, $unit, $subUnit, $peranTambahan]) {
