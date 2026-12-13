@@ -327,7 +327,7 @@ class BastController extends Controller
                             'id_aset' => $it->id_aset,
                             'kode_aset' => $it->aset?->kode_aset ?? '',
                             'nama_barang' => $it->aset?->nama_barang ?? 'Aset Mutasi',
-                            'spesifikasi' => $it->aset?->spesifikasi ?? '-',
+                            'spesifikasi' => self::bersihkanSpesifikasi($it->aset?->spesifikasi, $it->aset?->merek_tipe) ?: '-',
                             'nomor_seri' => $it->aset?->nomor_seri ?? '',
                             'tahun_pembuatan' => (string) ($it->aset?->tahun_perolehan ?? ''),
                             'tahun_perolehan' => (string) ($it->aset?->tahun_perolehan ?? ''),
@@ -447,7 +447,7 @@ class BastController extends Controller
                             'id_aset' => $it->id_aset,
                             'kode_aset' => $it->aset?->kode_aset ?? '',
                             'nama_barang' => $it->aset?->nama_barang ?? 'Aset',
-                            'spesifikasi' => $it->aset?->spesifikasi ?? '-',
+                            'spesifikasi' => self::bersihkanSpesifikasi($it->aset?->spesifikasi, $it->aset?->merek_tipe) ?: '-',
                             'nomor_seri' => $it->aset?->nomor_seri ?? '',
                             'tahun_pembuatan' => (string) ($it->aset?->tahun_perolehan ?? ''),
                             'tahun_perolehan' => (string) ($it->aset?->tahun_perolehan ?? ''),
@@ -652,7 +652,7 @@ class BastController extends Controller
                     'id_aset' => $item['id_aset'] ?? null,
                     'kode_aset' => $item['kode_aset'] ?? null,
                     'nama_barang' => $item['nama_barang'],
-                    'spesifikasi' => $item['spesifikasi'] ?? null,
+                    'spesifikasi' => self::bersihkanSpesifikasi($item['spesifikasi'] ?? null) ?: null,
                     'nomor_seri' => $item['nomor_seri'] ?? null,
                     'tahun_pembuatan' => $item['tahun_pembuatan'] ?? null,
                     'tahun_perolehan' => $item['tahun_perolehan'] ?? null,
@@ -795,7 +795,7 @@ class BastController extends Controller
                     'id_aset' => $item['id_aset'] ?? null,
                     'kode_aset' => $item['kode_aset'] ?? null,
                     'nama_barang' => $item['nama_barang'],
-                    'spesifikasi' => $item['spesifikasi'] ?? null,
+                    'spesifikasi' => self::bersihkanSpesifikasi($item['spesifikasi'] ?? null) ?: null,
                     'nomor_seri' => $item['nomor_seri'] ?? null,
                     'tahun_pembuatan' => $item['tahun_pembuatan'] ?? null,
                     'tahun_perolehan' => $item['tahun_perolehan'] ?? null,
@@ -999,5 +999,27 @@ class BastController extends Controller
         }
 
         return sprintf('BAST-%s-%04d', $tahun, $urutan);
+    }
+
+    public static function bersihkanSpesifikasi(?string $spesifikasi, ?string $merekTipe = null): string
+    {
+        $catatan = '';
+        $mentah = trim((string) ($spesifikasi ?? ''));
+
+        if ($mentah !== '' && $mentah !== '-') {
+            $decoded = json_decode($mentah, true);
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                $catatan = trim((string) ($decoded['catatan'] ?? ''));
+            } else {
+                $catatan = $mentah;
+            }
+        }
+
+        $merek = trim((string) ($merekTipe ?? ''));
+        if ($merek !== '' && $catatan !== '' && stripos($catatan, $merek) !== false) {
+            return $catatan;
+        }
+
+        return trim(implode(' - ', array_filter([$merek, $catatan])));
     }
 }
