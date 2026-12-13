@@ -133,6 +133,10 @@ class BastController extends Controller
                 $this->bastDocumentService->susunKeteranganRingkas($item)
             );
 
+            $item->items->each(function (BeritaAcaraItem $bi) {
+                $bi->spesifikasi = self::bersihkanSpesifikasi($bi->spesifikasi, $bi->aset?->merek_tipe);
+            });
+
             return $item;
         });
 
