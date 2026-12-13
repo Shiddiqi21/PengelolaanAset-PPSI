@@ -624,9 +624,21 @@ class AsetController extends Controller
             ->latest('id_penerimaan')
             ->first();
 
+        $opsi = $this->opsiForm();
+        $tahunSekarang = now()->year;
+        $kodeOtomatisPerKategori = [];
+        foreach ($opsi['kategori'] as $kat) {
+            $kodeOtomatisPerKategori[(string) $kat->id_kategori] = Aset::buatKodeAset((int) $kat->id_kategori, $tahunSekarang);
+        }
+        $kategoriPertamaId = $opsi['kategori']->first()?->id_kategori;
+        $kodeOtomatis = $kategoriPertamaId
+            ? ($kodeOtomatisPerKategori[(string) $kategoriPertamaId] ?? $this->buatKodeOtomatis((int) $kategoriPertamaId, $tahunSekarang))
+            : $this->buatKodeOtomatis(null, $tahunSekarang);
+
         return Inertia::render('Aset/Form', [
             'mode' => 'create',
-            'kodeOtomatis' => $this->buatKodeOtomatis(),
+            'kodeOtomatis' => $kodeOtomatis,
+            'kodeOtomatisPerKategori' => $kodeOtomatisPerKategori,
             'tanggalHariIni' => now()->locale('id')->translatedFormat('j F Y'),
             'referensiPenerimaan' => [
                 'nomor_penerimaan' => $penerimaanTerbaru?->nomor_nota ?? 'TER-2026-0021',
@@ -634,7 +646,7 @@ class AsetController extends Controller
                 'status_dokumen' => 'Menunggu verifikasi',
                 'pengajuan_asal' => $penerimaanTerbaru?->pengajuan?->nomor_pengajuan ?? 'PGD-2026-0080',
             ],
-            ...$this->opsiForm(),
+            ...$opsi,
         ]);
     }
 
