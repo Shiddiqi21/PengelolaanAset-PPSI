@@ -1245,6 +1245,48 @@ class PengajuanController extends Controller
     }
 
     /**
+     * Kasi Aset memilih Eksekusi Langsung untuk pengajuan perbaikan:
+     * mengeluarkan pengajuan dari antrean disposisi ('diteruskan_kasi' -> 'diproses')
+     * lalu mengarahkan ke halaman modul Perbaikan (/perbaikan).
+     */
+    public function eksekusiLangsungKasi(Request $request, Pengajuan $pengajuan): RedirectResponse
+    {
+        $user = $request->user();
+
+        DB::transaction(function () use ($pengajuan, $user) {
+            $locked = Pengajuan::query()
+                ->lockForUpdate()
+                ->findOrFail($pengajuan->id_pengajuan);
+
+            if ($locked->status !== 'diteruskan_kasi' || $locked->jenis_pengajuan !== 'perbaikan') {
+                abort(422, 'Pengajuan ini tidak dapat diproses melalui eksekusi langsung.');
+            }
+
+            $locked->update(['status' => 'diproses']);
+
+            RiwayatStatusPengajuan::query()->create([
+                'id_pengajuan' => $locked->id_pengajuan,
+                'id_pengguna' => $user->id_pengguna,
+                'status_baru' => 'diproses',
+                'catatan' => "Kasi Aset ({$user->nama_lengkap}) memilih eksekusi langsung pada pengajuan perbaikan {$locked->nomor_pengajuan}.",
+                'waktu' => now(),
+            ]);
+
+            ActivityLogger::record(
+                'eksekusi_langsung_kasi',
+                'pengajuan',
+                $locked->id_pengajuan,
+                "Kasi Aset ({$user->nama_lengkap}) memilih eksekusi langsung pada pengajuan {$locked->nomor_pengajuan}",
+                $user->id_pengguna
+            );
+        });
+
+        return redirect()
+            ->route('perbaikan.index')
+            ->with('status', "Pengajuan {$pengajuan->nomor_pengajuan} diambil untuk eksekusi langsung. Silakan tugaskan teknisi perbaikan.");
+    }
+
+    /**
      * Catat penerimaan barang per item oleh Kasi Aset (syarat: seluruh item pengajuan sudah punya vendor).
      */
     public function catatPenerimaanItemKasi(Request $request, ItemPengadaan $itemPengadaan): RedirectResponse

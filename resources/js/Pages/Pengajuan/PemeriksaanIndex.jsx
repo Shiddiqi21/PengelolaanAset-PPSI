@@ -95,6 +95,19 @@ export default function PemeriksaanIndex({
         keputusan: 'teruskan',
         catatan: '',
     });
+    const [sedangEksekusiLangsungId, setSedangEksekusiLangsungId] = useState(null);
+
+    const eksekusiLangsung = (pengajuan = targetPengajuan) => {
+        if (!pengajuan || sedangEksekusiLangsungId !== null) return;
+        setSedangEksekusiLangsungId(pengajuan.id_pengajuan);
+        router.post(
+            route('kasi-aset.disposisi.eksekusi-langsung', pengajuan.id_pengajuan),
+            {},
+            {
+                onFinish: () => setSedangEksekusiLangsungId(null),
+            }
+        );
+    };
 
     const terapkanFilter = (pencarian, filterJenis, tab, filterVendor = vendorFilter) => {
         router.get(
@@ -300,13 +313,13 @@ export default function PemeriksaanIndex({
         },
         {
             judul: 'Aksi',
-            className: 'text-right whitespace-nowrap',
+            className: 'text-center whitespace-nowrap',
             render: (b) => (
-                <div className="flex items-center justify-end gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                     {!modeKasiDisposisi && b.bisa_dieksekusi && b.url_eksekusi && (
                         <a
                             href={b.url_eksekusi}
-                            className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
+                            className="inline-flex h-8 items-center justify-center rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white transition hover:bg-brand-700"
                         >
                             Eksekusi →
                         </a>
@@ -316,7 +329,7 @@ export default function PemeriksaanIndex({
                             {!b.semua_item_bervendor ? (
                                 <a
                                     href={route('kasi-aset.evaluasi-vendor')}
-                                    className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
+                                    className="inline-flex h-8 items-center justify-center rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white transition hover:bg-brand-700"
                                 >
                                     Pilih Vendor
                                 </a>
@@ -325,7 +338,7 @@ export default function PemeriksaanIndex({
                                     type="button"
                                     onClick={() => bukaModalPemeriksaan(b)}
                                     title="Catat penerimaan barang dan teruskan ke Operator per item"
-                                    className="inline-flex items-center rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700"
+                                    className="inline-flex h-8 items-center justify-center rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white transition hover:bg-brand-700"
                                 >
                                     Catat Penerimaan
                                 </button>
@@ -333,22 +346,48 @@ export default function PemeriksaanIndex({
                             <button
                                 type="button"
                                 onClick={() => bukaModalPemeriksaan(b)}
-                                className="inline-flex items-center rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink-700 hover:bg-surface"
+                                className="inline-flex h-8 items-center justify-center rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink-700 transition hover:bg-surface"
                             >
                                 Detail
+                            </button>
+                        </>
+                    ) : modeKasiDisposisi && b.bisa_diperiksa ? (
+                        <>
+                            {b.url_eksekusi && (
+                                b.jenis_pengajuan === 'perbaikan' ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => eksekusiLangsung(b)}
+                                        disabled={sedangEksekusiLangsungId !== null}
+                                        className="inline-flex h-8 items-center justify-center rounded-lg border border-brand-600 bg-white px-3 text-xs font-semibold text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+                                    >
+                                        {sedangEksekusiLangsungId === b.id_pengajuan ? 'Memproses...' : 'Eksekusi Langsung'}
+                                    </button>
+                                ) : (
+                                    <a
+                                        href={b.url_eksekusi}
+                                        className="inline-flex h-8 items-center justify-center rounded-lg border border-brand-600 bg-white px-3 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                                    >
+                                        Eksekusi Langsung
+                                    </a>
+                                )
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => bukaModalPemeriksaan(b)}
+                                disabled={sedangEksekusiLangsungId !== null}
+                                className="inline-flex h-8 items-center justify-center rounded-lg bg-brand-600 px-3 text-xs font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50"
+                            >
+                                Disposisi ke Operator
                             </button>
                         </>
                     ) : (
                         <button
                             type="button"
                             onClick={() => bukaModalPemeriksaan(b)}
-                            className={`inline-flex items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                                b.bisa_diperiksa
-                                    ? 'bg-brand-50 text-brand-700 hover:bg-brand-100'
-                                    : 'border border-line bg-white text-ink-700 hover:bg-surface'
-                            }`}
+                            className="inline-flex h-8 items-center justify-center rounded-lg border border-line bg-white px-3 text-xs font-semibold text-ink-700 transition hover:bg-surface"
                         >
-                            {b.bisa_diperiksa ? 'Disposisi ke Operator' : 'Lihat detail'}
+                            Lihat detail
                         </button>
                     )}
                 </div>
@@ -1055,22 +1094,33 @@ export default function PemeriksaanIndex({
                                     <SecondaryButton
                                         type="button"
                                         onClick={tutupModal}
-                                        disabled={formPemeriksaan.processing}
+                                        disabled={formPemeriksaan.processing || sedangEksekusiLangsungId !== null}
                                     >
                                         Batal
                                     </SecondaryButton>
                                     {targetPengajuan.url_eksekusi && (
-                                        <a
-                                            href={targetPengajuan.url_eksekusi}
-                                            className="inline-flex items-center rounded-lg border border-brand-600 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50"
-                                        >
-                                            Eksekusi Langsung ↗
-                                        </a>
+                                        modeKasiDisposisi && targetPengajuan.jenis_pengajuan === 'perbaikan' ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => eksekusiLangsung(targetPengajuan)}
+                                                disabled={formPemeriksaan.processing || sedangEksekusiLangsungId !== null}
+                                                className="inline-flex items-center rounded-lg border border-brand-600 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 disabled:opacity-50"
+                                            >
+                                                {sedangEksekusiLangsungId === targetPengajuan.id_pengajuan ? 'Memproses...' : 'Eksekusi Langsung ↗'}
+                                            </button>
+                                        ) : (
+                                            <a
+                                                href={targetPengajuan.url_eksekusi}
+                                                className="inline-flex items-center rounded-lg border border-brand-600 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50"
+                                            >
+                                                Eksekusi Langsung ↗
+                                            </a>
+                                        )
                                     )}
                                     <PrimaryButton
                                         type="submit"
                                         form="form-keputusan-operator"
-                                        disabled={formPemeriksaan.processing}
+                                        disabled={formPemeriksaan.processing || sedangEksekusiLangsungId !== null}
                                     >
                                         Disposisikan ke Operator
                                     </PrimaryButton>

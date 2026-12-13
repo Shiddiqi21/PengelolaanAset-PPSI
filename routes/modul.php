@@ -56,6 +56,9 @@ Route::middleware('role:kasi-aset')->prefix('kasi-aset')->group(function () {
     Route::post('/evaluasi-vendor/pemilihan', [EvaluasiVendorController::class, 'storePemilihan'])->name('kasi-aset.evaluasi-vendor.pemilihan');
     Route::put('/evaluasi-vendor/{evaluasiVendor}/pemilihan', [EvaluasiVendorController::class, 'updatePemilihan'])->name('kasi-aset.evaluasi-vendor.pemilihan.update');
     Route::post('/evaluasi-vendor/{evaluasiVendor}/penerimaan', [EvaluasiVendorController::class, 'storePenerimaan'])->name('kasi-aset.evaluasi-vendor.penerimaan');
+    Route::post('/disposisi/{pengajuan}/eksekusi-langsung', [PengajuanController::class, 'eksekusiLangsungKasi'])
+        ->whereNumber('pengajuan')
+        ->name('kasi-aset.disposisi.eksekusi-langsung');
     Route::post('/disposisi/{pengajuan}', [PengajuanController::class, 'prosesDisposisiKasi'])->name('kasi-aset.disposisi.proses');
     Route::get('/monitoring-penerimaan', [PenerimaanController::class, 'monitoringKasi'])->name('kasi-aset.monitoring-penerimaan');
     Route::post('/monitoring-penerimaan/{penerimaan}', [PenerimaanController::class, 'verifikasiMonitoringKasi'])->name('kasi-aset.monitoring-penerimaan.verifikasi');

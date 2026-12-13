@@ -315,12 +315,13 @@ class PerbaikanController extends Controller
 
         // Filter tab
         if ($tab === 'antrean') {
-            // Sudah disetujui pimpinan / siap ditugaskan (termasuk sisa item pada pengajuan yang sedang diproses)
-            $query->where(function ($q) {
+            $statusSiapEksekusi = $this->statusPengajuanSiapEksekusi($isKasiAset);
+            // Sudah disetujui pimpinan / siap ditugaskan (termasuk item diteruskan_kasi bila diakses langsung Kasi Aset)
+            $query->where(function ($q) use ($statusSiapEksekusi) {
                 $q->where('status_perbaikan', 'disetujui')
-                    ->orWhere(function ($q2) {
+                    ->orWhere(function ($q2) use ($statusSiapEksekusi) {
                         $q2->where('status_perbaikan', 'menunggu')
-                            ->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', self::STATUS_PENGAJUAN_SIAP_EKSEKUSI));
+                            ->whereHas('pengajuan', fn ($qp) => $qp->whereIn('status', $statusSiapEksekusi));
                     });
             });
         } elseif ($tab === 'proses') {
@@ -400,7 +401,7 @@ class PerbaikanController extends Controller
                     'status_perbaikan' => $item->status_perbaikan,
                     'status_label' => $labelStatus,
                     'status_nada' => $nadaStatus,
-                    'bisa_ditugaskan' => $this->itemBisaDitugaskan($item),
+                    'bisa_ditugaskan' => $this->itemBisaDitugaskan($item, $isKasiAset),
                     'bisa_tindak_lanjut_kasi' => $isKasiAset && in_array($item->status_perbaikan, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true),
                     'bisa_ditindaklanjuti' => $isKasiAset && in_array($item->status_perbaikan, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true),
                     'hasil_pemeriksaan' => $item->hasil_pemeriksaan,
@@ -465,8 +466,9 @@ class PerbaikanController extends Controller
     public function tugaskanTeknisi(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
         $itemPerbaikan->loadMissing('pengajuan');
+        $isKasiAset = $request->user()?->hasRole('kasi-aset') ?? false;
 
-        if (! $this->itemBisaDitugaskan($itemPerbaikan)) {
+        if (! $this->itemBisaDitugaskan($itemPerbaikan, $isKasiAset)) {
             abort(422, 'Item perbaikan belum berstatus disetujui untuk ditugaskan.');
         }
 
@@ -654,14 +656,26 @@ class PerbaikanController extends Controller
     }
 
     /**
+     * Daftar status pengajuan yang dapat langsung ditugaskan pada modul Perbaikan.
+     *
+     * @return list<string>
+     */
+    private function statusPengajuanSiapEksekusi(bool $isKasiAset = false): array
+    {
+        return $isKasiAset
+            ? ['diteruskan_kasi', ...self::STATUS_PENGAJUAN_SIAP_EKSEKUSI]
+            : self::STATUS_PENGAJUAN_SIAP_EKSEKUSI;
+    }
+
+    /**
      * Tentukan apakah item perbaikan sudah memenuhi syarat untuk ditugaskan.
      */
-    private function itemBisaDitugaskan(ItemPerbaikan $item): bool
+    private function itemBisaDitugaskan(ItemPerbaikan $item, bool $isKasiAset = false): bool
     {
         return $item->status_perbaikan === 'disetujui'
             || (
                 $item->status_perbaikan === 'menunggu'
-                && in_array($item->pengajuan?->status, self::STATUS_PENGAJUAN_SIAP_EKSEKUSI, true)
+                && in_array($item->pengajuan?->status, $this->statusPengajuanSiapEksekusi($isKasiAset), true)
             );
     }
 }
