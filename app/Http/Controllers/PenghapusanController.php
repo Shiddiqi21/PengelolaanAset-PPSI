@@ -41,10 +41,15 @@ class PenghapusanController extends Controller
     {
         $user = $request->user()->load(['unit', 'subUnit']);
 
-        // Ambil daftar aset aktif unit pemohon
+        // Ambil daftar aset aktif unit pemohon yang tidak bentrok transaksi aktif (non-draft)
+        $asetIdsBentrok = array_values(array_unique(array_merge(
+            \App\Support\AsetGuard::asetIdsPerbaikanAktif(),
+            \App\Support\AsetGuard::asetIdsMutasiAktif(),
+            \App\Support\AsetGuard::asetIdsPenghapusanAktif()
+        )));
+
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
-            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with([
                 'kategori',
@@ -52,23 +57,16 @@ class PenghapusanController extends Controller
                 'penempatanAktif.penanggungJawab',
             ]);
 
+        if (! empty($asetIdsBentrok)) {
+            $queryAset->whereNotIn('id_aset', $asetIdsBentrok);
+        }
+
         if (! empty($user->id_unit)) {
             $queryAset->whereHas('penempatan', function ($q) use ($user) {
                 $q->whereNull('tanggal_selesai')
                     ->whereHas('ruangan', fn ($qr) => $qr->where('id_unit', $user->id_unit));
             });
         }
-
-        // Kecualikan aset yang sedang berada dalam pengajuan mutasi/pengembalian/penghapusan aktif lain
-        $queryAset->whereDoesntHave('mutasi', function ($q) {
-            $q->whereHas('pengajuan', function ($qp) {
-                $qp->whereNotIn('status', ['selesai', 'ditolak']);
-            });
-        })->whereDoesntHave('penghapusan', function ($q) {
-            $q->whereHas('pengajuan', function ($qp) {
-                $qp->whereNotIn('status', ['selesai', 'ditolak']);
-            });
-        });
 
         $daftarAset = $queryAset->orderBy('nama_barang')->get()->map(function (Aset $aset) {
             $penempatan = $aset->penempatanAktif;
@@ -611,11 +609,20 @@ class PenghapusanController extends Controller
             abort(422, 'Pengajuan ini bukan pengajuan pengembalian / penghapusan aset.');
         }
 
-        if (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'], true)) {
-            abort(422, 'Pengajuan pengembalian aset belum didisposisikan atau sudah selesai diproses.');
+        $statusDiizinkan = $user->isKasiAset()
+            ? ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses']
+            : ['disetujui_pimpinan', 'diproses'];
+
+        if (! in_array($pengajuan->status, $statusDiizinkan, true)) {
+            abort(422, 'Pengajuan pengembalian aset belum didisposisikan oleh Kasi Aset atau sudah selesai diproses.');
         }
 
-        DB::transaction(function () use ($request, $user, $pengajuan) {
+        DB::transaction(function () use ($request, $user, $pengajuan, $statusDiizinkan) {
+            $pengajuanLocked = Pengajuan::query()->with(['itemPenghapusan.aset'])->lockForUpdate()->findOrFail($pengajuan->id_pengajuan);
+            if (! in_array($pengajuanLocked->status, $statusDiizinkan, true)) {
+                abort(422, 'Pengajuan pengembalian aset sudah selesai diproses atau tidak siap dieksekusi.');
+            }
+            $pengajuan = $pengajuanLocked;
             $tanggalPenghapusan = Carbon::parse($request->tanggal_penghapusan);
 
             $catatanPenilaiParts = [];
@@ -639,8 +646,6 @@ class PenghapusanController extends Controller
                     $itemsById[(int) $row['id_item_penghapusan']] = $row;
                 }
             }
-
-            $pengajuan->load(['itemPenghapusan.aset']);
 
             $rekapJalur = [];
             $totalHargaLelang = 0.0;

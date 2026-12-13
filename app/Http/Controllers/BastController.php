@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -578,12 +579,31 @@ class BastController extends Controller
                 ? trim((string) $request->nomor_bast)
                 : $this->generateNomorBast($tahun);
 
-            $idPengajuan = $request->filled('id_pengajuan') ? $request->id_pengajuan : null;
-            $idPenerimaan = $request->filled('id_penerimaan') ? $request->id_penerimaan : null;
+            $idPengajuan = $request->filled('id_pengajuan') ? (int) $request->id_pengajuan : null;
+            $idPenerimaan = $request->filled('id_penerimaan') ? (int) $request->id_penerimaan : null;
 
-            if (in_array($request->jenis_bast, ['penerimaan', 'hibah'], true) && $idPenerimaan && empty($idPengajuan)) {
-                $penerimaan = PenerimaanAset::find($idPenerimaan);
-                $idPengajuan = $penerimaan?->id_pengajuan;
+            if (in_array($request->jenis_bast, ['penerimaan', 'hibah'], true) && $idPenerimaan) {
+                if (BeritaAcara::query()->where('id_penerimaan', $idPenerimaan)->exists()) {
+                    throw ValidationException::withMessages([
+                        'id_penerimaan' => 'BAST untuk transaksi penerimaan ini sudah pernah dibuat.',
+                    ]);
+                }
+                if (empty($idPengajuan)) {
+                    $penerimaan = PenerimaanAset::find($idPenerimaan);
+                    $idPengajuan = $penerimaan?->id_pengajuan;
+                }
+            } elseif (in_array($request->jenis_bast, ['mutasi', 'pengembalian', 'penghapusan'], true) && $idPengajuan) {
+                $pengajuanSumber = Pengajuan::find($idPengajuan);
+                if (! $pengajuanSumber || $pengajuanSumber->status !== 'selesai') {
+                    throw ValidationException::withMessages([
+                        'id_pengajuan' => 'BAST hanya dapat dibuat setelah pengajuan mutasi/penghapusan selesai dieksekusi oleh Operator.',
+                    ]);
+                }
+                if (BeritaAcara::query()->where('id_pengajuan', $idPengajuan)->where('jenis_bast', $request->jenis_bast)->exists()) {
+                    throw ValidationException::withMessages([
+                        'id_pengajuan' => 'BAST untuk pengajuan ini sudah pernah dibuat.',
+                    ]);
+                }
             }
 
             $formatTemplate = $request->input('format_template')
@@ -819,6 +839,12 @@ class BastController extends Controller
         $idBast = $beritaAcara->id_bast;
 
         DB::transaction(function () use ($user, $beritaAcara, $nomorBast, $idBast) {
+            // Rollback penempatan otomatis yang dibuat bersama draf BAST ini bila draf dibatalkan
+            PenempatanAset::query()
+                ->whereNull('tanggal_selesai')
+                ->where('keterangan', "Penempatan otomatis setelah BAST {$nomorBast}")
+                ->delete();
+
             $beritaAcara->items()->delete();
             $beritaAcara->delete();
 
@@ -862,17 +888,28 @@ class BastController extends Controller
      */
     public function arsipkan(ArsipkanBastRequest $request, BeritaAcara $beritaAcara): RedirectResponse
     {
+        if ($beritaAcara->status !== 'draft') {
+            return redirect()
+                ->route('bast.index')
+                ->with('error', "BAST {$beritaAcara->nomor_bast} sudah diarsipkan permanen dan tidak dapat ditimpa ulang.");
+        }
+
         $user = $request->user();
 
         DB::transaction(function () use ($request, $user, $beritaAcara) {
+            $lockedBast = BeritaAcara::query()->with('items')->lockForUpdate()->findOrFail($beritaAcara->id_bast);
+            if ($lockedBast->status !== 'draft') {
+                abort(422, "BAST {$lockedBast->nomor_bast} sudah diarsipkan permanen.");
+            }
+
             $file = $request->file('file_bast');
             $namaAsli = $file->getClientOriginalName();
             $namaSimpan = Str::uuid() . '.' . $file->getClientOriginalExtension();
-            $path = $file->storeAs("dokumen/bast/{$beritaAcara->id_bast}", $namaSimpan, 'public');
+            $path = $file->storeAs("dokumen/bast/{$lockedBast->id_bast}", $namaSimpan, 'public');
 
             $dokumen = Dokumen::create([
-                'id_pengajuan' => $beritaAcara->id_pengajuan,
-                'id_aset' => $beritaAcara->items->first()?->id_aset,
+                'id_pengajuan' => $lockedBast->id_pengajuan,
+                'id_aset' => $lockedBast->items->first()?->id_aset,
                 'id_pengunggah' => $user->id_pengguna,
                 'jenis_dokumen' => 'bast',
                 'nama_file' => $namaAsli,
@@ -880,22 +917,22 @@ class BastController extends Controller
                 'tanggal_unggah' => now(),
             ]);
 
-            $beritaAcara->id_dokumen = $dokumen->id_dokumen;
-            $keteranganLama = $beritaAcara->keterangan;
+            $lockedBast->id_dokumen = $dokumen->id_dokumen;
+            $keteranganLama = $lockedBast->keterangan;
             $catatanTambahan = $request->catatan_arsip ? " [Arsip: {$request->catatan_arsip}]" : '';
 
-            $beritaAcara->forceFill([
+            $lockedBast->forceFill([
                 'status' => 'selesai',
                 'keterangan' => trim($keteranganLama . $catatanTambahan),
             ]);
 
-            $beritaAcara->save();
+            $lockedBast->save();
 
             ActivityLogger::record(
                 'arsipkan_bast',
                 'berita_acara',
-                $beritaAcara->id_bast,
-                "Mengunggah berkas scan BAST bertanda tangan {$beritaAcara->nomor_bast} dan memfinalisasi arsip",
+                $lockedBast->id_bast,
+                "Mengunggah berkas scan BAST bertanda tangan {$lockedBast->nomor_bast} dan memfinalisasi arsip",
                 $user->id_pengguna
             );
         });

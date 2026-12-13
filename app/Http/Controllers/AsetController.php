@@ -15,6 +15,7 @@ use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\ExcelXlsxExporter;
+use App\Support\AsetGuard;
 use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -954,6 +955,37 @@ class AsetController extends Controller
 
     public function update(UpdateAsetRequest $request, Aset $aset): RedirectResponse
     {
+        $statusBaru = (string) ($request->input('status_aset') ?: $aset->status_aset);
+        $alasanAktif = AsetGuard::alasanTransaksiAktif($aset->id_aset, null, true);
+
+        // Cegah bypass persetujuan Penghapusan melalui edit manual Master Aset
+        if (
+            in_array($statusBaru, ['dihapus', 'dilelang'], true)
+            && ! in_array($aset->status_aset, ['dihapus', 'dilelang'], true)
+        ) {
+            return back()->withErrors([
+                'status_aset' => 'Perubahan status aset menjadi Dihapus atau Dilelang wajib melalui alur persetujuan modul Penghapusan / Pengembalian Aset.',
+            ])->withInput();
+        }
+
+        // Cegah perubahan status atau pemindahan ruangan manual saat aset sedang dalam transaksi aktif
+        if ($alasanAktif !== null && ! $request->boolean('dari_rekonsiliasi')) {
+            if ($statusBaru !== $aset->status_aset) {
+                return back()->withErrors([
+                    'status_aset' => "Status aset tidak dapat diubah manual karena aset {$alasanAktif}.",
+                ])->withInput();
+            }
+
+            if ($request->filled('id_ruangan')) {
+                $aktifCek = $aset->penempatanAktif()->first();
+                if ($aktifCek && (int) $aktifCek->id_ruangan !== (int) $request->input('id_ruangan')) {
+                    return back()->withErrors([
+                        'id_ruangan' => "Ruangan aset tidak dapat dipindahkan manual karena aset {$alasanAktif}.",
+                    ])->withInput();
+                }
+            }
+        }
+
         $metaLama = $aset->metaPerolehan();
         $kondisiLama = $aset->kondisi;
         $kondisiBaru = $request->string('kondisi')->toString();
@@ -1082,6 +1114,15 @@ class AsetController extends Controller
 
     public function destroy(Aset $aset): RedirectResponse
     {
+        $alasanAktif = AsetGuard::alasanTransaksiAktif($aset->id_aset, null, true);
+        if ($alasanAktif !== null) {
+            return redirect()
+                ->route('aset.index')
+                ->withErrors([
+                    'aset' => "Aset {$aset->kode_aset} tidak dapat dihapus karena {$alasanAktif}. Selesaikan atau batalkan proses tersebut terlebih dahulu.",
+                ]);
+        }
+
         $punyaRiwayatTransaksi = $aset->perbaikan()->exists()
             || $aset->pemeliharaan()->exists()
             || $aset->mutasi()->exists()
@@ -1448,6 +1489,15 @@ class AsetController extends Controller
                 ];
 
                 if ($asetAda) {
+                    $adaTransaksiAktif = AsetGuard::alasanTransaksiAktif($asetAda->id_aset, null, true) !== null;
+                    if ($adaTransaksiAktif) {
+                        unset($dataSimpan['status_aset']);
+                    } elseif (
+                        in_array($dataSimpan['status_aset'], ['dihapus', 'dilelang'], true)
+                        && ! in_array($asetAda->status_aset, ['dihapus', 'dilelang'], true)
+                    ) {
+                        $dataSimpan['status_aset'] = $asetAda->status_aset;
+                    }
                     $asetAda->update($dataSimpan);
                     $aset = $asetAda;
                     $jumlahDiperbarui++;
@@ -1456,7 +1506,8 @@ class AsetController extends Controller
                     $jumlahBaru++;
                 }
 
-                if ($namaLokasi !== '' && $namaLokasi !== 'belum ditempatkan' && isset($ruanganMap[$namaLokasi]) && $defaultPj) {
+                $bolehUbahLokasi = ! $asetAda || AsetGuard::alasanTransaksiAktif($aset->id_aset, null, true) === null;
+                if ($bolehUbahLokasi && $namaLokasi !== '' && $namaLokasi !== 'belum ditempatkan' && isset($ruanganMap[$namaLokasi]) && $defaultPj) {
                     $ruangan = $ruanganMap[$namaLokasi];
                     $aktif = $aset->penempatanAktif()->first();
 

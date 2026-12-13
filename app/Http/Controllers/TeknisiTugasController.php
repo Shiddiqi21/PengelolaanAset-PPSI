@@ -693,6 +693,27 @@ class TeknisiTugasController extends Controller
             'catatan_kasi.required' => 'Catatan tindak lanjut Kasi Aset wajib diisi.',
         ]);
 
+        $keputusan = $validated['keputusan'];
+
+        if (in_array($keputusan, ['lanjutkan_teknisi', 'selesai'], true)) {
+            if (
+                $itemPerbaikan->jenis_tindak_lanjut === StatusPekerjaanTeknisi::TINDAK_BUTUH_VENDOR
+                && empty($itemPerbaikan->id_vendor)
+            ) {
+                return back()->withErrors([
+                    'keputusan' => 'Vendor perbaikan belum ditetapkan. Silakan tetapkan vendor melalui Evaluasi Vendor terlebih dahulu sebelum melanjutkan atau menyelesaikan pekerjaan.',
+                ]);
+            }
+
+            if ($itemPerbaikan->kebutuhanBarang()
+                ->whereIn('status_pengadaan', \App\Models\KebutuhanBarangPerbaikan::STATUS_MENGHALANGI_SELESAI)
+                ->exists()) {
+                return back()->withErrors([
+                    'keputusan' => 'Masih terdapat pengajuan kebutuhan barang tambahan yang belum selesai diproses. Selesaikan kebutuhan barang tersebut terlebih dahulu.',
+                ]);
+            }
+        }
+
         $user = $request->user();
 
         DB::transaction(function () use ($itemPerbaikan, $validated, $user) {
@@ -799,6 +820,27 @@ class TeknisiTugasController extends Controller
             'keputusan.in' => 'Keputusan tindak lanjut tidak valid.',
             'catatan_kasi.required' => 'Catatan tindak lanjut Kasi Aset wajib diisi.',
         ]);
+
+        $keputusan = $validated['keputusan'];
+
+        if (in_array($keputusan, ['lanjutkan_teknisi', 'selesai'], true)) {
+            if (
+                $pemeliharaan->jenis_tindak_lanjut === StatusPekerjaanTeknisi::TINDAK_BUTUH_VENDOR
+                && empty($pemeliharaan->id_vendor)
+            ) {
+                return back()->withErrors([
+                    'keputusan' => 'Vendor pemeliharaan belum ditetapkan. Silakan tetapkan vendor melalui Evaluasi Vendor terlebih dahulu sebelum melanjutkan atau menyelesaikan pekerjaan.',
+                ]);
+            }
+
+            if ($pemeliharaan->kebutuhanBarang()
+                ->whereIn('status_pengadaan', \App\Models\KebutuhanBarangPerbaikan::STATUS_MENGHALANGI_SELESAI)
+                ->exists()) {
+                return back()->withErrors([
+                    'keputusan' => 'Masih terdapat pengajuan kebutuhan barang tambahan yang belum selesai diproses. Selesaikan kebutuhan barang tersebut terlebih dahulu.',
+                ]);
+            }
+        }
 
         $user = $request->user();
 
@@ -1012,7 +1054,9 @@ class TeknisiTugasController extends Controller
             StatusPekerjaanTeknisi::TINDAK_KERJAKAN_SENDIRI => $isPerbaikan
                 ? StatusPekerjaanTeknisi::STATUS_DALAM_PERBAIKAN
                 : StatusPekerjaanTeknisi::STATUS_DALAM_PROSES,
-            'lanjutkan_vendor' => StatusPekerjaanTeknisi::STATUS_DALAM_PERBAIKAN,
+            'lanjutkan_vendor' => $isPerbaikan
+                ? StatusPekerjaanTeknisi::STATUS_DALAM_PERBAIKAN
+                : StatusPekerjaanTeknisi::STATUS_DALAM_PROSES,
             StatusPekerjaanTeknisi::TINDAK_BUTUH_VENDOR,
             StatusPekerjaanTeknisi::TINDAK_BUTUH_PENGADAAN => StatusPekerjaanTeknisi::STATUS_MENUNGGU_TINDAK_LANJUT_KASI,
             StatusPekerjaanTeknisi::TINDAK_TIDAK_DAPAT_DIPERBAIKI => StatusPekerjaanTeknisi::STATUS_MENUNGGU_KEPUTUSAN_KASI,

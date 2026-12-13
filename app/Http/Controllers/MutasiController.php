@@ -40,10 +40,15 @@ class MutasiController extends Controller
     {
         $user = $request->user()->load(['unit', 'subUnit']);
 
-        // Ambil daftar aset aktif yang memiliki penempatan aktif di unit pemohon
+        // Ambil daftar aset aktif yang memiliki penempatan aktif di unit pemohon dan tidak bentrok transaksi aktif (non-draft)
+        $asetIdsBentrok = array_values(array_unique(array_merge(
+            \App\Support\AsetGuard::asetIdsPerbaikanAktif(),
+            \App\Support\AsetGuard::asetIdsMutasiAktif(),
+            \App\Support\AsetGuard::asetIdsPenghapusanAktif()
+        )));
+
         $queryAset = Aset::query()
             ->where('status_aset', 'aktif')
-            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF))
             ->whereHas('penempatan', fn ($q) => $q->whereNull('tanggal_selesai'))
             ->with([
                 'kategori',
@@ -51,23 +56,16 @@ class MutasiController extends Controller
                 'penempatanAktif.penanggungJawab',
             ]);
 
+        if (! empty($asetIdsBentrok)) {
+            $queryAset->whereNotIn('id_aset', $asetIdsBentrok);
+        }
+
         if (! empty($user->id_unit)) {
             $queryAset->whereHas('penempatan', function ($q) use ($user) {
                 $q->whereNull('tanggal_selesai')
                     ->whereHas('ruangan', fn ($qr) => $qr->where('id_unit', $user->id_unit));
             });
         }
-
-        // Kecualikan aset yang sedang berada dalam pengajuan mutasi/penghapusan aktif lain
-        $queryAset->whereDoesntHave('mutasi', function ($q) {
-            $q->whereHas('pengajuan', function ($qp) {
-                $qp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-            });
-        })->whereDoesntHave('penghapusan', function ($q) {
-            $q->whereHas('pengajuan', function ($qp) {
-                $qp->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-            });
-        });
 
         $daftarAset = $queryAset->orderBy('nama_barang')->get()->map(function (Aset $aset) {
             $penempatan = $aset->penempatanAktif;
@@ -701,11 +699,27 @@ class MutasiController extends Controller
             abort(422, 'Pengajuan ini bukan pengajuan mutasi aset.');
         }
 
-        if (! in_array($pengajuan->status, ['diteruskan_kasi', 'disetujui_pimpinan'], true)) {
-            abort(422, 'Pengajuan mutasi belum didisposisikan atau sudah selesai diproses.');
+        $statusDiizinkan = $user->isKasiAset()
+            ? ['diteruskan_kasi', 'disetujui_pimpinan']
+            : ['disetujui_pimpinan'];
+
+        if (! in_array($pengajuan->status, $statusDiizinkan, true)) {
+            abort(422, 'Pengajuan mutasi belum didisposisikan oleh Kasi Aset atau sudah selesai diproses.');
         }
 
-        DB::transaction(function () use ($request, $user, $pengajuan) {
+        DB::transaction(function () use ($request, $user, $pengajuan, $statusDiizinkan) {
+            $pengajuanLocked = Pengajuan::query()->with(['itemMutasi.aset'])->lockForUpdate()->findOrFail($pengajuan->id_pengajuan);
+            if (! in_array($pengajuanLocked->status, $statusDiizinkan, true)) {
+                abort(422, 'Pengajuan mutasi sudah selesai diproses atau tidak siap dieksekusi.');
+            }
+
+            foreach ($pengajuanLocked->itemMutasi as $itemCek) {
+                if (! $itemCek->aset || $itemCek->aset->status_aset !== 'aktif') {
+                    abort(422, "Aset {$itemCek->aset?->kode_aset} tidak lagi berstatus aktif sehingga mutasi tidak dapat dieksekusi.");
+                }
+            }
+
+            $pengajuan = $pengajuanLocked;
             $tanggalEksekusi = $request->filled('tanggal_eksekusi')
                 ? Carbon::parse($request->tanggal_eksekusi)
                 : now();
@@ -714,8 +728,6 @@ class MutasiController extends Controller
             $nomorDisposisi = $request->input('nomor_disposisi');
 
             $itemsInput = collect($request->input('items', []))->keyBy('id_item_mutasi');
-
-            $pengajuan->load(['itemMutasi.aset']);
 
             foreach ($pengajuan->itemMutasi as $item) {
                 $override = $itemsInput->get($item->id_item_mutasi);

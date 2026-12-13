@@ -88,27 +88,11 @@ class StorePenghapusanRequest extends FormRequest
                     continue;
                 }
 
-                // 4. Cek bentrok pengajuan mutasi lain yang aktif
-                $sedangDimutasi = ItemMutasi::where('id_aset', $idAset)
-                    ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-                    })
-                    ->exists();
+                // 4. Cek bentrok pengajuan aktif (mutasi, penghapusan, atau perbaikan non-draft)
+                $alasanBentrok = \App\Support\AsetGuard::alasanTransaksiAktif((int) $idAset);
 
-                if ($sedangDimutasi) {
-                    $validator->errors()->add("items.{$idx}.id_aset", "Aset \"{$aset->nama_barang}\" ({$aset->kode_aset}) sedang berada dalam pengajuan mutasi yang masih aktif.");
-                    continue;
-                }
-
-                // 5. Cek bentrok pengajuan penghapusan lain yang aktif
-                $sedangDihapus = ItemPenghapusan::where('id_aset', $idAset)
-                    ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-                    })
-                    ->exists();
-
-                if ($sedangDihapus) {
-                    $validator->errors()->add("items.{$idx}.id_aset", "Aset \"{$aset->nama_barang}\" ({$aset->kode_aset}) sedang berada dalam pengajuan penghapusan lain yang masih aktif.");
+                if ($alasanBentrok !== null) {
+                    $validator->errors()->add("items.{$idx}.id_aset", "Aset \"{$aset->nama_barang}\" ({$aset->kode_aset}) {$alasanBentrok}.");
                     continue;
                 }
             }

@@ -11,6 +11,7 @@ use App\Models\RiwayatStatusPengajuan;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\ActivityLogger;
+use App\Support\AsetGuard;
 use App\Support\PeranNama;
 use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,6 @@ class PerbaikanController extends Controller
      * sehingga item perbaikannya siap ditugaskan (baik sebelum maupun saat sebagian item diproses).
      */
     private const STATUS_PENGAJUAN_SIAP_EKSEKUSI = [
-        'diteruskan_kasi',
         'disetujui_pimpinan',
         'diproses',
     ];
@@ -38,15 +38,22 @@ class PerbaikanController extends Controller
     {
         $user = $request->user();
 
-        // Ambil daftar aset aktif di unit pemohon yang belum memiliki tiket perbaikan aktif
+        // Ambil daftar aset aktif di unit pemohon yang tidak memiliki transaksi perbaikan/mutasi/penghapusan aktif (non-draft)
+        $asetIdsBentrok = array_values(array_unique(array_merge(
+            AsetGuard::asetIdsPerbaikanAktif(),
+            AsetGuard::asetIdsMutasiAktif(),
+            AsetGuard::asetIdsPenghapusanAktif()
+        )));
+
         $queryAset = Aset::query()
             ->with(['kategori:id_kategori,nama_kategori', 'penempatan' => function ($q) {
                 $q->whereNull('tanggal_selesai')->with('ruangan:id_ruangan,nama_ruangan,nomor_ruangan');
             }])
-            ->where('status_aset', 'aktif')
-            ->whereDoesntHave('perbaikan', function ($q) {
-                $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF);
-            });
+            ->where('status_aset', 'aktif');
+
+        if (! empty($asetIdsBentrok)) {
+            $queryAset->whereNotIn('id_aset', $asetIdsBentrok);
+        }
 
         if (! empty($user->id_unit)) {
             $queryAset->whereHas('penempatan', function ($q) use ($user) {
@@ -153,15 +160,12 @@ class PerbaikanController extends Controller
                 ]))->withInput();
             }
 
-            $masihAktif = ItemPerbaikan::query()
-                ->where('id_aset', $asetCek->id_aset)
-                ->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF)
-                ->exists();
+            $alasanBentrok = AsetGuard::alasanTransaksiAktif((int) $asetCek->id_aset);
 
-            if ($masihAktif) {
+            if ($alasanBentrok !== null) {
                 return back()->withErrors(array_filter([
-                    "items.{$idx}.id_aset" => "Aset '{$asetCek->nama_barang}' masih memiliki pengajuan atau proses perbaikan yang sedang berjalan.",
-                    'id_aset' => $idx === 0 ? "Aset '{$asetCek->nama_barang}' masih memiliki pengajuan atau proses perbaikan yang sedang berjalan." : null,
+                    "items.{$idx}.id_aset" => "Aset '{$asetCek->nama_barang}' {$alasanBentrok}.",
+                    'id_aset' => $idx === 0 ? "Aset '{$asetCek->nama_barang}' {$alasanBentrok}." : null,
                 ]))->withInput();
             }
 
@@ -549,6 +553,14 @@ class PerbaikanController extends Controller
             abort(422, 'Item perbaikan vendor ini tidak dalam status dapat diselesaikan oleh operator.');
         }
 
+        if ($itemPerbaikan->kebutuhanBarang()
+            ->whereIn('status_pengadaan', KebutuhanBarangPerbaikan::STATUS_MENGHALANGI_SELESAI)
+            ->exists()) {
+            return back()->withErrors([
+                'hasil_perbaikan' => 'Perbaikan tidak dapat diselesaikan karena masih terdapat pengajuan kebutuhan barang tambahan yang belum selesai.',
+            ]);
+        }
+
         $validated = $request->validate([
             'hasil_perbaikan' => ['required', 'string', 'max:1500'],
             'biaya_aktual' => ['nullable', 'numeric', 'min:0'],
@@ -571,7 +583,7 @@ class PerbaikanController extends Controller
             $pengajuan = $itemPerbaikan->pengajuan;
             $masihAdaBelumSelesai = $pengajuan->itemPerbaikan()
                 ->where('id_item_perbaikan', '!=', $itemPerbaikan->id_item_perbaikan)
-                ->where('status_perbaikan', '!=', 'selesai')
+                ->whereNotIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TERMINAL)
                 ->exists();
             $statusPengajuanBaru = $masihAdaBelumSelesai ? 'diproses' : 'selesai';
             $pengajuan->update(['status' => $statusPengajuanBaru]);

@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -269,6 +270,16 @@ class PenerimaanController extends Controller
                 if (! in_array($pengajuan->status, $statusDiizinkan, true) && ! $adaItemDiteruskan) {
                     abort(422, 'Barang pengadaan harus dikonfirmasi diterima oleh Kasi Aset terlebih dahulu sebelum dapat diperiksa oleh Operator.');
                 }
+
+                // Jika Kasi Aset mencatat penerimaan langsung pada status diteruskan_kasi, pastikan vendor sudah ditetapkan
+                if ($user->isKasiAset() && $pengajuan->status === 'diteruskan_kasi') {
+                    $itemAktifCek = $pengajuan->itemPengadaan->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak');
+                    if ($itemAktifCek->contains(fn ($it) => empty($it->id_vendor))) {
+                        throw ValidationException::withMessages([
+                            'id_pengajuan' => 'Vendor untuk seluruh item pengadaan yang disetujui wajib ditetapkan terlebih dahulu sebelum mencatat penerimaan.',
+                        ]);
+                    }
+                }
             }
 
             $registrasiAset = $request->boolean('registrasi_aset', true);
@@ -426,6 +437,7 @@ class PenerimaanController extends Controller
                 ->filter(fn ($item) => ($item->status_persetujuan ?? 'disetujui') !== 'ditolak');
             $daftarItemPengadaan = $itemPengadaanDisetujui->keyBy('id_item_pengadaan');
             $adaKekurangan = false;
+            $wajibCekTeruskanPerItem = ! $user->isKasiAset() && $pengajuan->status === 'diteruskan_kasi';
 
             foreach ($request->items as $idx => $itemData) {
                 $itemPengadaan = $daftarItemPengadaan->get($itemData['id_item_pengadaan']);
@@ -441,6 +453,27 @@ class PenerimaanController extends Controller
                 // Lewati item yang tidak dikirim pada nota/vendor ini (penerimaan multi-vendor / bertahap)
                 if ($jumlahDiterima <= 0 && $hasilVerifikasi === 'sesuai') {
                     continue;
+                }
+
+                // Cegah Operator menerima item yang belum diteruskan oleh Kasi Aset
+                if ($wajibCekTeruskanPerItem && empty($itemPengadaan->diteruskan_operator_at)) {
+                    throw ValidationException::withMessages([
+                        "items.{$idx}.id_item_pengadaan" => "Barang \"{$itemPengadaan->nama_barang}\" belum diteruskan ke Operator oleh Kasi Aset.",
+                    ]);
+                }
+
+                // Cegah double-receive / over-receive melebihi sisa kuota pesanan
+                if ($jumlahDiterima > 0) {
+                    $sudahDiterimaSesuai = (int) ItemPenerimaan::query()
+                        ->where('id_item_pengadaan', $itemPengadaan->id_item_pengadaan)
+                        ->where('hasil_verifikasi', 'sesuai')
+                        ->sum('jumlah_diterima');
+                    $sisaKuota = max(0, (int) $itemPengadaan->jumlah - $sudahDiterimaSesuai);
+                    if ($jumlahDiterima > $sisaKuota) {
+                        throw ValidationException::withMessages([
+                            "items.{$idx}.jumlah_diterima" => "Jumlah diterima ({$jumlahDiterima}) melebihi sisa kuota pesanan ({$sisaKuota}) untuk barang \"{$itemPengadaan->nama_barang}\".",
+                        ]);
+                    }
                 }
 
                 if ($hasilVerifikasi !== 'sesuai') {

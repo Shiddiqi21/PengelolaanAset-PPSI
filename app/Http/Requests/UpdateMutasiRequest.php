@@ -141,15 +141,10 @@ class UpdateMutasiRequest extends FormRequest
                 }
 
                 // Cek bentrok pengajuan lain yang aktif (kecuali pengajuan ini sendiri)
-                $sedangDiajukan = ItemMutasi::where('id_aset', $idAset)
-                    ->where('id_pengajuan', '!=', $pengajuan?->id_pengajuan)
-                    ->whereHas('pengajuan', function ($q) {
-                        $q->whereIn('status', ['draft', 'diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses']);
-                    })
-                    ->exists();
+                $alasanBentrok = \App\Support\AsetGuard::alasanTransaksiAktif((int) $idAset, $pengajuan?->id_pengajuan);
 
-                if ($sedangDiajukan) {
-                    $validator->errors()->add("items.{$idx}.id_aset", "Aset \"{$aset->nama_barang}\" ({$aset->kode_aset}) sedang berada dalam pengajuan mutasi lain yang masih aktif.");
+                if ($alasanBentrok !== null) {
+                    $validator->errors()->add("items.{$idx}.id_aset", "Aset \"{$aset->nama_barang}\" ({$aset->kode_aset}) {$alasanBentrok}.");
                     continue;
                 }
 

@@ -8,6 +8,7 @@ use App\Models\PemeliharaanAset;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\ActivityLogger;
+use App\Support\AsetGuard;
 use App\Support\PeranNama;
 use App\Support\StatusPekerjaanTeknisi;
 use Illuminate\Http\RedirectResponse;
@@ -137,10 +138,13 @@ class PemeliharaanController extends Controller
                 ];
             });
 
-        // Opsi aset aktif untuk jadwal baru (kecualikan aset dalam perbaikan, disimpan di gudang, dilelang, atau dihapus)
-        $daftarAset = Aset::query()
-            ->where('status_aset', 'aktif')
-            ->whereDoesntHave('perbaikan', fn ($q) => $q->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF))
+        // Opsi aset aktif untuk jadwal baru (kecualikan aset dalam perbaikan aktif non-draft, disimpan di gudang, dilelang, atau dihapus)
+        $asetIdsPerbaikan = AsetGuard::asetIdsPerbaikanAktif();
+        $daftarAsetQuery = Aset::query()->where('status_aset', 'aktif');
+        if (! empty($asetIdsPerbaikan)) {
+            $daftarAsetQuery->whereNotIn('id_aset', $asetIdsPerbaikan);
+        }
+        $daftarAset = $daftarAsetQuery
             ->orderBy('nama_barang')
             ->get(['id_aset', 'kode_aset', 'nama_barang', 'merek_tipe']);
 
@@ -222,6 +226,12 @@ class PemeliharaanController extends Controller
     {
         // Jika request berasal dari form Edit Jadwal Operator (mengubah jadwal/teknisi/aset)
         if ($request->has('tanggal_jadwal') || $request->has('id_pelaksana') || $request->has('jenis_pemeliharaan')) {
+            if (! in_array($pemeliharaan->status, [StatusPekerjaanTeknisi::STATUS_TERJADWAL, StatusPekerjaanTeknisi::STATUS_DITUGASKAN], true)) {
+                return back()->withErrors([
+                    'status' => 'Jadwal pemeliharaan yang sedang dikerjakan, menunggu tindak lanjut Kasi, atau sudah selesai tidak dapat diubah lagi.',
+                ]);
+            }
+
             $validated = $this->validasiJadwal($request, $pemeliharaan);
 
             $pemeliharaan->update([
@@ -250,6 +260,32 @@ class PemeliharaanController extends Controller
             'uraian' => ['nullable', 'string', 'max:1500'],
             'biaya' => ['nullable', 'numeric', 'min:0'],
         ]);
+
+        if (in_array($pemeliharaan->status, [StatusPekerjaanTeknisi::STATUS_SELESAI, StatusPekerjaanTeknisi::STATUS_DIBATALKAN], true)) {
+            return back()->withErrors([
+                'status' => 'Status pemeliharaan yang sudah selesai atau dibatalkan tidak dapat diubah kembali.',
+            ]);
+        }
+
+        if (
+            in_array($validated['status'], ['selesai', 'dibatalkan'], true)
+            && in_array($pemeliharaan->status, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true)
+        ) {
+            return back()->withErrors([
+                'status' => 'Jadwal pemeliharaan sedang menunggu tindak lanjut/keputusan Kasi Aset dan belum dapat ditutup langsung oleh Operator.',
+            ]);
+        }
+
+        if (
+            $validated['status'] === 'selesai'
+            && $pemeliharaan->kebutuhanBarang()
+                ->whereIn('status_pengadaan', KebutuhanBarangPerbaikan::STATUS_MENGHALANGI_SELESAI)
+                ->exists()
+        ) {
+            return back()->withErrors([
+                'status' => 'Pemeliharaan tidak dapat diselesaikan karena masih terdapat pengajuan kebutuhan barang tambahan yang belum selesai.',
+            ]);
+        }
 
         $pemeliharaan->update([
             'status' => $validated['status'],
@@ -313,7 +349,22 @@ class PemeliharaanController extends Controller
         }
 
         return $request->validate([
-            'id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
+            'id_aset' => [
+                'required',
+                'integer',
+                'exists:aset,id_aset',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    $aset = Aset::query()->find($value);
+                    if (! $aset || $aset->status_aset !== 'aktif') {
+                        $fail('Hanya aset berstatus aktif yang dapat dijadwalkan pemeliharaan berkala.');
+
+                        return;
+                    }
+                    if (in_array((int) $aset->id_aset, AsetGuard::asetIdsPerbaikanAktif(), true)) {
+                        $fail('Aset sedang memiliki pengajuan atau tiket perbaikan aktif sehingga belum dapat dijadwalkan pemeliharaan.');
+                    }
+                },
+            ],
             'jenis_pemeliharaan' => ['required', 'string', 'max:150'],
             'tanggal_jadwal' => $aturanTanggal,
             'id_vendor' => ['prohibited'],

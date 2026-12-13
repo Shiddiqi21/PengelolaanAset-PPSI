@@ -367,6 +367,16 @@ class PengadaanController extends Controller
         $isRevisiSebelumnya = $pengajuan->is_revisi;
 
         if ($statusAksi === 'diajukan') {
+            $belumFeedback = FeedbackPengadaanController::pengadaanBelumFeedbackUntuk($user);
+            if ($belumFeedback->isNotEmpty()) {
+                $daftarNomor = $belumFeedback->pluck('nomor_pengajuan')->implode(', ');
+
+                return redirect()->route('feedback-pengadaan.index')
+                    ->withErrors([
+                        'feedback' => "Anda wajib mengisi feedback pengadaan sebelumnya ({$daftarNomor}) terlebih dahulu sebelum mengirim usulan pengadaan baru.",
+                    ]);
+            }
+
             $hapusIds = (array) $request->input('hapus_dokumen', []);
             $sisaDokumenLama = $pengajuan->dokumen()->whereNotIn('id_dokumen', $hapusIds)->count();
             $dokumenBaruCount = $request->hasFile('lampiran') ? count($request->file('lampiran')) : 0;

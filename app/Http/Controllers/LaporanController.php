@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Aset;
+use App\Models\BeritaAcaraItem;
 use App\Models\KategoriAset;
 use App\Models\LogAktivitas;
 use App\Models\User;
 use App\Support\PeranNama;
+use App\Support\AsetGuard;
 use App\Support\StatusPekerjaanTeknisi;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +70,8 @@ class LaporanController extends Controller
      */
     public function tutupPeriode(Request $request): RedirectResponse
     {
-        $sumberPembanding = (string) $request->input('sumber', 'Semua Data (Fisik & Dokumen BAST)');
+        // Selalu evaluasi terhadap keseluruhan data (Fisik & BAST) agar tidak bisa dibypass lewat filter parsial
+        $sumberPembanding = 'Semua Data (Fisik & Dokumen BAST)';
         $request->query->set('sumber', $sumberPembanding);
         $request->query->remove('periode');
 
@@ -183,6 +186,13 @@ class LaporanController extends Controller
         $idAsetBermasalah = [];
         $nomorUrutSelisih = 1;
 
+        $asetIdsBastSelesai = BeritaAcaraItem::query()
+            ->whereNotNull('id_aset')
+            ->whereHas('beritaAcara', fn ($q) => $q->where('status', 'selesai'))
+            ->pluck('id_aset')
+            ->map(fn ($id) => (int) $id)
+            ->flip();
+
         foreach ($asetList as $aset) {
             $hitung = $aset->hitungPenyusutan($tahunBerjalan);
             $harga = $hitung['harga_perolehan'];
@@ -215,9 +225,10 @@ class LaporanController extends Controller
 
             $meta = $aset->metaPerolehan();
             $temuanAsetIni = [];
+            $isAsetTerminal = in_array($aset->status_aset, ['dihapus', 'dilelang'], true);
 
-            // 1. Cek kelengkapan Nomor Seri fisik
-            if (empty(trim((string) $aset->nomor_seri))) {
+            // 1. Cek kelengkapan Nomor Seri fisik (lewati aset yang sudah dihapus/dilelang)
+            if (! $isAsetTerminal && empty(trim((string) $aset->nomor_seri))) {
                 $temuanAsetIni[] = [
                     'id' => $nomorUrutSelisih++,
                     'id_aset' => $aset->id_aset,
@@ -236,8 +247,8 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 2. Cek kelengkapan Penempatan Ruangan & Penanggung Jawab aktif
-            if (! $penempatan || ! $penempatan->id_ruangan || ! $penempatan->id_pengguna_pj) {
+            // 2. Cek kelengkapan Penempatan Ruangan & Penanggung Jawab aktif (lewati aset yang sudah dihapus/dilelang)
+            if (! $isAsetTerminal && (! $penempatan || ! $penempatan->id_ruangan || ! $penempatan->id_pengguna_pj)) {
                 $temuanAsetIni[] = [
                     'id' => $nomorUrutSelisih++,
                     'id_aset' => $aset->id_aset,
@@ -258,8 +269,10 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 3. Cek keberadaan Dokumen BAST pada tabel dokumen
-            $punyaBast = $aset->dokumen->contains(fn ($d) => $d->jenis_dokumen === 'bast');
+            // 3. Cek keberadaan Dokumen BAST pada tabel dokumen atau BeritaAcaraItem berstatus selesai
+            $punyaBast = $isAsetTerminal
+                || $aset->dokumen->contains(fn ($d) => $d->jenis_dokumen === 'bast')
+                || $asetIdsBastSelesai->has((int) $aset->id_aset);
             if (! $punyaBast) {
                 $noRef = $meta['nomor_dokumen_sumber'] ?: 'Dokumen perolehan';
                 $temuanAsetIni[] = [
@@ -282,9 +295,10 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 4. Cek sinkronisasi laporan perbaikan aktif vs status Master Aset
+            // 4. Cek sinkronisasi laporan perbaikan aktif (yang sudah masuk ranah teknisi, bukan draft/menunggu persetujuan) vs status Master Aset
             $perbaikanAktif = $aset->perbaikan
-                ->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF)
+                ->filter(fn ($p) => in_array($p->status_perbaikan, StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TEKNISI_AKTIF, true)
+                    && in_array($p->pengajuan?->status, AsetGuard::STATUS_PENGAJUAN_AKTIF, true))
                 ->first();
 
             if ($perbaikanAktif && $aset->status_aset === 'aktif') {
@@ -350,9 +364,9 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 6. Cek mutasi yang sedang berjalan
+            // 6. Cek mutasi yang sedang berjalan (mencakup seluruh status berjenjang aktif)
             $mutasiAktif = $aset->mutasi
-                ->filter(fn ($m) => in_array($m->pengajuan?->status, ['diajukan', 'disetujui_kadep', 'disetujui_pimpinan', 'diproses'], true))
+                ->filter(fn ($m) => in_array($m->pengajuan?->status, AsetGuard::STATUS_PENGAJUAN_AKTIF, true))
                 ->first();
 
             if ($mutasiAktif) {

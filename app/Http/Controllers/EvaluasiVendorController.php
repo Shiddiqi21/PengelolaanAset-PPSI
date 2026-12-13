@@ -1054,14 +1054,19 @@ class EvaluasiVendorController extends Controller
      */
     public function storePenerimaan(Request $request, EvaluasiVendor $evaluasiVendor): RedirectResponse
     {
-        if ($evaluasiVendor->status_evaluasi === 'selesai') {
+        if ($evaluasiVendor->status_evaluasi !== 'pemilihan') {
             return back()->withErrors([
-                'evaluasi' => 'Evaluasi penerimaan untuk rangkaian ini sudah selesai diisi.',
+                'evaluasi' => 'Evaluasi penerimaan hanya dapat diisi untuk rangkaian evaluasi pengadaan berstatus pemilihan yang belum selesai.',
             ]);
         }
 
+        $aturanTanggalDiterima = ['required', 'date'];
+        if ($evaluasiVendor->tanggal_pemilihan) {
+            $aturanTanggalDiterima[] = 'after_or_equal:' . $evaluasiVendor->tanggal_pemilihan->format('Y-m-d');
+        }
+
         $validated = $request->validate([
-            'tanggal_diterima' => ['required', 'date'],
+            'tanggal_diterima' => $aturanTanggalDiterima,
             'ketepatan_pengiriman' => ['required', 'string', 'in:tepat_waktu,terlambat'],
             'kesesuaian_spesifikasi' => ['required', 'string', 'in:sesuai,kurang_sesuai,tidak_sesuai'],
             'kelengkapan_dokumen' => ['required', 'string', 'in:lengkap,tidak_lengkap'],

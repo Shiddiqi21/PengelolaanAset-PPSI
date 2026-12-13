@@ -65,12 +65,14 @@ class SeederTest extends TestCase
     public function test_production_seeding_creates_only_admin_with_initial_password(): void
     {
         putenv('ADMIN_AWAL_PASSWORD=Rahasia-awal-1');
+        putenv('SEED_ONLY_ADMIN=true');
         $this->app['env'] = 'production';
 
         try {
             $this->jalankanSeeder();
         } finally {
             putenv('ADMIN_AWAL_PASSWORD');
+            putenv('SEED_ONLY_ADMIN');
         }
 
         $this->assertSame(1, User::count());

@@ -290,6 +290,27 @@ class PengadaanTest extends TestCase
                 ->has('daftarPengajuan', 0)
             );
 
+        // 5b. Tanpa Evaluasi Pemilihan Vendor, Kasi Aset tidak boleh langsung mengonfirmasi barang diterima
+        $this->actingAs($kasiAset)
+            ->post(route('kasi-aset.disposisi.terima-grup-vendor'), [
+                'id_vendor' => $idVendorBaru,
+                'pengajuan_ids' => [$pengajuan->id_pengajuan],
+                'catatan' => 'Coba bypass tanpa evaluasi vendor.',
+            ])
+            ->assertSessionHasErrors('pengajuan_ids');
+
+        // 5c. Kasi Aset mengisi Evaluasi Pemilihan Vendor terlebih dahulu
+        \App\Models\EvaluasiVendor::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'pengajuan_ids' => [$pengajuan->id_pengajuan],
+            'id_vendor_terpilih' => $idVendorBaru,
+            'id_kasi_penilai' => $kasiAset->id_pengguna,
+            'status_evaluasi' => 'pemilihan',
+            'tanggal_pemilihan' => now()->toDateString(),
+            'metode_pembayaran' => 'LS',
+            'alasan_pemilihan' => 'Harga kompetitif dan garansi resmi.',
+        ]);
+
         // 6. Kasi Aset menekan "Barang Diterima & Teruskan ke Operator" per grup vendor
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.terima-grup-vendor'), [
