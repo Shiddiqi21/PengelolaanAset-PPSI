@@ -930,9 +930,19 @@ class AsetController extends Controller
                 : '',
         };
 
+        $opsi = $this->opsiForm();
+        $tahunKode = (int) ($aset->tahun_perolehan ?: now()->year);
+        $kodeOtomatisPerKategori = [];
+        foreach ($opsi['kategori'] as $kat) {
+            $kodeOtomatisPerKategori[(string) $kat->id_kategori] = (int) $kat->id_kategori === (int) $aset->id_kategori
+                ? $aset->kode_aset
+                : Aset::buatKodeAset((int) $kat->id_kategori, $tahunKode);
+        }
+
         return Inertia::render('Aset/Form', [
             'mode' => 'edit',
             'fokus' => $fokus,
+            'kodeOtomatisPerKategori' => $kodeOtomatisPerKategori,
             'aset' => [
                 'id_aset' => $aset->id_aset,
                 'kode_aset' => $aset->kode_aset,
@@ -961,7 +971,7 @@ class AsetController extends Controller
                 'riwayat_perubahan' => $this->bangunRiwayatPerubahan($aset),
                 'dokumen_sumber' => $this->formatDokumenAset($aset),
             ],
-            ...$this->opsiForm(),
+            ...$opsi,
         ]);
     }
 
@@ -1014,9 +1024,16 @@ class AsetController extends Controller
             'catatan' => (string) ($request->input('spesifikasi') ?? $metaLama['catatan']),
         ], JSON_UNESCAPED_UNICODE);
 
+        $idKategoriBaru = (int) $request->input('id_kategori');
+        $kategoriBerubah = $idKategoriBaru !== (int) $aset->id_kategori;
+        $kodeAsetLama = $aset->kode_aset;
+        $kodeAsetBaru = $kategoriBerubah
+            ? Aset::buatKodeAset($idKategoriBaru, $tahunPerolehan)
+            : ($request->filled('kode_aset') ? trim((string) $request->input('kode_aset')) : $aset->kode_aset);
+
         $dataUpdate = [
-            'kode_aset' => $request->filled('kode_aset') ? trim((string) $request->input('kode_aset')) : $aset->kode_aset,
-            'id_kategori' => (int) $request->input('id_kategori'),
+            'kode_aset' => $kodeAsetBaru,
+            'id_kategori' => $idKategoriBaru,
             'nama_barang' => $request->string('nama_barang')->toString(),
             'merek_tipe' => $request->input('merek_tipe'),
             'nomor_seri' => $request->input('nomor_seri'),
@@ -1049,10 +1066,13 @@ class AsetController extends Controller
         }
 
         $namaPelaksana = $request->user()?->nama_lengkap ?? 'Operator Aset Fakultas';
-        $judulLog = $kondisiLama !== $kondisiBaru ? 'Kondisi diperbarui' : 'Data inventaris diperbarui';
+        $judulLog = $kategoriBerubah
+            ? 'Kategori & kode aset diperbarui'
+            : ($kondisiLama !== $kondisiBaru ? 'Kondisi diperbarui' : 'Data inventaris diperbarui');
+        $catatanKode = $kategoriBerubah ? "Kode aset: {$kodeAsetLama} → {$kodeAsetBaru}. " : '';
         $ringkasanLog = $kondisiLama !== $kondisiBaru
-            ? self::labelKondisi($kondisiLama).' → '.self::labelKondisi($kondisiBaru)." • {$namaPelaksana}"
-            : "{$alasan} • {$namaPelaksana}";
+            ? $catatanKode.self::labelKondisi($kondisiLama).' → '.self::labelKondisi($kondisiBaru)." • {$namaPelaksana}"
+            : "{$catatanKode}{$alasan} • {$namaPelaksana}";
 
         DB::transaction(function () use ($aset, $dataUpdate, $request, $berkasUnggahan, $storedPath, $judulLog, $ringkasanLog, $alasan, $referensi, $namaPelaksana) {
             $aset->update($dataUpdate);

@@ -299,8 +299,13 @@ export default function Form({
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <KotakInput
                                         id="kode_aset"
-                                        label="Kode aset (tidak dapat diubah)"
+                                        label="Kode aset"
                                         value={data.kode_aset}
+                                        petunjuk={
+                                            String(data.id_kategori) !== String(aset.id_kategori)
+                                                ? 'Kategori berubah: kode diperbarui otomatis (cetak ulang label QR setelah disimpan)'
+                                                : 'Otomatis menyesuaikan jika kategori diubah'
+                                        }
                                         readOnly
                                     />
 
@@ -319,13 +324,24 @@ export default function Form({
                                         label="Kategori"
                                         wajib
                                         value={data.id_kategori}
-                                        onChange={(e) => setData('id_kategori', e.target.value)}
+                                        onChange={(e) => {
+                                            const idKatBaru = e.target.value;
+                                            const kodeBaru =
+                                                String(idKatBaru) === String(aset.id_kategori)
+                                                    ? aset.kode_aset
+                                                    : (kodeOtomatisPerKategori[String(idKatBaru)] ?? data.kode_aset);
+                                            setData((prev) => ({
+                                                ...prev,
+                                                id_kategori: idKatBaru,
+                                                kode_aset: kodeBaru,
+                                            }));
+                                        }}
                                         error={errors.id_kategori}
                                         required
                                     >
                                         {kategori.map((k) => (
                                             <option key={k.id_kategori} value={k.id_kategori}>
-                                                {k.nama_kategori}
+                                                {k.nama_kategori} ({k.kode_kategori})
                                             </option>
                                         ))}
                                     </KotakSelect>
