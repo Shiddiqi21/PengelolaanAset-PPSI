@@ -774,6 +774,86 @@ class MutasiAsetTest extends TestCase
             });
     }
 
+    public function test_kirim_draft_mutasi_lama_ditolak_saat_proses_dekan_maupun_setelah_aset_sudah_pindah(): void
+    {
+        Storage::fake('public');
+        [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
+            $this->siapkanDataValidasiJenisMutasi();
+
+        // 1. Buat Draf 1 (pindah ke Ruang A2) lengkap dengan lampiran
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'draft',
+                'perihal' => 'Draf Mutasi Lama ke Ruang A2',
+                'jenis_mutasi' => 'Antarruangan dalam departemen/unit',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Draf disimpan lebih dulu',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+                'lampiran' => [UploadedFile::fake()->create('draf-lama.pdf', 100, 'application/pdf')],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $draftLama = Pengajuan::query()
+            ->where('id_pemohon', $pemohon->id_pengguna)
+            ->where('status', 'draft')
+            ->latest('id_pengajuan')
+            ->firstOrFail();
+
+        // 2. Buat Pengajuan Baru 2 untuk aset yang sama dan langsung kirim (sedang proses di Dekan)
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'diajukan',
+                'perihal' => 'Pengajuan Mutasi Aktif di Dekan',
+                'jenis_mutasi' => 'Antarruangan dalam departemen/unit',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Langsung dikirim ke pimpinan',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+                'lampiran' => [UploadedFile::fake()->create('mutasi-aktif.pdf', 100, 'application/pdf')],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $mutasiAktif = Pengajuan::query()
+            ->where('id_pemohon', $pemohon->id_pengguna)
+            ->where('status', 'diajukan')
+            ->latest('id_pengajuan')
+            ->firstOrFail();
+
+        // Saat Mutasi 2 masih proses di Dekan, klik Kirim pada Draf 1 WAJIB ditolak
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.kirim', $draftLama->id_pengajuan))
+            ->assertSessionHasErrors('status');
+        $this->assertSame('draft', $draftLama->fresh()->status);
+
+        // 3. Simulasikan Mutasi 2 selesai dieksekusi: aset kini sudah resmi berada di Ruang A2
+        $mutasiAktif->update(['status' => 'selesai']);
+        PenempatanAset::query()
+            ->where('id_aset', $aset->id_aset)
+            ->whereNull('tanggal_selesai')
+            ->update(['tanggal_selesai' => now()]);
+        PenempatanAset::query()->create([
+            'id_aset' => $aset->id_aset,
+            'id_ruangan' => $ruanganA2->id_ruangan,
+            'id_pengguna_pj' => $pegawai->id_pengguna,
+            'tanggal_mulai' => now(),
+            'tanggal_selesai' => null,
+            'keterangan' => 'Hasil eksekusi mutasi aktif',
+        ]);
+
+        // Klik Kirim langsung pada Draf 1 (yang tujuannya juga Ruang A2) tetap WAJIB ditolak
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.kirim', $draftLama->id_pengajuan))
+            ->assertSessionHasErrors('status');
+        $this->assertSame('draft', $draftLama->fresh()->status);
+    }
+
     private function siapkanDataValidasiJenisMutasi(): array
     {
         $unitA = Unit::create(['nama_unit' => 'Departemen Uji A', 'jenis_unit' => 'departemen']);

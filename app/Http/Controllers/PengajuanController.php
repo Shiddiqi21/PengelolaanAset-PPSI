@@ -260,6 +260,43 @@ class PengajuanController extends Controller
                         ->withErrors(['status' => $errorAset]);
                 }
             }
+
+            if ($pengajuan->jenis_pengajuan === 'mutasi') {
+                $jenisMutasiDraft = $this->ekstrakMutasiMeta($pengajuan)['jenis_mutasi']
+                    ?? AsetGuard::JENIS_MUTASI_ANTARRUANGAN;
+                $itemsDraftMutasi = $pengajuan->itemMutasi()
+                    ->with(['aset.penempatanAktif.ruangan', 'aset.penempatanAktif.penanggungJawab', 'ruanganTujuan.unit'])
+                    ->get();
+
+                foreach ($itemsDraftMutasi as $idx => $itemDraft) {
+                    $asetDraft = $itemDraft->aset;
+                    if (! $asetDraft || ! $asetDraft->penempatanAktif) {
+                        return redirect()->route('pemohon.pengajuan.show', $pengajuan->id_pengajuan)
+                            ->withErrors(['status' => 'Salah satu aset pada draf mutasi belum memiliki penempatan aktif.']);
+                    }
+
+                    $errorItemMutasi = AsetGuard::validasiItemMutasi(
+                        $asetDraft,
+                        $jenisMutasiDraft,
+                        $itemDraft->id_ruangan_tujuan ? (int) $itemDraft->id_ruangan_tujuan : null,
+                        $itemDraft->id_pengguna_pj ? (int) $itemDraft->id_pengguna_pj : null,
+                        (int) $idx,
+                        $itemDraft->ruanganTujuan
+                    );
+
+                    if ($errorItemMutasi !== []) {
+                        return redirect()->route('pemohon.pengajuan.show', $pengajuan->id_pengajuan)
+                            ->withErrors(['status' => (string) reset($errorItemMutasi)]);
+                    }
+
+                    if (
+                        $jenisMutasiDraft === AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ
+                        && (int) $itemDraft->id_ruangan_tujuan !== (int) $asetDraft->penempatanAktif->id_ruangan
+                    ) {
+                        $itemDraft->update(['id_ruangan_tujuan' => $asetDraft->penempatanAktif->id_ruangan]);
+                    }
+                }
+            }
         }
 
         // Jika berasal dari tampungan usulan pegawai unit, saat Kepala Unit mengirim resmi ke Fakultas
