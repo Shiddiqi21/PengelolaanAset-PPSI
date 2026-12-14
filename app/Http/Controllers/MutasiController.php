@@ -81,6 +81,7 @@ class MutasiController extends Controller
                 'kondisi' => $aset->kondisi,
                 'spesifikasi' => $aset->spesifikasi,
                 'id_ruangan_asal' => $penempatan?->id_ruangan,
+                'id_unit_asal' => $ruangan?->id_unit,
                 'ruangan_asal_nama' => $ruangan ? ($gedung ? "{$gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan) : 'Belum ditentukan',
                 'id_pengguna_pj_asal' => $penempatan?->id_pengguna_pj,
                 'pj_asal_nama' => $pj?->nama_lengkap ?? 'Belum ditentukan',
@@ -93,6 +94,7 @@ class MutasiController extends Controller
             ->get()
             ->map(fn (Ruangan $r) => [
                 'id_ruangan' => $r->id_ruangan,
+                'id_unit' => $r->id_unit,
                 'nomor_ruangan' => $r->nomor_ruangan,
                 'nama_ruangan' => $r->nama_ruangan,
                 'gedung_nama' => $r->gedung?->nama_gedung ?? '-',
@@ -155,11 +157,24 @@ class MutasiController extends Controller
             ]);
 
             // 2. Simpan item_mutasi
-            foreach ($request->input('items', []) as $itemData) {
+            $isPerubahanPj = $request->input('jenis_mutasi') === \App\Support\AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ;
+            $itemsInput = $request->input('items', []);
+            $asetMap = $isPerubahanPj
+                ? \App\Models\Aset::with('penempatanAktif')
+                    ->whereIn('id_aset', collect($itemsInput)->pluck('id_aset'))
+                    ->get()
+                    ->keyBy('id_aset')
+                : collect();
+
+            foreach ($itemsInput as $itemData) {
+                $idRuanganTujuan = $isPerubahanPj
+                    ? ($asetMap->get((int) $itemData['id_aset'])?->penempatanAktif?->id_ruangan ?? ($itemData['id_ruangan_tujuan'] ?? null))
+                    : $itemData['id_ruangan_tujuan'];
+
                 ItemMutasi::create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_aset' => $itemData['id_aset'],
-                    'id_ruangan_tujuan' => $itemData['id_ruangan_tujuan'],
+                    'id_ruangan_tujuan' => $idRuanganTujuan,
                     'id_pengguna_pj' => $itemData['id_pengguna_pj_tujuan'] ?? null,
                 ]);
             }
@@ -279,7 +294,7 @@ class MutasiController extends Controller
         if (preg_match('/^Perihal:\s*(.*)$/m', $pengajuan->keterangan, $m)) {
             $perihal = trim($m[1]);
         }
-        $jenisMutasi = 'Antarruangan dalam fakultas';
+        $jenisMutasi = 'Antarruangan dalam departemen/unit';
         if (preg_match('/^Jenis Mutasi:\s*(.*)$/m', $pengajuan->keterangan, $m)) {
             $jenisMutasi = trim($m[1]);
         }
@@ -358,6 +373,7 @@ class MutasiController extends Controller
                 'kondisi' => $aset->kondisi,
                 'spesifikasi' => $aset->spesifikasi,
                 'id_ruangan_asal' => $penempatan?->id_ruangan,
+                'id_unit_asal' => $ruangan?->id_unit,
                 'ruangan_asal_nama' => $ruangan ? ($gedung ? "{$gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan) : 'Belum ditentukan',
                 'id_pengguna_pj_asal' => $penempatan?->id_pengguna_pj,
                 'pj_asal_nama' => $pj?->nama_lengkap ?? 'Belum ditentukan',
@@ -370,6 +386,7 @@ class MutasiController extends Controller
             ->get()
             ->map(fn (Ruangan $r) => [
                 'id_ruangan' => $r->id_ruangan,
+                'id_unit' => $r->id_unit,
                 'nomor_ruangan' => $r->nomor_ruangan,
                 'nama_ruangan' => $r->nama_ruangan,
                 'gedung_nama' => $r->gedung?->nama_gedung ?? '-',
@@ -481,11 +498,24 @@ class MutasiController extends Controller
 
             // 2. Sync item_mutasi
             ItemMutasi::where('id_pengajuan', $pengajuan->id_pengajuan)->delete();
-            foreach ($request->input('items', []) as $itemData) {
+            $isPerubahanPj = $request->input('jenis_mutasi') === \App\Support\AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ;
+            $itemsInput = $request->input('items', []);
+            $asetMap = $isPerubahanPj
+                ? \App\Models\Aset::with('penempatanAktif')
+                    ->whereIn('id_aset', collect($itemsInput)->pluck('id_aset'))
+                    ->get()
+                    ->keyBy('id_aset')
+                : collect();
+
+            foreach ($itemsInput as $itemData) {
+                $idRuanganTujuan = $isPerubahanPj
+                    ? ($asetMap->get((int) $itemData['id_aset'])?->penempatanAktif?->id_ruangan ?? ($itemData['id_ruangan_tujuan'] ?? null))
+                    : $itemData['id_ruangan_tujuan'];
+
                 ItemMutasi::create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_aset' => $itemData['id_aset'],
-                    'id_ruangan_tujuan' => $itemData['id_ruangan_tujuan'],
+                    'id_ruangan_tujuan' => $idRuanganTujuan,
                     'id_pengguna_pj' => $itemData['id_pengguna_pj_tujuan'] ?? null,
                 ]);
             }
@@ -832,7 +862,7 @@ class MutasiController extends Controller
      */
     private function ekstrakMutasiMeta(Pengajuan $pengajuan): array
     {
-        $jenisMutasi = 'Antarruangan dalam fakultas';
+        $jenisMutasi = 'Antarruangan dalam departemen/unit';
         if (preg_match('/^Jenis Mutasi:\s*(.*)$/m', $pengajuan->keterangan ?? '', $m)) {
             $jenisMutasi = trim($m[1]);
         }

@@ -1,3 +1,10 @@
+import {
+    JENIS_MUTASI_ANTARRUANGAN,
+    JENIS_MUTASI_ANTARUNIT,
+    JENIS_MUTASI_PERUBAHAN_PJ,
+    filterPjTujuan,
+    filterRuanganTujuan,
+} from '@/Components/Mutasi/mutasiRules';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -15,7 +22,7 @@ import SelectInput from '@/Components/ui/SelectInput';
 import TautanAksi from '@/Components/ui/TautanAksi';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 function formatRupiah(angka) {
     return new Intl.NumberFormat('id-ID', {
@@ -93,7 +100,7 @@ export default function Index({
     const hariIni = new Date().toISOString().split('T')[0];
     const formMutasi = useForm({
         perihal: '',
-        jenis_mutasi: 'Antarruangan dalam fakultas',
+        jenis_mutasi: JENIS_MUTASI_ANTARRUANGAN,
         tanggal_mutasi: hariIni,
         alasan_mutasi: '',
         selected_assets: [],
@@ -336,6 +343,51 @@ export default function Index({
         return asetUnit.filter((a) => formMutasi.data.selected_assets.includes(a.id_aset));
     }, [asetUnit, formMutasi.data.selected_assets]);
 
+    const isMutasiPerubahanPj = formMutasi.data.jenis_mutasi === JENIS_MUTASI_PERUBAHAN_PJ;
+
+    const daftarRuanganMutasiTersaring = useMemo(
+        () => filterRuanganTujuan(daftarRuangan, asetMutasiTerpilihList, formMutasi.data.jenis_mutasi),
+        [daftarRuangan, asetMutasiTerpilihList, formMutasi.data.jenis_mutasi]
+    );
+
+    const daftarPenggunaMutasiTersaring = useMemo(
+        () => filterPjTujuan(daftarPengguna, asetMutasiTerpilihList, formMutasi.data.jenis_mutasi),
+        [daftarPengguna, asetMutasiTerpilihList, formMutasi.data.jenis_mutasi]
+    );
+
+    useEffect(() => {
+        if (isMutasiPerubahanPj) {
+            const ruanganAsal = asetMutasiTerpilihList[0]?.id_ruangan_asal;
+            const target = ruanganAsal != null ? String(ruanganAsal) : '';
+            if (String(formMutasi.data.id_ruangan_tujuan) !== target) {
+                formMutasi.setData('id_ruangan_tujuan', target);
+            }
+            if (
+                asetMutasiTerpilihList.length === 1
+                && asetMutasiTerpilihList[0].id_pengguna_pj_asal != null
+                && String(formMutasi.data.id_pengguna_pj_tujuan) === String(asetMutasiTerpilihList[0].id_pengguna_pj_asal)
+            ) {
+                formMutasi.setData('id_pengguna_pj_tujuan', '');
+            }
+            return;
+        }
+
+        if (
+            formMutasi.data.id_ruangan_tujuan
+            && !daftarRuanganMutasiTersaring.some(
+                (r) => String(r.id_ruangan) === String(formMutasi.data.id_ruangan_tujuan)
+            )
+        ) {
+            formMutasi.setData('id_ruangan_tujuan', '');
+        }
+    }, [
+        isMutasiPerubahanPj,
+        asetMutasiTerpilihList,
+        daftarRuanganMutasiTersaring,
+        formMutasi.data.id_ruangan_tujuan,
+        formMutasi.data.id_pengguna_pj_tujuan,
+    ]);
+
     const handleToggleAsetMutasi = (idAset) => {
         const sudahAda = formMutasi.data.selected_assets.includes(idAset);
         const baru = sudahAda
@@ -367,11 +419,17 @@ export default function Index({
     };
 
     const eksekusiKirimMutasi = () => {
-        const itemsPayload = formMutasi.data.selected_assets.map((idAset) => ({
-            id_aset: idAset,
-            id_ruangan_tujuan: formMutasi.data.id_ruangan_tujuan ? Number(formMutasi.data.id_ruangan_tujuan) : '',
-            id_pengguna_pj_tujuan: formMutasi.data.id_pengguna_pj_tujuan ? Number(formMutasi.data.id_pengguna_pj_tujuan) : null,
-        }));
+        const itemsPayload = formMutasi.data.selected_assets.map((idAset) => {
+            const aset = asetUnit.find((a) => a.id_aset === idAset);
+            const idRuangan = isMutasiPerubahanPj
+                ? (aset?.id_ruangan_asal ? Number(aset.id_ruangan_asal) : null)
+                : (formMutasi.data.id_ruangan_tujuan ? Number(formMutasi.data.id_ruangan_tujuan) : '');
+            return {
+                id_aset: idAset,
+                id_ruangan_tujuan: idRuangan,
+                id_pengguna_pj_tujuan: formMutasi.data.id_pengguna_pj_tujuan ? Number(formMutasi.data.id_pengguna_pj_tujuan) : null,
+            };
+        });
 
         formMutasi.transform((curr) => ({
             ...curr,
@@ -1294,6 +1352,16 @@ export default function Index({
                         </form>
                     ) : jenisForm === 'mutasi' ? (
                         <form onSubmit={kirimUsulanMutasi} className="space-y-6">
+                            {Object.keys(formMutasi.errors).length > 0 && (
+                                <Alert nada="bahaya">
+                                    <p className="font-semibold">Terdapat kesalahan pada usulan mutasi:</p>
+                                    <ul className="mt-2 list-inside list-disc space-y-1 text-xs">
+                                        {Object.entries(formMutasi.errors).map(([key, err]) => (
+                                            <li key={key}>{err}</li>
+                                        ))}
+                                    </ul>
+                                </Alert>
+                            )}
                             {/* Form Usulan Mutasi ke Kepala Unit */}
                             <Card
                                 judul="1. Identitas usulan & pemilihan aset mutasi"
@@ -1325,14 +1393,14 @@ export default function Index({
                                                 onChange={(e) => formMutasi.setData('jenis_mutasi', e.target.value)}
                                                 className="w-full"
                                             >
-                                                <option value="Antarruangan dalam fakultas">
-                                                    Antarruangan dalam fakultas
+                                                <option value={JENIS_MUTASI_ANTARRUANGAN}>
+                                                    {JENIS_MUTASI_ANTARRUANGAN}
                                                 </option>
-                                                <option value="Perubahan penanggung jawab">
-                                                    Perubahan penanggung jawab
+                                                <option value={JENIS_MUTASI_PERUBAHAN_PJ}>
+                                                    {JENIS_MUTASI_PERUBAHAN_PJ}
                                                 </option>
-                                                <option value="Antarunit kerja internal FTI">
-                                                    Antarunit kerja internal FTI
+                                                <option value={JENIS_MUTASI_ANTARUNIT}>
+                                                    {JENIS_MUTASI_ANTARUNIT}
                                                 </option>
                                             </SelectInput>
                                         </Field>
@@ -1425,36 +1493,66 @@ export default function Index({
                                 <IsiKartu className="space-y-4">
                                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                         <Field
-                                            label="Lokasi ruangan tujuan"
-                                            wajib
-                                            error={formMutasi.errors['items.0.id_ruangan_tujuan']}
+                                            label={
+                                                isMutasiPerubahanPj
+                                                    ? 'Lokasi ruangan tujuan (mengikuti ruangan asal)'
+                                                    : 'Lokasi ruangan tujuan'
+                                            }
+                                            wajib={!isMutasiPerubahanPj}
+                                            error={
+                                                formMutasi.errors.id_ruangan_tujuan
+                                                || Object.entries(formMutasi.errors).find(([k]) => k.endsWith('.id_ruangan_tujuan'))?.[1]
+                                            }
                                         >
                                             <SelectInput
                                                 value={formMutasi.data.id_ruangan_tujuan}
                                                 onChange={(e) => formMutasi.setData('id_ruangan_tujuan', e.target.value)}
-                                                className="w-full"
-                                                required
+                                                disabled={isMutasiPerubahanPj}
+                                                className={`w-full ${isMutasiPerubahanPj ? 'cursor-not-allowed bg-ink-100/70 opacity-80' : ''}`}
+                                                required={!isMutasiPerubahanPj}
                                             >
-                                                <option value="">-- Pilih ruangan tujuan --</option>
-                                                {daftarRuangan.map((r) => (
+                                                <option value="">
+                                                    {isMutasiPerubahanPj
+                                                        ? '-- Otomatis mengikuti ruangan asal aset --'
+                                                        : '-- Pilih ruangan tujuan --'}
+                                                </option>
+                                                {daftarRuanganMutasiTersaring.map((r) => (
                                                     <option key={r.id_ruangan} value={r.id_ruangan}>
                                                         {r.label}
                                                     </option>
                                                 ))}
                                             </SelectInput>
+                                            {isMutasiPerubahanPj && asetMutasiTerpilihList.length > 1 && (
+                                                <p className="mt-1 text-[11px] text-ink-500">
+                                                    Saat disimpan, ruangan tujuan tiap aset otomatis mengikuti ruangan asalnya masing-masing.
+                                                </p>
+                                            )}
                                         </Field>
 
                                         <Field
-                                            label="Penanggung jawab baru (opsional)"
-                                            error={formMutasi.errors['items.0.id_pengguna_pj_tujuan']}
+                                            label={
+                                                isMutasiPerubahanPj
+                                                    ? 'Penanggung jawab baru'
+                                                    : 'Penanggung jawab baru (opsional)'
+                                            }
+                                            wajib={isMutasiPerubahanPj}
+                                            error={
+                                                formMutasi.errors.id_pengguna_pj_tujuan
+                                                || Object.entries(formMutasi.errors).find(([k]) => k.endsWith('.id_pengguna_pj_tujuan'))?.[1]
+                                            }
                                         >
                                             <SelectInput
                                                 value={formMutasi.data.id_pengguna_pj_tujuan}
                                                 onChange={(e) => formMutasi.setData('id_pengguna_pj_tujuan', e.target.value)}
                                                 className="w-full"
+                                                required={isMutasiPerubahanPj}
                                             >
-                                                <option value="">-- Tetap PJ lama / Ditentukan kemudian --</option>
-                                                {daftarPengguna.map((p) => (
+                                                <option value="">
+                                                    {isMutasiPerubahanPj
+                                                        ? '-- Pilih penanggung jawab baru --'
+                                                        : '-- Tetap PJ lama / Ditentukan kemudian --'}
+                                                </option>
+                                                {daftarPenggunaMutasiTersaring.map((p) => (
                                                     <option key={p.id_pengguna} value={p.id_pengguna}>
                                                         {p.nama_lengkap} {p.nip ? `(NIP: ${p.nip})` : ''}
                                                     </option>
@@ -1532,7 +1630,9 @@ export default function Index({
                                             disabled={
                                                 formMutasi.processing ||
                                                 formMutasi.data.selected_assets.length === 0 ||
-                                                !formMutasi.data.id_ruangan_tujuan
+                                                (isMutasiPerubahanPj
+                                                    ? !formMutasi.data.id_pengguna_pj_tujuan
+                                                    : !formMutasi.data.id_ruangan_tujuan)
                                             }
                                         >
                                             {formMutasi.processing

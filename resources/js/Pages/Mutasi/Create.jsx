@@ -1,4 +1,12 @@
 import Modal from '@/Components/Modal';
+import {
+    JENIS_MUTASI_ANTARRUANGAN,
+    JENIS_MUTASI_ANTARUNIT,
+    JENIS_MUTASI_PERUBAHAN_PJ,
+    filterPjTujuan,
+    filterRuanganTujuan,
+    validasiAturanMutasi,
+} from '@/Components/Mutasi/mutasiRules';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -12,7 +20,7 @@ import SearchInput from '@/Components/ui/SearchInput';
 import SelectInput from '@/Components/ui/SelectInput';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 function formatUkuranBerkas(bytes) {
     if (!bytes || bytes === 0) return '0 B';
@@ -33,7 +41,7 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
     const { data, setData, post, processing, errors, transform } = useForm({
         aksi: 'diajukan',
         perihal: '',
-        jenis_mutasi: 'Antarruangan dalam fakultas',
+        jenis_mutasi: JENIS_MUTASI_ANTARRUANGAN,
         tanggal_mutasi: new Date().toISOString().split('T')[0],
         alasan_mutasi: '',
         id_ruangan_tujuan: '',
@@ -67,16 +75,63 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         return data.selected_assets.map((id) => asetMap.get(id)).filter(Boolean);
     }, [data.selected_assets, asetMap]);
 
+    const isPerubahanPj = data.jenis_mutasi === JENIS_MUTASI_PERUBAHAN_PJ;
+
+    const daftarRuanganTersaring = useMemo(
+        () => filterRuanganTujuan(daftarRuangan, asetTerpilihList, data.jenis_mutasi),
+        [daftarRuangan, asetTerpilihList, data.jenis_mutasi]
+    );
+
+    const daftarPenggunaTersaring = useMemo(
+        () => filterPjTujuan(daftarPengguna, asetTerpilihList, data.jenis_mutasi),
+        [daftarPengguna, asetTerpilihList, data.jenis_mutasi]
+    );
+
+    // Sinkronkan ruangan tujuan & PJ tujuan saat jenis_mutasi atau aset terpilih berubah
+    useEffect(() => {
+        if (isPerubahanPj) {
+            const ruanganAsal = asetTerpilihList[0]?.id_ruangan_asal;
+            const target = ruanganAsal != null ? String(ruanganAsal) : '';
+            if (String(data.id_ruangan_tujuan) !== target) {
+                setData('id_ruangan_tujuan', target);
+            }
+            if (
+                asetTerpilihList.length === 1
+                && asetTerpilihList[0].id_pengguna_pj_asal != null
+                && String(data.id_pengguna_pj_tujuan) === String(asetTerpilihList[0].id_pengguna_pj_asal)
+            ) {
+                setData('id_pengguna_pj_tujuan', '');
+            }
+            return;
+        }
+
+        if (
+            data.id_ruangan_tujuan
+            && !daftarRuanganTersaring.some((r) => String(r.id_ruangan) === String(data.id_ruangan_tujuan))
+        ) {
+            setData('id_ruangan_tujuan', '');
+        }
+    }, [
+        isPerubahanPj,
+        asetTerpilihList,
+        daftarRuanganTersaring,
+        data.id_ruangan_tujuan,
+        data.id_pengguna_pj_tujuan,
+    ]);
+
     // Stepper dinamis (1: Pilih aset & tujuan -> 2: Lampirkan dokumen -> 3: Siap kirim)
     const tahapProgres = useMemo(() => {
-        const step1 = data.selected_assets.length > 0 && data.id_ruangan_tujuan && data.perihal && data.alasan_mutasi;
+        const tujuanSiap = isPerubahanPj
+            ? Boolean(data.id_pengguna_pj_tujuan)
+            : Boolean(data.id_ruangan_tujuan);
+        const step1 = data.selected_assets.length > 0 && tujuanSiap && data.perihal && data.alasan_mutasi;
         const step2 = data.lampiran.length > 0;
         return {
             step1,
             step2,
             step3: step1 && step2,
         };
-    }, [data]);
+    }, [data, isPerubahanPj]);
 
     // Toggle pilihan aset
     const handleToggleAset = (idAset) => {
@@ -124,24 +179,18 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         if (!data.selected_assets || data.selected_assets.length === 0) {
             listError.push('Minimal harus memilih 1 aset unit yang akan dimutasi.');
         }
-        if (!data.id_ruangan_tujuan) {
+        if (!isPerubahanPj && !data.id_ruangan_tujuan) {
             listError.push('Lokasi ruangan tujuan wajib dipilih.');
         }
 
-        // Cek apakah ruangan tujuan sama dengan ruangan asal untuk setiap aset
-        if (data.id_ruangan_tujuan && data.selected_assets.length > 0) {
-            data.selected_assets.forEach((idAset) => {
-                const aset = asetMap.get(idAset);
-                if (aset && String(aset.id_ruangan_asal) === String(data.id_ruangan_tujuan)) {
-                    const pjBerubah = data.id_pengguna_pj_tujuan && String(data.id_pengguna_pj_tujuan) !== String(aset.id_pengguna_pj_asal);
-                    if (!pjBerubah) {
-                        listError.push(
-                            `Aset "${aset.nama_barang}": Ruangan tujuan tidak boleh sama dengan ruangan asal (${aset.ruangan_asal_nama}) kecuali penanggung jawab tujuan diubah.`
-                        );
-                    }
-                }
-            });
-        }
+        const errorAturan = validasiAturanMutasi(
+            data.jenis_mutasi,
+            asetTerpilihList,
+            data.id_ruangan_tujuan,
+            data.id_pengguna_pj_tujuan,
+            daftarRuangan
+        );
+        listError.push(...errorAturan);
 
         if (tipeAksi === 'diajukan' && (!data.lampiran || data.lampiran.length === 0)) {
             listError.push('Minimal 1 berkas dokumen persetujuan penerima / pendukung mutasi wajib dilampirkan sebelum mengirim usulan.');
@@ -167,11 +216,17 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         setAksiAktif(tipeAksi);
 
         // Siapkan struktur items
-        const items = data.selected_assets.map((idAset) => ({
-            id_aset: idAset,
-            id_ruangan_tujuan: parseInt(data.id_ruangan_tujuan, 10),
-            id_pengguna_pj_tujuan: data.id_pengguna_pj_tujuan ? parseInt(data.id_pengguna_pj_tujuan, 10) : null,
-        }));
+        const items = data.selected_assets.map((idAset) => {
+            const aset = asetMap.get(idAset);
+            const idRuangan = isPerubahanPj
+                ? (aset?.id_ruangan_asal ? parseInt(aset.id_ruangan_asal, 10) : null)
+                : parseInt(data.id_ruangan_tujuan, 10);
+            return {
+                id_aset: idAset,
+                id_ruangan_tujuan: idRuangan,
+                id_pengguna_pj_tujuan: data.id_pengguna_pj_tujuan ? parseInt(data.id_pengguna_pj_tujuan, 10) : null,
+            };
+        });
 
         transform((dataAwal) => ({
             ...dataAwal,
@@ -307,14 +362,14 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                                         onChange={(e) => setData('jenis_mutasi', e.target.value)}
                                         className="w-full"
                                     >
-                                        <option value="Antarruangan dalam fakultas">
-                                            Antarruangan dalam fakultas
+                                        <option value={JENIS_MUTASI_ANTARRUANGAN}>
+                                            {JENIS_MUTASI_ANTARRUANGAN}
                                         </option>
-                                        <option value="Perubahan penanggung jawab">
-                                            Perubahan penanggung jawab
+                                        <option value={JENIS_MUTASI_PERUBAHAN_PJ}>
+                                            {JENIS_MUTASI_PERUBAHAN_PJ}
                                         </option>
-                                        <option value="Antarunit kerja internal FTI">
-                                            Antarunit kerja internal FTI
+                                        <option value={JENIS_MUTASI_ANTARUNIT}>
+                                            {JENIS_MUTASI_ANTARUNIT}
                                         </option>
                                     </SelectInput>
                                 </Field>
@@ -443,35 +498,64 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                         <IsiKartu className="space-y-4">
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <Field
-                                    label="Lokasi ruangan tujuan"
-                                    wajib
-                                    error={errors.id_ruangan_tujuan}
+                                    label={
+                                        isPerubahanPj
+                                            ? 'Lokasi ruangan tujuan (mengikuti ruangan asal)'
+                                            : 'Lokasi ruangan tujuan'
+                                    }
+                                    wajib={!isPerubahanPj}
+                                    error={
+                                        errors.id_ruangan_tujuan
+                                        || Object.entries(errors).find(([k]) => k.endsWith('.id_ruangan_tujuan'))?.[1]
+                                    }
                                 >
                                     <SelectInput
                                         value={data.id_ruangan_tujuan}
                                         onChange={(e) => setData('id_ruangan_tujuan', e.target.value)}
-                                        className="w-full"
+                                        disabled={isPerubahanPj}
+                                        className={`w-full ${isPerubahanPj ? 'cursor-not-allowed bg-ink-100/70 opacity-80' : ''}`}
                                     >
-                                        <option value="">-- Pilih ruangan tujuan --</option>
-                                        {daftarRuangan.map((r) => (
+                                        <option value="">
+                                            {isPerubahanPj
+                                                ? '-- Otomatis mengikuti ruangan asal aset --'
+                                                : '-- Pilih ruangan tujuan --'}
+                                        </option>
+                                        {daftarRuanganTersaring.map((r) => (
                                             <option key={r.id_ruangan} value={r.id_ruangan}>
                                                 {r.label}
                                             </option>
                                         ))}
                                     </SelectInput>
+                                    {isPerubahanPj && asetTerpilihList.length > 1 && (
+                                        <p className="mt-1 text-[11px] text-ink-500">
+                                            Saat disimpan, ruangan tujuan tiap aset otomatis mengikuti ruangan asalnya masing-masing.
+                                        </p>
+                                    )}
                                 </Field>
 
                                 <Field
-                                    label="Penanggung jawab baru (opsional)"
-                                    error={errors.id_pengguna_pj_tujuan}
+                                    label={
+                                        isPerubahanPj
+                                            ? 'Penanggung jawab baru'
+                                            : 'Penanggung jawab baru (opsional)'
+                                    }
+                                    wajib={isPerubahanPj}
+                                    error={
+                                        errors.id_pengguna_pj_tujuan
+                                        || Object.entries(errors).find(([k]) => k.endsWith('.id_pengguna_pj_tujuan'))?.[1]
+                                    }
                                 >
                                     <SelectInput
                                         value={data.id_pengguna_pj_tujuan}
                                         onChange={(e) => setData('id_pengguna_pj_tujuan', e.target.value)}
                                         className="w-full"
                                     >
-                                        <option value="">-- Tetap penanggung jawab lama / Ditentukan operator --</option>
-                                        {daftarPengguna.map((p) => (
+                                        <option value="">
+                                            {isPerubahanPj
+                                                ? '-- Pilih penanggung jawab baru --'
+                                                : '-- Tetap penanggung jawab lama / Ditentukan operator --'}
+                                        </option>
+                                        {daftarPenggunaTersaring.map((p) => (
                                             <option key={p.id_pengguna} value={p.id_pengguna}>
                                                 {p.nama_lengkap} {p.nip ? `(NIP: ${p.nip})` : ''}
                                             </option>

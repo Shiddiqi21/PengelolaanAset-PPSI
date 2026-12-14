@@ -1001,7 +1001,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
                                     <div className="border-t border-line/60 pt-2 text-xs">
                                         <span className="text-ink-500">Jenis Mutasi:</span>
                                         <p className="font-semibold text-ink-900 mt-0.5">
-                                            {pengajuan.mutasi_meta?.jenis_mutasi || 'Antarruangan dalam fakultas'}
+                                            {pengajuan.mutasi_meta?.jenis_mutasi || 'Antarruangan dalam departemen/unit'}
                                         </p>
                                     </div>
                                     {pengajuan.mutasi_meta?.tanggal_mutasi && pengajuan.mutasi_meta.tanggal_mutasi !== '-' && (

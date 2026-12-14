@@ -60,7 +60,11 @@ class UpdateMutasiRequest extends FormRequest
             'alasan_mutasi' => ['required', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id_aset' => ['required', 'integer', 'exists:aset,id_aset'],
-            'items.*.id_ruangan_tujuan' => ['required', 'integer', 'exists:ruangan,id_ruangan'],
+            'items.*.id_ruangan_tujuan' => [
+                $this->input('jenis_mutasi') === \App\Support\AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ ? 'nullable' : 'required',
+                'integer',
+                'exists:ruangan,id_ruangan',
+            ],
             'items.*.id_pengguna_pj_tujuan' => ['nullable', 'integer', 'exists:pengguna,id_pengguna'],
             'lampiran' => ['nullable', 'array'],
             'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
@@ -148,17 +152,19 @@ class UpdateMutasiRequest extends FormRequest
                     continue;
                 }
 
-                $idRuanganAsal = $penempatanAktif->id_ruangan;
-                $idPjAsal = $penempatanAktif->id_pengguna_pj;
-
-                if ($idRuanganTujuan && (int) $idRuanganTujuan === (int) $idRuanganAsal) {
-                    $pjBerubah = ! empty($idPjTujuan) && (int) $idPjTujuan !== (int) $idPjAsal;
-                    if (! $pjBerubah) {
-                        $validator->errors()->add(
-                            "items.{$idx}.id_ruangan_tujuan",
-                            "Ruangan tujuan tidak boleh sama dengan ruangan asal ({$penempatanAktif->ruangan?->nama_ruangan}) kecuali penanggung jawab tujuan diubah."
-                        );
-                    }
+                $ruanganTujuan = $idRuanganTujuan
+                    ? \App\Models\Ruangan::with('unit')->find($idRuanganTujuan)
+                    : null;
+                $errorMutasi = \App\Support\AsetGuard::validasiItemMutasi(
+                    $aset,
+                    (string) $this->input('jenis_mutasi', ''),
+                    $idRuanganTujuan ? (int) $idRuanganTujuan : null,
+                    ! empty($idPjTujuan) ? (int) $idPjTujuan : null,
+                    (int) $idx,
+                    $ruanganTujuan
+                );
+                foreach ($errorMutasi as $field => $pesan) {
+                    $validator->errors()->add($field, $pesan);
                 }
             }
         });

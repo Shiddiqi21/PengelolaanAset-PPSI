@@ -571,4 +571,224 @@ class MutasiAsetTest extends TestCase
                 $this->assertStringContainsString('Optimalisasi', $item['alasan_mutasi']);
             });
     }
+
+    public function test_validasi_antarruangan_departemen_unit_dan_kompatibilitas_label_lama(): void
+    {
+        [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
+            $this->siapkanDataValidasiJenisMutasi();
+
+        // Tolak jika ruangan tujuan sama dengan ruangan asal (label baru)
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'draft',
+                'perihal' => 'Mutasi ruangan sama',
+                'jenis_mutasi' => 'Antarruangan dalam departemen/unit',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji validasi ruangan sama',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA1->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
+
+        // Tolak jika ruangan tujuan berada di unit BERBEDA
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'draft',
+                'perihal' => 'Mutasi beda unit tapi pilih antarruangan',
+                'jenis_mutasi' => 'Antarruangan dalam departemen/unit',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji validasi beda unit',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganB1->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
+
+        // Lolos jika ruangan berbeda dalam unit yang sama (label baru)
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'draft',
+                'perihal' => 'Mutasi valid antarruangan',
+                'jenis_mutasi' => 'Antarruangan dalam departemen/unit',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji lolos antarruangan',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasNoErrors();
+
+        // Kompatibilitas label lama "Antarruangan dalam fakultas" tetap berlaku aturan yang sama
+        $this->actingAs($pegawai)
+            ->post(route('pegawai.usulan.mutasi.store'), [
+                'perihal' => 'Usulan label lama beda unit',
+                'jenis_mutasi' => 'Antarruangan dalam fakultas',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji kompatibilitas label lama',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganB1->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
+    }
+
+    public function test_validasi_antarunit_internal_fti(): void
+    {
+        [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
+            $this->siapkanDataValidasiJenisMutasi();
+
+        // Tolak jika ruangan tujuan masih satu unit dengan ruangan asal
+        $this->actingAs($pegawai)
+            ->post(route('pegawai.usulan.mutasi.store'), [
+                'perihal' => 'Usulan antarunit satu unit',
+                'jenis_mutasi' => 'Antarunit kerja internal FTI',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji tolak satu unit',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
+
+        // Lolos jika ruangan tujuan di unit berbeda
+        $this->actingAs($pegawai)
+            ->post(route('pegawai.usulan.mutasi.store'), [
+                'perihal' => 'Usulan antarunit valid',
+                'jenis_mutasi' => 'Antarunit kerja internal FTI',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji lolos beda unit',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganB1->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_validasi_perubahan_penanggung_jawab_dan_auto_ruangan_asal(): void
+    {
+        [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
+            $this->siapkanDataValidasiJenisMutasi();
+
+        // Tolak jika PJ baru kosong
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'draft',
+                'perihal' => 'Mutasi PJ kosong',
+                'jenis_mutasi' => 'Perubahan penanggung jawab',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji PJ wajib',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.id_pengguna_pj_tujuan');
+
+        // Tolak jika PJ baru sama dengan PJ asal
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'draft',
+                'perihal' => 'Mutasi PJ sama',
+                'jenis_mutasi' => 'Perubahan penanggung jawab',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji PJ sama',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA1->id_ruangan,
+                    'id_pengguna_pj_tujuan' => $pegawai->id_pengguna,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.id_pengguna_pj_tujuan');
+
+        // Lolos meskipun kirim ruangan berbeda / kosong -> otomatis disimpan sama dengan ruangan asal
+        $this->actingAs($pegawai)
+            ->post(route('pegawai.usulan.mutasi.store'), [
+                'perihal' => 'Mutasi PJ valid',
+                'jenis_mutasi' => 'Perubahan penanggung jawab',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji auto ruangan asal',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganB1->id_ruangan,
+                    'id_pengguna_pj_tujuan' => $pjBaru->id_pengguna,
+                ]],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $item = ItemMutasi::query()->where('id_aset', $aset->id_aset)->latest('id_item_mutasi')->first();
+        $this->assertNotNull($item);
+        $this->assertSame($ruanganA1->id_ruangan, $item->id_ruangan_tujuan);
+        $this->assertSame($pjBaru->id_pengguna, $item->id_pengguna_pj);
+    }
+
+    public function test_aset_dalam_mutasi_aktif_disembunyikan_dari_form_kepala_unit_dan_pegawai(): void
+    {
+        Storage::fake('public');
+        [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
+            $this->siapkanDataValidasiJenisMutasi();
+
+        $this->actingAs($pemohon)
+            ->post(route('pemohon.pengajuan.mutasi.store'), [
+                'aksi' => 'diajukan',
+                'perihal' => 'Mutasi aktif mengunci pilihan aset',
+                'jenis_mutasi' => 'Antarruangan dalam departemen/unit',
+                'tanggal_mutasi' => now()->format('Y-m-d'),
+                'alasan_mutasi' => 'Uji aset aktif tidak muncul di form baru',
+                'items' => [[
+                    'id_aset' => $aset->id_aset,
+                    'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+                'lampiran' => [UploadedFile::fake()->create('surat-mutasi.pdf', 120, 'application/pdf')],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($pemohon)
+            ->get(route('pemohon.mutasi'))
+            ->assertOk()
+            ->assertInertia(function ($page) use ($aset) {
+                $ids = collect($page->toArray()['props']['daftarAset'])->pluck('id_aset')->all();
+                $this->assertNotContains($aset->id_aset, $ids);
+            });
+
+        $this->actingAs($pegawai)
+            ->get(route('pegawai.usulan'))
+            ->assertOk()
+            ->assertInertia(function ($page) use ($aset) {
+                $ids = collect($page->toArray()['props']['asetUnit'])->pluck('id_aset')->all();
+                $this->assertNotContains($aset->id_aset, $ids);
+            });
+    }
+
+    private function siapkanDataValidasiJenisMutasi(): array
+    {
+        $unitA = Unit::create(['nama_unit' => 'Departemen Uji A', 'jenis_unit' => 'departemen']);
+        $unitB = Unit::create(['nama_unit' => 'Departemen Uji B', 'jenis_unit' => 'departemen']);
+
+        $ruanganA1 = $this->buatRuangan('Ruang A1', 'UA-101', $unitA);
+        $ruanganA2 = $this->buatRuangan('Ruang A2', 'UA-102', $unitA);
+        $ruanganB1 = $this->buatRuangan('Ruang B1', 'UB-201', $unitB);
+
+        $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unitA->id_unit]);
+        $pegawai = $this->akun(PeranNama::PEGAWAI, ['id_unit' => $unitA->id_unit]);
+        $pjBaru = $this->akun(PeranNama::PEGAWAI, ['id_unit' => $unitA->id_unit]);
+
+        $aset = $this->buatAsetAktif($ruanganA1, $pegawai);
+
+        return [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset];
+    }
 }

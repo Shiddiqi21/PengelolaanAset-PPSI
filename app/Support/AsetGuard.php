@@ -7,6 +7,7 @@ use App\Models\ItemMutasi;
 use App\Models\ItemPenghapusan;
 use App\Models\ItemPerbaikan;
 use App\Models\PemeliharaanAset;
+use App\Models\Ruangan;
 use App\Models\User;
 
 /**
@@ -188,5 +189,113 @@ final class AsetGuard
         }
 
         return null;
+    }
+
+    public const JENIS_MUTASI_ANTARRUANGAN = 'Antarruangan dalam departemen/unit';
+    public const JENIS_MUTASI_ANTARRUANGAN_LAMA = 'Antarruangan dalam fakultas';
+    public const JENIS_MUTASI_PERUBAHAN_PJ = 'Perubahan penanggung jawab';
+    public const JENIS_MUTASI_ANTARUNIT = 'Antarunit kerja internal FTI';
+
+    public static function isMutasiAntarruangan(string $jenisMutasi): bool
+    {
+        return in_array($jenisMutasi, [
+            self::JENIS_MUTASI_ANTARRUANGAN,
+            self::JENIS_MUTASI_ANTARRUANGAN_LAMA,
+        ], true);
+    }
+
+    /**
+     * Validasi kesesuaian ruangan tujuan dan PJ tujuan terhadap posisi penempatan aktif
+     * berdasarkan jenis_mutasi yang dipilih.
+     *
+     * Mengembalikan daftar pasangan [field => pesan] dalam Bahasa Indonesia jika ada pelanggaran.
+     *
+     * @return array<string, string>
+     */
+    public static function validasiItemMutasi(
+        Aset $aset,
+        string $jenisMutasi,
+        ?int $idRuanganTujuan,
+        ?int $idPjTujuan,
+        int $idx,
+        ?Ruangan $ruanganTujuan = null
+    ): array {
+        $errors = [];
+        $penempatanAktif = $aset->penempatanAktif;
+        if (! $penempatanAktif) {
+            return $errors;
+        }
+
+        $idRuanganAsal = (int) $penempatanAktif->id_ruangan;
+        $idPjAsal = $penempatanAktif->id_pengguna_pj ? (int) $penempatanAktif->id_pengguna_pj : null;
+        $idUnitAsal = $penempatanAktif->ruangan?->id_unit;
+        $namaAset = "\"{$aset->nama_barang}\" ({$aset->kode_aset})";
+        $namaRuanganAsal = $penempatanAktif->ruangan?->nama_ruangan ?? 'ruangan asal';
+
+        // Untuk perubahan PJ, ruangan tujuan otomatis mengikuti ruangan asal.
+        if ($jenisMutasi === self::JENIS_MUTASI_PERUBAHAN_PJ) {
+            if ($idPjTujuan === null) {
+                $errors["items.{$idx}.id_pengguna_pj_tujuan"] =
+                    "Untuk jenis mutasi \"Perubahan penanggung jawab\", penanggung jawab baru wajib dipilih untuk aset {$namaAset}.";
+            } elseif ($idPjAsal !== null && $idPjTujuan === $idPjAsal) {
+                $namaPjAsal = $penempatanAktif->penanggungJawab?->nama_lengkap ?? 'PJ asal';
+                $errors["items.{$idx}.id_pengguna_pj_tujuan"] =
+                    "Untuk jenis mutasi \"Perubahan penanggung jawab\", penanggung jawab baru aset {$namaAset} wajib berbeda dari PJ asal ({$namaPjAsal}).";
+            }
+
+            return $errors;
+        }
+
+        if (! $idRuanganTujuan) {
+            $errors["items.{$idx}.id_ruangan_tujuan"] =
+                "Lokasi ruangan tujuan wajib dipilih untuk aset {$namaAset}.";
+
+            return $errors;
+        }
+
+        $ruanganSama = $idRuanganTujuan === $idRuanganAsal;
+        $pjSama = ($idPjTujuan === null && $idPjAsal === null)
+            || ($idPjTujuan !== null && $idPjAsal !== null && $idPjTujuan === $idPjAsal);
+
+        if ($ruanganSama && ($idPjTujuan === null || $pjSama)) {
+            $errors["items.{$idx}.id_ruangan_tujuan"] =
+                "Mutasi aset {$namaAset} tidak memiliki perubahan: ruangan tujuan ({$namaRuanganAsal}) dan penanggung jawab tujuan sama dengan posisi asal.";
+
+            return $errors;
+        }
+
+        if (self::isMutasiAntarruangan($jenisMutasi)) {
+            if ($ruanganSama) {
+                $errors["items.{$idx}.id_ruangan_tujuan"] =
+                    "Untuk jenis mutasi \"Antarruangan dalam departemen/unit\", ruangan tujuan aset {$namaAset} wajib berbeda dari ruangan asal ({$namaRuanganAsal}).";
+            } else {
+                $ruanganTujuan ??= Ruangan::with('unit')->find($idRuanganTujuan);
+                $idUnitTujuan = $ruanganTujuan?->id_unit;
+
+                if ($idUnitAsal !== null && $idUnitTujuan !== null && (int) $idUnitTujuan !== (int) $idUnitAsal) {
+                    $namaUnitTujuan = $ruanganTujuan?->unit?->nama_unit ?? 'unit lain';
+                    $errors["items.{$idx}.id_ruangan_tujuan"] =
+                        "Untuk jenis mutasi \"Antarruangan dalam departemen/unit\", ruangan tujuan aset {$namaAset} harus berada pada departemen/unit yang sama dengan asal (bukan {$namaUnitTujuan}).";
+                }
+            }
+        }
+
+        if ($jenisMutasi === self::JENIS_MUTASI_ANTARUNIT) {
+            if ($ruanganSama) {
+                $errors["items.{$idx}.id_ruangan_tujuan"] =
+                    "Untuk jenis mutasi \"Antarunit kerja internal FTI\", ruangan tujuan aset {$namaAset} wajib berbeda dan berada pada unit kerja yang berbeda dari ruangan asal ({$namaRuanganAsal}).";
+            } else {
+                $ruanganTujuan ??= Ruangan::with('unit')->find($idRuanganTujuan);
+                $idUnitTujuan = $ruanganTujuan?->id_unit;
+
+                if ($idUnitAsal !== null && $idUnitTujuan !== null && (int) $idUnitTujuan === (int) $idUnitAsal) {
+                    $namaUnit = $ruanganTujuan?->unit?->nama_unit ?? 'unit asal';
+                    $errors["items.{$idx}.id_ruangan_tujuan"] =
+                        "Untuk jenis mutasi \"Antarunit kerja internal FTI\", ruangan tujuan aset {$namaAset} harus berada pada unit kerja yang berbeda dari unit asal ({$namaUnit}).";
+                }
+            }
+        }
+
+        return $errors;
     }
 }

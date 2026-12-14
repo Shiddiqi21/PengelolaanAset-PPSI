@@ -360,8 +360,15 @@ class PengajuanController extends Controller
             ->orderBy('nomor_ruangan')
             ->get(['id_ruangan', 'nomor_ruangan', 'nama_ruangan']);
 
+        $asetIdsBentrok = array_values(array_unique(array_merge(
+            AsetGuard::asetIdsPerbaikanAktif(),
+            AsetGuard::asetIdsMutasiAktif(),
+            AsetGuard::asetIdsPenghapusanAktif()
+        )));
+
         $asetUnit = Aset::query()
             ->where('status_aset', 'aktif')
+            ->when(! empty($asetIdsBentrok), fn ($q) => $q->whereNotIn('id_aset', $asetIdsBentrok))
             ->when($user->id_unit, function ($q) use ($user) {
                 $q->whereHas('penempatanAktif', function ($qp) use ($user) {
                     $qp->where('id_pengguna_pj', $user->id_pengguna)
@@ -395,6 +402,7 @@ class PengajuanController extends Controller
                         ? "{$ruangan->nama_ruangan} (R. {$ruangan->nomor_ruangan})"
                         : 'Belum ditempatkan',
                     'id_ruangan_asal' => $penempatan?->id_ruangan,
+                    'id_unit_asal' => $ruangan?->id_unit,
                     'ruangan_asal_nama' => $ruangan
                         ? ($gedung ? "{$gedung->nama_gedung} - {$ruangan->nama_ruangan}" : $ruangan->nama_ruangan)
                         : 'Belum ditentukan',
@@ -409,6 +417,7 @@ class PengajuanController extends Controller
             ->get()
             ->map(fn (Ruangan $r) => [
                 'id_ruangan' => $r->id_ruangan,
+                'id_unit' => $r->id_unit,
                 'nomor_ruangan' => $r->nomor_ruangan,
                 'nama_ruangan' => $r->nama_ruangan,
                 'gedung_nama' => $r->gedung?->nama_gedung ?? '-',
@@ -801,6 +810,8 @@ class PengajuanController extends Controller
     {
         $user = $request->user()->load(['unit', 'subUnit']);
 
+        $isPerubahanPj = $request->input('jenis_mutasi') === AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ;
+
         $validated = $request->validate([
             'perihal' => ['required', 'string', 'max:255'],
             'jenis_mutasi' => ['required', 'string', 'max:100'],
@@ -808,7 +819,7 @@ class PengajuanController extends Controller
             'alasan_mutasi' => ['required', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.id_aset' => ['required', 'integer', 'distinct', 'exists:aset,id_aset'],
-            'items.*.id_ruangan_tujuan' => ['required', 'integer', 'exists:ruangan,id_ruangan'],
+            'items.*.id_ruangan_tujuan' => [$isPerubahanPj ? 'nullable' : 'required', 'integer', 'exists:ruangan,id_ruangan'],
             'items.*.id_pengguna_pj_tujuan' => ['nullable', 'integer', 'exists:pengguna,id_pengguna'],
             'lampiran' => ['nullable', 'array'],
             'lampiran.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx', 'max:10240'],
@@ -828,7 +839,46 @@ class PengajuanController extends Controller
             return back()->withErrors(['items' => $errorAsetMutasi])->withInput();
         }
 
-        $pengajuan = DB::transaction(function () use ($request, $user, $validated) {
+        $asetsMutasi = Aset::query()
+            ->with(['penempatanAktif.ruangan', 'penempatanAktif.penanggungJawab'])
+            ->whereIn('id_aset', $asetIdsMutasi)
+            ->get()
+            ->keyBy('id_aset');
+        $ruanganIdsTujuan = collect($validated['items'])->pluck('id_ruangan_tujuan')->filter()->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $ruangansTujuan = $ruanganIdsTujuan !== []
+            ? Ruangan::query()->with('unit')->whereIn('id_ruangan', $ruanganIdsTujuan)->get()->keyBy('id_ruangan')
+            : collect();
+
+        $errorsJenisMutasi = [];
+        foreach ($validated['items'] as $idx => $itemData) {
+            $aset = $asetsMutasi->get((int) $itemData['id_aset']);
+            if (! $aset) {
+                continue;
+            }
+            if (! $aset->penempatanAktif) {
+                $errorsJenisMutasi["items.{$idx}.id_aset"] = "Aset \"{$aset->nama_barang}\" ({$aset->kode_aset}) belum memiliki penempatan aktif.";
+                continue;
+            }
+            $idRuanganItem = ! empty($itemData['id_ruangan_tujuan']) ? (int) $itemData['id_ruangan_tujuan'] : null;
+            $ruanganTujuan = $idRuanganItem ? $ruangansTujuan->get($idRuanganItem) : null;
+            $itemErrors = AsetGuard::validasiItemMutasi(
+                $aset,
+                (string) $validated['jenis_mutasi'],
+                $idRuanganItem,
+                ! empty($itemData['id_pengguna_pj_tujuan']) ? (int) $itemData['id_pengguna_pj_tujuan'] : null,
+                (int) $idx,
+                $ruanganTujuan
+            );
+            foreach ($itemErrors as $field => $pesan) {
+                $errorsJenisMutasi[$field] = $pesan;
+            }
+        }
+
+        if ($errorsJenisMutasi !== []) {
+            return back()->withErrors($errorsJenisMutasi)->withInput();
+        }
+
+        $pengajuan = DB::transaction(function () use ($request, $user, $validated, $isPerubahanPj, $asetsMutasi) {
             $tahun = now()->format('Y');
             $prefix = "MTS-{$tahun}-";
             $terakhir = Pengajuan::query()
@@ -871,10 +921,14 @@ class PengajuanController extends Controller
             ]);
 
             foreach ($validated['items'] as $itemData) {
+                $idRuanganTujuan = $isPerubahanPj
+                    ? ($asetsMutasi->get((int) $itemData['id_aset'])?->penempatanAktif?->id_ruangan ?? ($itemData['id_ruangan_tujuan'] ?? null))
+                    : $itemData['id_ruangan_tujuan'];
+
                 ItemMutasi::query()->create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'id_aset' => $itemData['id_aset'],
-                    'id_ruangan_tujuan' => $itemData['id_ruangan_tujuan'],
+                    'id_ruangan_tujuan' => $idRuanganTujuan,
                     'id_pengguna_pj' => $itemData['id_pengguna_pj_tujuan'] ?? null,
                 ]);
             }
@@ -3155,7 +3209,7 @@ class PengajuanController extends Controller
             return null;
         }
 
-        $jenisMutasi = 'Antarruangan dalam fakultas';
+        $jenisMutasi = 'Antarruangan dalam departemen/unit';
         if (preg_match('/^Jenis Mutasi:\s*(.*)$/m', $pengajuan->keterangan ?? '', $m)) {
             $jenisMutasi = trim($m[1]);
         }
@@ -3383,7 +3437,7 @@ class PengajuanController extends Controller
                     'ruangan_tujuan' => $ruanganTujuan,
                     'pj_asal' => $pjAsal,
                     'pj_tujuan' => $pjTujuan,
-                    'jenis_mutasi' => $mutasiMeta['jenis_mutasi'] ?? 'Antarruangan dalam fakultas',
+                    'jenis_mutasi' => $mutasiMeta['jenis_mutasi'] ?? 'Antarruangan dalam departemen/unit',
                     'tanggal_mutasi' => $mutasiMeta['tanggal_mutasi'] ?? '-',
                     'alasan_mutasi' => $mutasiMeta['alasan_mutasi'] ?? '-',
                 ];

@@ -36,7 +36,7 @@ function ekstrakMutasiMeta(keterangan) {
     if (!keterangan) {
         return {
             perihal: '-',
-            jenis_mutasi: 'Antarruangan dalam fakultas',
+            jenis_mutasi: 'Antarruangan dalam departemen/unit',
             tanggal_mutasi: '-',
             alasan_mutasi: '-',
         };
@@ -48,7 +48,7 @@ function ekstrakMutasiMeta(keterangan) {
 
     return {
         perihal: perihalMatch ? perihalMatch[1].trim() : '-',
-        jenis_mutasi: jenisMatch ? jenisMatch[1].trim() : 'Antarruangan dalam fakultas',
+        jenis_mutasi: jenisMatch ? jenisMatch[1].trim() : 'Antarruangan dalam departemen/unit',
         tanggal_mutasi: tglMatch ? tglMatch[1].trim() : '-',
         alasan_mutasi: alasanMatch ? alasanMatch[1].trim() : keterangan,
     };
