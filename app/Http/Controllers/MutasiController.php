@@ -800,10 +800,17 @@ class MutasiController extends Controller
 
             foreach ($pengajuan->itemMutasi as $item) {
                 $override = $itemsInput->get($item->id_item_mutasi);
-                $ruanganTujuanFinal = $override['id_ruangan_tujuan'] ?? $item->id_ruangan_tujuan;
-                $pjTujuanFinal = array_key_exists('id_pengguna_pj_tujuan', $override ?? [])
+                $penempatanAsal = $item->aset?->penempatanAktif;
+                $pjAsalAktif = $penempatanAsal?->id_pengguna_pj;
+
+                $ruanganTujuanFinal = $jenisMutasi === AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ && $penempatanAsal
+                    ? $penempatanAsal->id_ruangan
+                    : ($override['id_ruangan_tujuan'] ?? $item->id_ruangan_tujuan);
+
+                $pjInput = array_key_exists('id_pengguna_pj_tujuan', $override ?? [])
                     ? $override['id_pengguna_pj_tujuan']
                     : $item->id_pengguna_pj;
+                $pjTujuanFinal = ! empty($pjInput) ? (int) $pjInput : $pjAsalAktif;
 
                 // 1. Tutup penempatan lama yang masih aktif
                 PenempatanAset::where('id_aset', $item->id_aset)

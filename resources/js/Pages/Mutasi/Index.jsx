@@ -566,7 +566,7 @@ export default function MutasiIndex({
                                                                 onChange={(e) => handleItemChange(it.id_item_mutasi, 'id_pengguna_pj_tujuan', e.target.value)}
                                                                 className="w-full text-xs mt-1"
                                                             >
-                                                                <option value="">-- Tetap PJ lama / Mengikuti ruangan --</option>
+                                                                <option value="">-- Tetap penanggung jawab lama --</option>
                                                                 {daftarPengguna.map((p) => (
                                                                     <option key={p.id_pengguna} value={p.id_pengguna}>
                                                                         {p.nama_lengkap} {p.nip ? `(${p.nip})` : ''}

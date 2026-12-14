@@ -258,7 +258,7 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                     <TombolLink href={route('pemohon.perbaikan')} varian="sekunder">
                         + Perbaikan
                     </TombolLink>
-                    <TombolLink href={route('pemohon.pengadaan')}>
+                    <TombolLink href={route('pemohon.pengadaan')} varian="sekunder">
                         + Pengadaan
                     </TombolLink>
                 </div>

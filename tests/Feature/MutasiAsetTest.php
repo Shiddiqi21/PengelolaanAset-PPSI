@@ -890,6 +890,23 @@ class MutasiAsetTest extends TestCase
 
         $this->assertSame('disetujui_pimpinan', $pengajuan->fresh()->status);
         $this->assertSame($ruanganA1->id_ruangan, $aset->fresh()->penempatanAktif->id_ruangan);
+
+        // Eksekusi valid tanpa mengisi PJ baru -> ruangan pindah ke Ruang A2 dan PJ lama tetap dipertahankan di Master Aset
+        $this->actingAs($operator)
+            ->post(route('mutasi.proses', $pengajuan->id_pengajuan), [
+                'tanggal_eksekusi' => now()->toDateString(),
+                'items' => [[
+                    'id_item_mutasi' => $itemMutasi->id_item_mutasi,
+                    'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertRedirect(route('mutasi.index'));
+
+        $penempatanBaru = $aset->fresh()->penempatanAktif;
+        $this->assertNotNull($penempatanBaru);
+        $this->assertSame($ruanganA2->id_ruangan, $penempatanBaru->id_ruangan);
+        $this->assertSame($pegawai->id_pengguna, $penempatanBaru->id_pengguna_pj);
     }
 
     private function siapkanDataValidasiJenisMutasi(): array
