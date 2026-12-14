@@ -359,9 +359,12 @@
                             @endif
                         </td>
                         <td>
+                            @php
+                                $spesifikasiBersih = \App\Http\Controllers\BastController::bersihkanSpesifikasi($item->spesifikasi, $item->aset?->merek_tipe);
+                            @endphp
                             <strong>{{ $item->nama_barang }}</strong>
-                            @if($item->spesifikasi)
-                                <br><span class="item-sub">{{ $item->spesifikasi }}</span>
+                            @if($spesifikasiBersih !== '')
+                                <br><span class="item-sub">{{ $spesifikasiBersih }}</span>
                             @endif
                             @if($item->keterangan)
                                 <br><span class="item-sub" style="font-style: italic;">Ket: {{ $item->keterangan }}</span>
@@ -583,7 +586,7 @@
                         <td class="text-center">{{ $item->kode_aset ?: '-' }}</td>
                         <td class="text-center">{{ $item->nomor_seri ?: $item->jumlah }}</td>
                         <td>{{ $item->nama_barang }}</td>
-                        <td>{{ $item->spesifikasi ?: '-' }}</td>
+                        <td>{{ \App\Http\Controllers\BastController::bersihkanSpesifikasi($item->spesifikasi, $item->aset?->merek_tipe) ?: '-' }}</td>
                         <td class="text-center">{{ $item->tahun_perolehan ?: ($item->aset?->tahun_perolehan ?? '-') }}</td>
                         <td class="text-right">
                             @php

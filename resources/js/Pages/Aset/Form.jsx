@@ -120,6 +120,7 @@ export default function Form({
     fokus = '',
     aset,
     kodeOtomatis,
+    kodeOtomatisPerKategori = {},
     tanggalHariIni,
     referensiPenerimaan,
     kategori = [],
@@ -129,16 +130,24 @@ export default function Form({
 }) {
     const edit = mode === 'edit';
     const [pratinjauFoto, setPratinjauFoto] = useState(null);
+    const [kodeDieditManual, setKodeDieditManual] = useState(false);
     const seksiNomorSeriRef = useRef(null);
     const seksiDokumenBastRef = useRef(null);
     const seksiPenempatanRef = useRef(null);
     const seksiStatusRef = useRef(null);
 
+    const kategoriAwalId = aset?.id_kategori ?? (kategori[0]?.id_kategori ?? '');
+    const kodeAwal =
+        aset?.kode_aset ??
+        kodeOtomatisPerKategori[String(kategoriAwalId)] ??
+        kodeOtomatis ??
+        '';
+
     const { data, setData, post, processing, errors, transform } = useForm({
         _method: edit ? 'PUT' : 'POST',
         dari_rekonsiliasi: Boolean(fokus),
-        kode_aset: aset?.kode_aset ?? kodeOtomatis ?? '',
-        id_kategori: aset?.id_kategori ?? (kategori[0]?.id_kategori ?? ''),
+        kode_aset: kodeAwal,
+        id_kategori: kategoriAwalId,
         nama_barang: aset?.nama_barang ?? '',
         merek_tipe: aset?.merek_tipe ?? '',
         nomor_seri: aset?.nomor_seri ?? '',
@@ -290,8 +299,13 @@ export default function Form({
                                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <KotakInput
                                         id="kode_aset"
-                                        label="Kode aset (tidak dapat diubah)"
+                                        label="Kode aset"
                                         value={data.kode_aset}
+                                        petunjuk={
+                                            String(data.id_kategori) !== String(aset.id_kategori)
+                                                ? 'Kategori berubah: kode diperbarui otomatis (cetak ulang label QR setelah disimpan)'
+                                                : 'Otomatis menyesuaikan jika kategori diubah'
+                                        }
                                         readOnly
                                     />
 
@@ -310,13 +324,24 @@ export default function Form({
                                         label="Kategori"
                                         wajib
                                         value={data.id_kategori}
-                                        onChange={(e) => setData('id_kategori', e.target.value)}
+                                        onChange={(e) => {
+                                            const idKatBaru = e.target.value;
+                                            const kodeBaru =
+                                                String(idKatBaru) === String(aset.id_kategori)
+                                                    ? aset.kode_aset
+                                                    : (kodeOtomatisPerKategori[String(idKatBaru)] ?? data.kode_aset);
+                                            setData((prev) => ({
+                                                ...prev,
+                                                id_kategori: idKatBaru,
+                                                kode_aset: kodeBaru,
+                                            }));
+                                        }}
                                         error={errors.id_kategori}
                                         required
                                     >
                                         {kategori.map((k) => (
                                             <option key={k.id_kategori} value={k.id_kategori}>
-                                                {k.nama_kategori}
+                                                {k.nama_kategori} ({k.kode_kategori})
                                             </option>
                                         ))}
                                     </KotakSelect>
@@ -587,8 +612,12 @@ export default function Form({
                                     id="kode_aset"
                                     label="Kode aset"
                                     value={data.kode_aset}
-                                    onChange={(e) => setData('kode_aset', e.target.value)}
-                                    petunjuk="Dibuat otomatis setelah disimpan"
+                                    onChange={(e) => {
+                                        const nilai = e.target.value;
+                                        setKodeDieditManual(nilai.trim() !== '');
+                                        setData('kode_aset', nilai);
+                                    }}
+                                    petunjuk="Otomatis menyesuaikan kategori yang dipilih (dapat diubah manual)"
                                     error={errors.kode_aset}
                                 />
 
@@ -608,13 +637,25 @@ export default function Form({
                                     label="Kategori"
                                     wajib
                                     value={data.id_kategori}
-                                    onChange={(e) => setData('id_kategori', e.target.value)}
+                                    onChange={(e) => {
+                                        const idKatBaru = e.target.value;
+                                        const kodeBaru = kodeOtomatisPerKategori[String(idKatBaru)];
+                                        if (!kodeDieditManual && kodeBaru) {
+                                            setData((prev) => ({
+                                                ...prev,
+                                                id_kategori: idKatBaru,
+                                                kode_aset: kodeBaru,
+                                            }));
+                                        } else {
+                                            setData('id_kategori', idKatBaru);
+                                        }
+                                    }}
                                     error={errors.id_kategori}
                                     required
                                 >
                                     {kategori.map((k) => (
                                         <option key={k.id_kategori} value={k.id_kategori}>
-                                            {k.nama_kategori}
+                                            {k.nama_kategori} ({k.kode_kategori})
                                         </option>
                                     ))}
                                 </KotakSelect>
