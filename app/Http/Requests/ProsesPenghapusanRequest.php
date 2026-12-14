@@ -108,21 +108,50 @@ class ProsesPenghapusanRequest extends FormRequest
 
     public function withValidator(Validator $validator): void
     {
-        if (! $this->has('items')) {
-            return;
-        }
-
         $validator->after(function (Validator $validator) {
+            /** @var Pengajuan|null $pengajuan */
+            $pengajuan = $this->route('pengajuan');
+            if ($pengajuan && ! $pengajuan instanceof Pengajuan) {
+                $pengajuan = Pengajuan::find($pengajuan);
+            }
+            $pengajuan?->loadMissing(['pemohon.unit', 'itemPenghapusan.aset.penempatanAktif.ruangan.unit']);
+
+            $normalisasiUnit = static function (?string $nama): string {
+                $teks = preg_replace('/\s+/u', ' ', trim((string) $nama)) ?? '';
+
+                return mb_strtolower($teks, 'UTF-8');
+            };
+
+            if (! $this->has('items')) {
+                if ($this->input('jalur_penghapusan') === 'sharing_internal' && $pengajuan) {
+                    $penerimaNorm = $normalisasiUnit($this->input('pihak_penerima'));
+                    if ($penerimaNorm !== '') {
+                        foreach ($pengajuan->itemPenghapusan as $it) {
+                            $namaUnitAsal = $it->aset?->penempatanAktif?->ruangan?->unit?->nama_unit
+                                ?? $pengajuan->pemohon?->unit?->nama_unit;
+                            if ($namaUnitAsal && $penerimaNorm === $normalisasiUnit($namaUnitAsal)) {
+                                $validator->errors()->add(
+                                    'pihak_penerima',
+                                    "Unit penerima Sharing Internal tidak boleh sama dengan unit asal yang mengembalikan aset ({$namaUnitAsal})."
+                                );
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                return;
+            }
+
             $items = $this->input('items');
             if (! is_array($items) || count($items) === 0) {
                 return;
             }
 
-            /** @var Pengajuan|null $pengajuan */
-            $pengajuan = $this->route('pengajuan');
-            $expectedIds = $pengajuan
-                ? $pengajuan->itemPenghapusan()->pluck('id_item_penghapusan')->map(fn ($id) => (int) $id)->all()
-                : [];
+            $itemsMap = $pengajuan
+                ? $pengajuan->itemPenghapusan->keyBy(fn ($it) => (int) $it->id_item_penghapusan)
+                : collect();
+            $expectedIds = $itemsMap->keys()->all();
 
             $seenIds = [];
 
@@ -167,6 +196,16 @@ class ProsesPenghapusanRequest extends FormRequest
                             "items.{$idx}.pihak_penerima",
                             'Unit atau instansi pihak penerima wajib diisi untuk jalur sharing/hibah.'
                         );
+                    } elseif ($jalur === 'sharing_internal' && $pengajuan) {
+                        $itemObj = $itemsMap->get($itemId);
+                        $namaUnitAsal = $itemObj?->aset?->penempatanAktif?->ruangan?->unit?->nama_unit
+                            ?? $pengajuan->pemohon?->unit?->nama_unit;
+                        if ($namaUnitAsal && $normalisasiUnit((string) $penerima) === $normalisasiUnit($namaUnitAsal)) {
+                            $validator->errors()->add(
+                                "items.{$idx}.pihak_penerima",
+                                "Unit penerima Sharing Internal tidak boleh sama dengan unit asal yang mengembalikan aset ({$namaUnitAsal})."
+                            );
+                        }
                     }
                 }
 

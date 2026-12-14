@@ -773,5 +773,43 @@ class BastTest extends TestCase
                 'items' => $items,
             ])
             ->assertSessionHasNoErrors();
+
+        // 7. Tolak jika satu kode/id aset master yang sama dipilih dua kali dalam satu BAST
+        $kategori = KategoriAset::query()->firstOrCreate(
+            ['kode_kategori' => 'KAT-ELK'],
+            ['nama_kategori' => 'Elektronik', 'masa_manfaat_tahun' => 4]
+        );
+        $asetMaster = Aset::query()->create([
+            'id_kategori' => $kategori->id_kategori,
+            'kode_aset' => 'FTI-2026-DUP1',
+            'nama_barang' => 'Laptop Uji Duplikat BAST',
+            'kondisi' => 'baik',
+            'status_aset' => 'aktif',
+        ]);
+
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Husnil Kamil, M.T.',
+                'pihak_kedua' => 'Dr. Eng Tati Erlina',
+                'items' => [
+                    [
+                        'id_aset' => $asetMaster->id_aset,
+                        'kode_aset' => $asetMaster->kode_aset,
+                        'nama_barang' => $asetMaster->nama_barang,
+                        'jumlah' => 1,
+                        'kondisi' => 'baik',
+                    ],
+                    [
+                        'id_aset' => $asetMaster->id_aset,
+                        'kode_aset' => $asetMaster->kode_aset,
+                        'nama_barang' => $asetMaster->nama_barang,
+                        'jumlah' => 1,
+                        'kondisi' => 'baik',
+                    ],
+                ],
+            ])
+            ->assertSessionHasErrors('items.1.id_aset');
     }
 }

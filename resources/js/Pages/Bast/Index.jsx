@@ -2441,12 +2441,26 @@ export default function BastIndex({
                                         </div>
 
                                         <MasterAsetCombobox
-                                            daftarAset={daftarAset}
+                                            daftarAset={daftarAset.filter((a) =>
+                                                !formBuat.data.items.some(
+                                                    (other, otherIdx) =>
+                                                        otherIdx !== idx &&
+                                                        other.id_aset &&
+                                                        String(other.id_aset) === String(a.id_aset)
+                                                )
+                                            )}
                                             selectedId={it.id_aset}
                                             rowIndex={idx}
                                             onSelect={(aset) => handlePilihMasterAset(idx, aset)}
                                             onClear={() => handleLepasMasterAset(idx)}
                                         />
+                                        {(formBuat.errors[`items.${idx}.id_aset`] ||
+                                            formBuat.errors[`items.${idx}.nama_barang`]) && (
+                                            <p className="text-[11px] font-medium text-rose-600">
+                                                {formBuat.errors[`items.${idx}.id_aset`] ||
+                                                    formBuat.errors[`items.${idx}.nama_barang`]}
+                                            </p>
+                                        )}
 
                                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                                             <div className="sm:col-span-4">

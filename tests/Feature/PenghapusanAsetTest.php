@@ -999,4 +999,51 @@ class PenghapusanAsetTest extends TestCase
         $this->assertEquals(1500000, (int) $item1->fresh()->nilai_penjualan);
         $this->assertEquals(2750000, (int) $item2->fresh()->nilai_penjualan);
     }
+
+    public function test_eksekusi_pengembalian_menolak_sharing_ke_unit_asal_sendiri_dan_aset_non_aktif(): void
+    {
+        $unitAsal = Unit::query()->create(['nama_unit' => 'Departemen Sistem Informasi', 'jenis_unit' => 'departemen']);
+        $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unitAsal->id_unit]);
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $ruanganAsal = $this->buatRuangan('Lab SI', 'LAB-SI-01', $unitAsal);
+        $aset = $this->buatAsetAktif($ruanganAsal, $pemohon, 'baik');
+
+        $pengajuan = Pengajuan::query()->create([
+            'id_pemohon' => $pemohon->id_pengguna,
+            'nomor_pengajuan' => 'PKB-2026-7788',
+            'jenis_pengajuan' => 'pengembalian',
+            'tanggal_pengajuan' => now(),
+            'keterangan' => 'Uji sharing ke unit sendiri',
+            'status' => 'disetujui_pimpinan',
+        ]);
+
+        $item = ItemPenghapusan::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_aset' => $aset->id_aset,
+        ]);
+
+        // 1. Tolak sharing_internal kembali ke unit asal sendiri (mode items array)
+        $this->actingAs($operator)
+            ->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
+                'tanggal_penghapusan' => now()->toDateString(),
+                'items' => [[
+                    'id_item_penghapusan' => $item->id_item_penghapusan,
+                    'jalur_penghapusan' => 'sharing_internal',
+                    'pihak_penerima' => '  departemen sistem informasi ',
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.pihak_penerima');
+
+        // 2. Tolak eksekusi jika aset sudah tidak berstatus aktif
+        $aset->update(['status_aset' => 'dihapus']);
+        $this->actingAs($operator)
+            ->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
+                'tanggal_penghapusan' => now()->toDateString(),
+                'items' => [[
+                    'id_item_penghapusan' => $item->id_item_penghapusan,
+                    'jalur_penghapusan' => 'dihapus',
+                ]],
+            ])
+            ->assertStatus(422);
+    }
 }

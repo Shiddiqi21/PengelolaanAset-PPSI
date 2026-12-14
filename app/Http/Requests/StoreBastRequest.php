@@ -140,6 +140,25 @@ class StoreBastRequest extends FormRequest
                     }
                 }
             }
+
+            $items = $this->input('items', []);
+            if (is_array($items)) {
+                $seenAsetIds = [];
+                foreach ($items as $idx => $item) {
+                    if (! is_array($item) || empty($item['id_aset'])) {
+                        continue;
+                    }
+                    $idAset = (int) $item['id_aset'];
+                    if (in_array($idAset, $seenAsetIds, true)) {
+                        $validator->errors()->add(
+                            "items.{$idx}.id_aset",
+                            'Aset master ini sudah dipilih pada baris lain di dalam BAST yang sama.'
+                        );
+                    } else {
+                        $seenAsetIds[] = $idAset;
+                    }
+                }
+            }
         });
     }
 

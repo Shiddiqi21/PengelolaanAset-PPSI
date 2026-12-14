@@ -854,6 +854,44 @@ class MutasiAsetTest extends TestCase
         $this->assertSame('draft', $draftLama->fresh()->status);
     }
 
+    public function test_operator_eksekusi_mutasi_ditolak_jika_override_tujuan_kembali_ke_ruangan_asal(): void
+    {
+        [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
+            $this->siapkanDataValidasiJenisMutasi();
+        $operator = $this->akun(PeranNama::OPERATOR);
+
+        $pengajuan = Pengajuan::query()->create([
+            'id_pemohon' => $pemohon->id_pengguna,
+            'nomor_pengajuan' => 'MTS-2026-8899',
+            'jenis_pengajuan' => 'mutasi',
+            'tanggal_pengajuan' => now(),
+            'keterangan' => "Perihal: Uji Override Eksekusi\nJenis Mutasi: Antarruangan dalam departemen/unit\nTanggal Usulan Pemindahan: " . now()->toDateString() . "\nAlasan & Manfaat: Uji",
+            'status' => 'disetujui_pimpinan',
+        ]);
+
+        $itemMutasi = ItemMutasi::query()->create([
+            'id_pengajuan' => $pengajuan->id_pengajuan,
+            'id_aset' => $aset->id_aset,
+            'id_ruangan_tujuan' => $ruanganA2->id_ruangan,
+            'id_pengguna_pj' => null,
+        ]);
+
+        // Operator mencoba override ruangan tujuan kembali ke Ruang A1 (ruangan asal) -> wajib ditolak
+        $this->actingAs($operator)
+            ->post(route('mutasi.proses', $pengajuan->id_pengajuan), [
+                'tanggal_eksekusi' => now()->toDateString(),
+                'items' => [[
+                    'id_item_mutasi' => $itemMutasi->id_item_mutasi,
+                    'id_ruangan_tujuan' => $ruanganA1->id_ruangan,
+                    'id_pengguna_pj_tujuan' => null,
+                ]],
+            ])
+            ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
+
+        $this->assertSame('disetujui_pimpinan', $pengajuan->fresh()->status);
+        $this->assertSame($ruanganA1->id_ruangan, $aset->fresh()->penempatanAktif->id_ruangan);
+    }
+
     private function siapkanDataValidasiJenisMutasi(): array
     {
         $unitA = Unit::create(['nama_unit' => 'Departemen Uji A', 'jenis_unit' => 'departemen']);

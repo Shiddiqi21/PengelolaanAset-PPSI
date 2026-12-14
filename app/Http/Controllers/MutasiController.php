@@ -15,6 +15,7 @@ use App\Models\Ruangan;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\PengajuanStatusService;
+use App\Support\AsetGuard;
 use App\Support\StatusPekerjaanTeknisi;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -738,7 +740,13 @@ class MutasiController extends Controller
         }
 
         DB::transaction(function () use ($request, $user, $pengajuan, $statusDiizinkan) {
-            $pengajuanLocked = Pengajuan::query()->with(['itemMutasi.aset'])->lockForUpdate()->findOrFail($pengajuan->id_pengajuan);
+            $pengajuanLocked = Pengajuan::query()
+                ->with([
+                    'itemMutasi.aset.penempatanAktif.ruangan',
+                    'itemMutasi.aset.penempatanAktif.penanggungJawab',
+                ])
+                ->lockForUpdate()
+                ->findOrFail($pengajuan->id_pengajuan);
             if (! in_array($pengajuanLocked->status, $statusDiizinkan, true)) {
                 abort(422, 'Pengajuan mutasi sudah selesai diproses atau tidak siap dieksekusi.');
             }
@@ -750,6 +758,7 @@ class MutasiController extends Controller
             }
 
             $pengajuan = $pengajuanLocked;
+            $jenisMutasi = $this->ekstrakMutasiMeta($pengajuan)['jenis_mutasi'] ?? AsetGuard::JENIS_MUTASI_ANTARRUANGAN;
             $tanggalEksekusi = $request->filled('tanggal_eksekusi')
                 ? Carbon::parse($request->tanggal_eksekusi)
                 : now();
@@ -758,6 +767,36 @@ class MutasiController extends Controller
             $nomorDisposisi = $request->input('nomor_disposisi');
 
             $itemsInput = collect($request->input('items', []))->keyBy('id_item_mutasi');
+
+            $errorsEksekusi = [];
+            foreach ($pengajuan->itemMutasi->values() as $idx => $itemValidasi) {
+                $override = $itemsInput->get($itemValidasi->id_item_mutasi);
+                $idRuanganFinal = $override['id_ruangan_tujuan'] ?? $itemValidasi->id_ruangan_tujuan;
+                $idPjFinal = array_key_exists('id_pengguna_pj_tujuan', $override ?? [])
+                    ? $override['id_pengguna_pj_tujuan']
+                    : $itemValidasi->id_pengguna_pj;
+
+                if ($jenisMutasi === AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ && $itemValidasi->aset?->penempatanAktif) {
+                    $idRuanganFinal = $itemValidasi->aset->penempatanAktif->id_ruangan;
+                }
+
+                $ruanganTujuanObj = $idRuanganFinal ? Ruangan::with('unit')->find($idRuanganFinal) : null;
+                $itemErrs = AsetGuard::validasiItemMutasi(
+                    $itemValidasi->aset,
+                    $jenisMutasi,
+                    $idRuanganFinal ? (int) $idRuanganFinal : null,
+                    ! empty($idPjFinal) ? (int) $idPjFinal : null,
+                    (int) $idx,
+                    $ruanganTujuanObj
+                );
+                foreach ($itemErrs as $k => $pesan) {
+                    $errorsEksekusi[$k] = $pesan;
+                }
+            }
+
+            if ($errorsEksekusi !== []) {
+                throw ValidationException::withMessages($errorsEksekusi);
+            }
 
             foreach ($pengajuan->itemMutasi as $item) {
                 $override = $itemsInput->get($item->id_item_mutasi);

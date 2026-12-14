@@ -622,6 +622,11 @@ class PenghapusanController extends Controller
             if (! in_array($pengajuanLocked->status, $statusDiizinkan, true)) {
                 abort(422, 'Pengajuan pengembalian aset sudah selesai diproses atau tidak siap dieksekusi.');
             }
+            foreach ($pengajuanLocked->itemPenghapusan as $itemCek) {
+                if (! $itemCek->aset || $itemCek->aset->status_aset !== 'aktif') {
+                    abort(422, "Aset {$itemCek->aset?->kode_aset} tidak lagi berstatus aktif sehingga pengembalian/penghapusan tidak dapat dieksekusi.");
+                }
+            }
             $pengajuan = $pengajuanLocked;
             $tanggalPenghapusan = Carbon::parse($request->tanggal_penghapusan);
 
