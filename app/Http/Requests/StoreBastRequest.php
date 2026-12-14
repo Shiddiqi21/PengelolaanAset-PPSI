@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\BeritaAcara;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreBastRequest extends FormRequest
 {
@@ -83,6 +84,80 @@ class StoreBastRequest extends FormRequest
             'items.*.kondisi' => ['required', 'string', 'max:50'],
             'items.*.keterangan' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $nama1 = $this->normalisasiNamaPihak($this->input('pihak_pertama'));
+            $nama2 = $this->normalisasiNamaPihak($this->input('pihak_kedua'));
+
+            if ($nama1 !== '' && $nama2 !== '' && $nama1 === $nama2) {
+                $validator->errors()->add(
+                    'pihak_kedua',
+                    'Pihak Kedua (yang menerima) tidak boleh orang atau instansi yang sama dengan Pihak Pertama (yang menyerahkan).'
+                );
+            }
+
+            $nip1 = $this->normalisasiNipPihak($this->input('pihak_pertama_nip'));
+            $nip2 = $this->normalisasiNipPihak($this->input('pihak_kedua_nip'));
+
+            if ($nip1 !== '' && $nip2 !== '' && $nip1 === $nip2) {
+                $validator->errors()->add(
+                    'pihak_kedua_nip',
+                    'NIP/Identitas Pihak Kedua tidak boleh sama dengan NIP/Identitas Pihak Pertama.'
+                );
+            }
+
+            if ($this->boolean('tampilkan_mengetahui')) {
+                $namaMengetahui = $this->normalisasiNamaPihak($this->input('mengetahui_nama'));
+                $nipMengetahui = $this->normalisasiNipPihak($this->input('mengetahui_nip'));
+
+                if ($namaMengetahui === '') {
+                    $validator->errors()->add(
+                        'mengetahui_nama',
+                        'Nama Pejabat Mengetahui wajib diisi jika blok tanda tangan "Mengetahui" diaktifkan.'
+                    );
+                } else {
+                    if (
+                        ($nama1 !== '' && $namaMengetahui === $nama1)
+                        || ($nipMengetahui !== '' && $nip1 !== '' && $nipMengetahui === $nip1)
+                    ) {
+                        $validator->errors()->add(
+                            'mengetahui_nama',
+                            'Pejabat "Mengetahui" tidak boleh orang yang sama dengan Pihak Pertama (yang menyerahkan).'
+                        );
+                    }
+
+                    if (
+                        ($nama2 !== '' && $namaMengetahui === $nama2)
+                        || ($nipMengetahui !== '' && $nip2 !== '' && $nipMengetahui === $nip2)
+                    ) {
+                        $validator->errors()->add(
+                            'mengetahui_nama',
+                            'Pejabat "Mengetahui" tidak boleh orang yang sama dengan Pihak Kedua (yang menerima).'
+                        );
+                    }
+                }
+            }
+        });
+    }
+
+    private function normalisasiNamaPihak(mixed $nilai): string
+    {
+        $teks = preg_replace('/\s+/u', ' ', trim((string) $nilai)) ?? '';
+
+        return mb_strtolower($teks, 'UTF-8');
+    }
+
+    private function normalisasiNipPihak(mixed $nilai): string
+    {
+        $teks = trim((string) $nilai);
+        if ($teks === '' || $teks === '-') {
+            return '';
+        }
+
+        return mb_strtolower(preg_replace('/[\s.\-\/]+/u', '', $teks) ?? '', 'UTF-8');
     }
 
     public function messages(): array

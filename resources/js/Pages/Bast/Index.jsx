@@ -1006,6 +1006,10 @@ export default function BastIndex({
                     errs.tanggal_bast ||
                     errs.pihak_pertama ||
                     errs.pihak_kedua ||
+                    errs.pihak_pertama_nip ||
+                    errs.pihak_kedua_nip ||
+                    errs.mengetahui_nama ||
+                    errs.mengetahui_nip ||
                     errs.nomor_bast ||
                     errs.judul_bast ||
                     errs.format_template
@@ -1022,6 +1026,30 @@ export default function BastIndex({
             return;
         }
         formBuat.post(route('bast.store'), opsiSubmit);
+    };
+
+    const normalisasiNamaPihak = (nilai) =>
+        String(nilai || '')
+            .trim()
+            .replace(/\s+/g, ' ')
+            .toLowerCase();
+
+    const normalisasiNipPihak = (nilai) => {
+        const teks = String(nilai || '').trim();
+        if (!teks || teks === '-') return '';
+        return teks.replace(/[\s.\-/]+/g, '').toLowerCase();
+    };
+
+    const adalahPihakSama = (namaA, nipA, namaB, nipB) => {
+        const nA = normalisasiNamaPihak(namaA);
+        const nB = normalisasiNamaPihak(namaB);
+        if (nA && nB && nA === nB) return true;
+
+        const idA = normalisasiNipPihak(nipA);
+        const idB = normalisasiNipPihak(nipB);
+        if (idA && idB && idA === idB) return true;
+
+        return false;
     };
 
     const handleLanjutLangkahBast = () => {
@@ -1042,6 +1070,53 @@ export default function BastIndex({
             if (!String(formBuat.data.pihak_kedua || '').trim()) {
                 setValidasiLangkahError('Nama PIHAK KEDUA wajib diisi sebelum melanjutkan.');
                 return;
+            }
+            if (
+                adalahPihakSama(
+                    formBuat.data.pihak_pertama,
+                    formBuat.data.pihak_pertama_nip,
+                    formBuat.data.pihak_kedua,
+                    formBuat.data.pihak_kedua_nip
+                )
+            ) {
+                setValidasiLangkahError(
+                    'PIHAK PERTAMA (yang menyerahkan) dan PIHAK KEDUA (yang menerima) tidak boleh orang atau instansi yang sama.'
+                );
+                return;
+            }
+            if (formBuat.data.tampilkan_mengetahui) {
+                if (!String(formBuat.data.mengetahui_nama || '').trim()) {
+                    setValidasiLangkahError(
+                        'Nama Pejabat "Mengetahui" wajib diisi jika opsi Mengetahui dicentang.'
+                    );
+                    return;
+                }
+                if (
+                    adalahPihakSama(
+                        formBuat.data.mengetahui_nama,
+                        formBuat.data.mengetahui_nip,
+                        formBuat.data.pihak_pertama,
+                        formBuat.data.pihak_pertama_nip
+                    )
+                ) {
+                    setValidasiLangkahError(
+                        'Pejabat "Mengetahui" tidak boleh orang yang sama dengan PIHAK PERTAMA.'
+                    );
+                    return;
+                }
+                if (
+                    adalahPihakSama(
+                        formBuat.data.mengetahui_nama,
+                        formBuat.data.mengetahui_nip,
+                        formBuat.data.pihak_kedua,
+                        formBuat.data.pihak_kedua_nip
+                    )
+                ) {
+                    setValidasiLangkahError(
+                        'Pejabat "Mengetahui" tidak boleh orang yang sama dengan PIHAK KEDUA.'
+                    );
+                    return;
+                }
             }
             setLangkahBast(3);
         }
@@ -1190,6 +1265,12 @@ export default function BastIndex({
     const renderBlokPihakForm = (nomorPihak) => {
         const isPertama = nomorPihak === 1;
         const prefix = isPertama ? 'pihak_pertama' : 'pihak_kedua';
+        const lawanPrefix = isPertama ? 'pihak_kedua' : 'pihak_pertama';
+        const labelLawan = isPertama ? 'Pihak Kedua' : 'Pihak Pertama';
+        const namaLawan = formBuat.data[lawanPrefix];
+        const nipLawan = formBuat.data[`${lawanPrefix}_nip`];
+        const wadekSamaLawan = adalahPihakSama(wadek2?.nama, wadek2?.nip, namaLawan, nipLawan);
+        const dekanSamaLawan = adalahPihakSama(dekan?.nama, dekan?.nip, namaLawan, nipLawan);
         const judul = isPertama
             ? 'PIHAK PERTAMA (Yang Menyerahkan)'
             : 'PIHAK KEDUA (Yang Menerima)';
@@ -1201,15 +1282,27 @@ export default function BastIndex({
                     <div className="flex flex-wrap items-center gap-1">
                         <button
                             type="button"
+                            disabled={wadekSamaLawan}
+                            title={wadekSamaLawan ? `Sudah dipilih sebagai ${labelLawan}` : 'Isi dengan Wakil Dekan II'}
                             onClick={() => isiPihakDariObjek(nomorPihak, wadek2)}
-                            className="rounded bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700 hover:bg-brand-100 border border-brand-200"
+                            className={`rounded px-2 py-0.5 text-[10px] font-semibold border ${
+                                wadekSamaLawan
+                                    ? 'cursor-not-allowed bg-ink-100 text-ink-400 border-line opacity-60'
+                                    : 'bg-brand-50 text-brand-700 hover:bg-brand-100 border-brand-200'
+                            }`}
                         >
                             Isi Wadek II
                         </button>
                         <button
                             type="button"
+                            disabled={dekanSamaLawan}
+                            title={dekanSamaLawan ? `Sudah dipilih sebagai ${labelLawan}` : 'Isi dengan Dekan'}
                             onClick={() => isiPihakDariObjek(nomorPihak, dekan)}
-                            className="rounded bg-surface px-2 py-0.5 text-[10px] font-semibold text-ink-700 hover:bg-surface-elevated border border-line"
+                            className={`rounded px-2 py-0.5 text-[10px] font-semibold border ${
+                                dekanSamaLawan
+                                    ? 'cursor-not-allowed bg-ink-100 text-ink-400 border-line opacity-60'
+                                    : 'bg-surface text-ink-700 hover:bg-surface-elevated border-line'
+                            }`}
                         >
                             Isi Dekan
                         </button>
@@ -1254,11 +1347,15 @@ export default function BastIndex({
                         className="w-full text-[11px] py-1"
                     >
                         <option value="">-- Pilih Pejabat / Ketua Departemen / Pegawai FTI --</option>
-                        {daftarPejabat.map((u) => (
-                            <option key={u.id_pengguna} value={u.id_pengguna}>
-                                {u.nama} — {u.jabatan} {u.nip ? `(NIP: ${u.nip})` : ''}
-                            </option>
-                        ))}
+                        {daftarPejabat.map((u) => {
+                            const sudahDipakaiLawan = adalahPihakSama(u.nama, u.nip, namaLawan, nipLawan);
+                            return (
+                                <option key={u.id_pengguna} value={u.id_pengguna} disabled={sudahDipakaiLawan}>
+                                    {u.nama} — {u.jabatan} {u.nip ? `(NIP: ${u.nip})` : ''}
+                                    {sudahDipakaiLawan ? ` [Sudah jadi ${labelLawan}]` : ''}
+                                </option>
+                            );
+                        })}
                     </SelectInput>
                 </div>
 
@@ -2102,35 +2199,148 @@ export default function BastIndex({
 
                                     {/* Opsi Mengetahui Opsional */}
                                     <div className="pt-2 border-t border-line space-y-2">
-                                        <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-ink-700">
-                                            <input
-                                                type="checkbox"
-                                                checked={Boolean(formBuat.data.tampilkan_mengetahui)}
-                                                onChange={(e) => formBuat.setData('tampilkan_mengetahui', e.target.checked)}
-                                                className="rounded border-line text-brand-600"
-                                            />
-                                            <span>
-                                                Tambahkan blok tanda tangan <strong>"Mengetahui"</strong> di bawah (opsional)
-                                            </span>
-                                        </label>
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-ink-700">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={Boolean(formBuat.data.tampilkan_mengetahui)}
+                                                    onChange={(e) => {
+                                                        const aktif = e.target.checked;
+                                                        if (!aktif) {
+                                                            formBuat.setData('tampilkan_mengetahui', false);
+                                                            return;
+                                                        }
+                                                        const bentrokSaatIni =
+                                                            adalahPihakSama(
+                                                                formBuat.data.mengetahui_nama,
+                                                                formBuat.data.mengetahui_nip,
+                                                                formBuat.data.pihak_pertama,
+                                                                formBuat.data.pihak_pertama_nip
+                                                            ) ||
+                                                            adalahPihakSama(
+                                                                formBuat.data.mengetahui_nama,
+                                                                formBuat.data.mengetahui_nip,
+                                                                formBuat.data.pihak_kedua,
+                                                                formBuat.data.pihak_kedua_nip
+                                                            );
+                                                        if (bentrokSaatIni) {
+                                                            const dekanAman =
+                                                                dekan?.nama &&
+                                                                !adalahPihakSama(
+                                                                    dekan.nama,
+                                                                    dekan.nip,
+                                                                    formBuat.data.pihak_pertama,
+                                                                    formBuat.data.pihak_pertama_nip
+                                                                ) &&
+                                                                !adalahPihakSama(
+                                                                    dekan.nama,
+                                                                    dekan.nip,
+                                                                    formBuat.data.pihak_kedua,
+                                                                    formBuat.data.pihak_kedua_nip
+                                                                );
+                                                            formBuat.setData({
+                                                                ...formBuat.data,
+                                                                tampilkan_mengetahui: true,
+                                                                mengetahui_nama: dekanAman ? dekan.nama : '',
+                                                                mengetahui_nip: dekanAman ? (dekan.nip || '') : '',
+                                                                mengetahui_jabatan: dekanAman
+                                                                    ? (dekan.jabatan || 'Dekan Fakultas Teknologi Informasi Universitas Andalas')
+                                                                    : '',
+                                                            });
+                                                            return;
+                                                        }
+                                                        formBuat.setData('tampilkan_mengetahui', true);
+                                                    }}
+                                                    className="rounded border-line text-brand-600"
+                                                />
+                                                <span>
+                                                    Tambahkan blok tanda tangan <strong>"Mengetahui"</strong> di bawah (opsional — wajib berbeda dari Pihak 1 &amp; 2)
+                                                </span>
+                                            </label>
+
+                                            {formBuat.data.tampilkan_mengetahui && (() => {
+                                                const wadekBentrok =
+                                                    adalahPihakSama(wadek2?.nama, wadek2?.nip, formBuat.data.pihak_pertama, formBuat.data.pihak_pertama_nip) ||
+                                                    adalahPihakSama(wadek2?.nama, wadek2?.nip, formBuat.data.pihak_kedua, formBuat.data.pihak_kedua_nip);
+                                                const dekanBentrok =
+                                                    adalahPihakSama(dekan?.nama, dekan?.nip, formBuat.data.pihak_pertama, formBuat.data.pihak_pertama_nip) ||
+                                                    adalahPihakSama(dekan?.nama, dekan?.nip, formBuat.data.pihak_kedua, formBuat.data.pihak_kedua_nip);
+                                                return (
+                                                    <div className="flex flex-wrap items-center gap-1">
+                                                        <button
+                                                            type="button"
+                                                            disabled={wadekBentrok}
+                                                            title={wadekBentrok ? 'Sudah menjadi Pihak Pertama/Kedua' : 'Isi Mengetahui dengan Wadek II'}
+                                                            onClick={() =>
+                                                                formBuat.setData({
+                                                                    ...formBuat.data,
+                                                                    mengetahui_nama: wadek2?.nama || '',
+                                                                    mengetahui_nip: wadek2?.nip || '',
+                                                                    mengetahui_jabatan:
+                                                                        'Wakil Dekan II Fakultas Teknologi Informasi Universitas Andalas',
+                                                                })
+                                                            }
+                                                            className={`rounded px-2 py-0.5 text-[10px] font-semibold border ${
+                                                                wadekBentrok
+                                                                    ? 'cursor-not-allowed bg-ink-100 text-ink-400 border-line opacity-60'
+                                                                    : 'bg-brand-50 text-brand-700 hover:bg-brand-100 border-brand-200'
+                                                            }`}
+                                                        >
+                                                            Isi Wadek II
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            disabled={dekanBentrok}
+                                                            title={dekanBentrok ? 'Sudah menjadi Pihak Pertama/Kedua' : 'Isi Mengetahui dengan Dekan'}
+                                                            onClick={() =>
+                                                                formBuat.setData({
+                                                                    ...formBuat.data,
+                                                                    mengetahui_nama: dekan?.nama || '',
+                                                                    mengetahui_nip: dekan?.nip || '',
+                                                                    mengetahui_jabatan:
+                                                                        dekan?.jabatan || 'Dekan Fakultas Teknologi Informasi Universitas Andalas',
+                                                                })
+                                                            }
+                                                            className={`rounded px-2 py-0.5 text-[10px] font-semibold border ${
+                                                                dekanBentrok
+                                                                    ? 'cursor-not-allowed bg-ink-100 text-ink-400 border-line opacity-60'
+                                                                    : 'bg-surface text-ink-700 hover:bg-surface-elevated border-line'
+                                                            }`}
+                                                        >
+                                                            Isi Dekan
+                                                        </button>
+                                                    </div>
+                                                );
+                                            })()}
+                                        </div>
 
                                         {formBuat.data.tampilkan_mengetahui && (
                                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-5">
-                                                <Field label="Nama Pejabat Mengetahui">
+                                                <Field
+                                                    label="Nama Pejabat Mengetahui *"
+                                                    wajib
+                                                    error={formBuat.errors.mengetahui_nama}
+                                                >
                                                     <TextInput
                                                         value={formBuat.data.mengetahui_nama}
                                                         onChange={(e) => formBuat.setData('mengetahui_nama', e.target.value)}
                                                         className="w-full text-xs py-1"
                                                     />
                                                 </Field>
-                                                <Field label="NIP Mengetahui">
+                                                <Field
+                                                    label="NIP Mengetahui"
+                                                    error={formBuat.errors.mengetahui_nip}
+                                                >
                                                     <TextInput
                                                         value={formBuat.data.mengetahui_nip}
                                                         onChange={(e) => formBuat.setData('mengetahui_nip', e.target.value)}
                                                         className="w-full text-xs py-1 font-mono"
                                                     />
                                                 </Field>
-                                                <Field label="Jabatan Mengetahui">
+                                                <Field
+                                                    label="Jabatan Mengetahui"
+                                                    error={formBuat.errors.mengetahui_jabatan}
+                                                >
                                                     <TextInput
                                                         value={formBuat.data.mengetahui_jabatan}
                                                         onChange={(e) => formBuat.setData('mengetahui_jabatan', e.target.value)}

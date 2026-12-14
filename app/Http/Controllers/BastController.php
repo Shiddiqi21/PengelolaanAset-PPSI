@@ -300,7 +300,14 @@ class BastController extends Controller
                 $ruanganAsal = $itemPertama?->ruanganAsal?->nama_ruangan ?? $p->pemohon?->unit?->nama_unit ?? 'Unit Asal';
                 $ruanganTujuan = $itemPertama?->ruanganTujuan?->nama_ruangan ?? 'Unit Tujuan';
                 $pjAsal = $itemPertama?->penanggungJawabAsal ?? $p->pemohon;
-                $pjBaru = $itemPertama?->penanggungJawabTujuan ?? $pjAsal;
+                $kandidatPjBaru = $itemPertama?->penanggungJawabTujuan;
+                if ($kandidatPjBaru && $pjAsal && (int) $kandidatPjBaru->id_pengguna === (int) $pjAsal->id_pengguna) {
+                    $kandidatPjBaru = null;
+                }
+                if (! $kandidatPjBaru && $p->pemohon && (! $pjAsal || (int) $p->pemohon->id_pengguna !== (int) $pjAsal->id_pengguna)) {
+                    $kandidatPjBaru = $p->pemohon;
+                }
+                $pjBaru = $kandidatPjBaru;
 
                 return [
                     'jenis' => 'mutasi',

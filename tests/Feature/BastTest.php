@@ -665,4 +665,113 @@ class BastTest extends TestCase
         $this->assertEquals('Meja Baca Kayu (Transfer Masuk Manual)', $bast->items[1]->nama_barang);
         $this->assertEquals(2, $bast->items[1]->jumlah);
     }
+
+    public function test_bast_menolak_pihak_pertama_dan_pihak_kedua_yang_sama(): void
+    {
+        $operator = $this->akun(PeranNama::OPERATOR);
+        $items = [[
+            'nama_barang' => 'Laptop Uji BAST',
+            'jumlah' => 1,
+            'kondisi' => 'baik',
+        ]];
+
+        // 1. Tolak jika nama Pihak Pertama dan Pihak Kedua sama (abaikan huruf besar/kecil & spasi ganda)
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Husnil Kamil, M.T.',
+                'pihak_kedua' => '  husnil   kamil, m.t. ',
+                'items' => $items,
+            ])
+            ->assertSessionHasErrors('pihak_kedua');
+
+        // 2. Tolak jika NIP Pihak Pertama dan Pihak Kedua sama meskipun penulisan nama berbeda
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Husnil Kamil, M.T.',
+                'pihak_pertama_nip' => '19820118 200812 1 002',
+                'pihak_kedua' => 'Husnil Kamil',
+                'pihak_kedua_nip' => '198201182008121002',
+                'items' => $items,
+            ])
+            ->assertSessionHasErrors('pihak_kedua_nip');
+
+        // 3. Lolos jika para pihak berbeda, lalu tolak saat di-update menjadi pihak yang sama
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'nomor_bast' => 'BAST-2026-BEDA-01',
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Husnil Kamil, M.T.',
+                'pihak_pertama_nip' => '198201182008121002',
+                'pihak_kedua' => 'Dr. Eng Tati Erlina',
+                'pihak_kedua_nip' => '197804142002122003',
+                'items' => $items,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-BEDA-01')->firstOrFail();
+
+        $this->actingAs($operator)
+            ->put(route('bast.update', $bast->id_bast), [
+                'nomor_bast' => 'BAST-2026-BEDA-01',
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Dr. Eng Tati Erlina',
+                'pihak_kedua' => 'Dr. Eng Tati Erlina',
+                'items' => $items,
+            ])
+            ->assertSessionHasErrors('pihak_kedua');
+
+        // 4. Jika tampilkan_mengetahui = true, Pejabat Mengetahui wajib diisi dan tidak boleh sama dengan Pihak 1 atau Pihak 2
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Husnil Kamil, M.T.',
+                'pihak_pertama_nip' => '198201182008121002',
+                'pihak_kedua' => 'Dr. Eng Tati Erlina',
+                'pihak_kedua_nip' => '197804142002122003',
+                'tampilkan_mengetahui' => true,
+                'mengetahui_nama' => 'Husnil Kamil, M.T.',
+                'mengetahui_nip' => '198201182008121002',
+                'items' => $items,
+            ])
+            ->assertSessionHasErrors('mengetahui_nama');
+
+        // 5. Jika tampilkan_mengetahui = false, isi mengetahui_nama yang sama tidak memicu error
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'nomor_bast' => 'BAST-2026-TANPA-MENGETAHUI',
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Husnil Kamil, M.T.',
+                'pihak_kedua' => 'Dr. Eng Tati Erlina',
+                'tampilkan_mengetahui' => false,
+                'mengetahui_nama' => 'Husnil Kamil, M.T.',
+                'items' => $items,
+            ])
+            ->assertSessionHasNoErrors();
+
+        // 6. Jika tampilkan_mengetahui = true dengan pejabat ketiga (Dekan), lolos
+        $this->actingAs($operator)
+            ->post(route('bast.store'), [
+                'nomor_bast' => 'BAST-2026-TIGA-PIHAK',
+                'jenis_bast' => 'manual',
+                'tanggal_bast' => '2026-12-14',
+                'pihak_pertama' => 'Husnil Kamil, M.T.',
+                'pihak_pertama_nip' => '198201182008121002',
+                'pihak_kedua' => 'Dr. Eng Tati Erlina',
+                'pihak_kedua_nip' => '197804142002122003',
+                'tampilkan_mengetahui' => true,
+                'mengetahui_nama' => 'Dr. Eng. Lusi Susanti, S.T., M.Eng.',
+                'mengetahui_nip' => '197608152006042040',
+                'mengetahui_jabatan' => 'Dekan Fakultas Teknologi Informasi',
+                'items' => $items,
+            ])
+            ->assertSessionHasNoErrors();
+    }
 }
