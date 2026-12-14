@@ -14,6 +14,7 @@ use App\Support\PeranNama;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -44,21 +45,28 @@ class PenggunaController extends Controller
             ->orderBy('nama_lengkap')
             ->paginate(15)
             ->withQueryString()
-            ->through(fn (User $user) => [
-                'id_pengguna' => $user->id_pengguna,
-                'nama_lengkap' => $user->nama_lengkap,
-                'username' => $user->username,
-                'email' => $user->email,
-                'nip' => $user->nip,
-                'peran' => $user->namaSemuaPeran(),
-                'jabatan_kritis_terakhir' => array_map(
-                    fn (Peran $p) => $p->nama_peran,
-                    $user->jabatanKritisTerakhir()
-                ),
-                'unit' => $user->unit?->nama_unit,
-                'sub_unit' => $user->subUnit?->nama_sub_unit,
-                'is_aktif' => $user->is_aktif,
-            ]);
+            ->through(function (User $user) use ($request) {
+                $jabatanKritis = $user->jabatanKritisTerakhir();
+
+                return [
+                    'id_pengguna' => $user->id_pengguna,
+                    'nama_lengkap' => $user->nama_lengkap,
+                    'username' => $user->username,
+                    'email' => $user->email,
+                    'nip' => $user->nip,
+                    'peran' => $user->namaSemuaPeran(),
+                    'jabatan_kritis_terakhir' => array_map(
+                        fn (Peran $p) => $p->nama_peran,
+                        $jabatanKritis
+                    ),
+                    'unit' => $user->unit?->nama_unit,
+                    'sub_unit' => $user->subUnit?->nama_sub_unit,
+                    'is_aktif' => $user->is_aktif,
+                    'bisa_dihapus' => ! $user->is($request->user())
+                        && $jabatanKritis === []
+                        && $this->alasanTidakBisaDihapus($user) === null,
+                ];
+            });
 
         return Inertia::render('Pengguna/Index', [
             'pengguna' => $pengguna,
@@ -245,6 +253,90 @@ class PenggunaController extends Controller
         }
 
         return back()->with('status', $user->is_aktif ? 'Akun diaktifkan.' : 'Akun dinonaktifkan.');
+    }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        $this->authorize('update', $user);
+
+        if ($user->is($request->user())) {
+            return back()->withErrors([
+                'hapus' => 'Anda tidak dapat menghapus akun yang sedang dipakai.',
+            ]);
+        }
+
+        $jabatanKritis = $user->jabatanKritisTerakhir();
+        if ($jabatanKritis !== []) {
+            $daftarNamaJabatan = implode(', ', array_map(fn (Peran $p) => $p->nama_peran, $jabatanKritis));
+
+            return back()->withErrors([
+                'hapus' => "Akun ini pemegang aktif terakhir jabatan {$daftarNamaJabatan}. Gunakan fitur Nonaktifkan & pilih pejabat pengganti.",
+            ]);
+        }
+
+        $alasan = $this->alasanTidakBisaDihapus($user);
+        if ($alasan !== null) {
+            return back()->withErrors([
+                'hapus' => "Akun {$user->nama_lengkap} tidak dapat dihapus permanen karena sudah terkait dengan {$alasan}. Gunakan tombol Nonaktifkan agar jejak audit tetap terjaga.",
+            ]);
+        }
+
+        $idPengguna = $user->id_pengguna;
+        $nama = $user->nama_lengkap;
+        $username = $user->username;
+
+        DB::transaction(function () use ($user, $idPengguna, $nama, $username) {
+            if (config('session.driver') === 'database') {
+                DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $user->getAuthIdentifier())
+                    ->delete();
+            }
+
+            $user->semuaPeran()->detach();
+            $user->delete();
+
+            ActivityLogger::record(
+                'hapus_pengguna',
+                'pengguna',
+                $idPengguna,
+                "Akun {$nama} ({$username}) dihapus permanen oleh operator karena belum memiliki riwayat transaksi."
+            );
+        });
+
+        return back()->with('status', "Akun {$nama} berhasil dihapus.");
+    }
+
+    private function alasanTidakBisaDihapus(User $user): ?string
+    {
+        $id = (int) $user->id_pengguna;
+
+        $daftarCek = [
+            ['pengajuan', 'id_pemohon', 'data pengajuan'],
+            ['riwayat_status_pengajuan', 'id_pengguna', 'riwayat persetujuan pengajuan'],
+            ['penempatan_aset', 'id_pengguna_pj', 'riwayat penanggung jawab aset'],
+            ['item_mutasi', 'id_pengguna_pj', 'riwayat mutasi aset'],
+            ['penerimaan_aset', 'id_verifikator', 'riwayat penerimaan aset'],
+            ['penerimaan_aset', 'id_kasi_pemeriksa', 'riwayat monitoring penerimaan'],
+            ['evaluasi_vendor', 'id_kasi_aset', 'riwayat evaluasi vendor'],
+            ['feedback_pengadaan', 'id_pengguna', 'feedback pengadaan'],
+            ['item_perbaikan', 'id_teknisi', 'riwayat penugasan perbaikan'],
+            ['kebutuhan_barang_perbaikan', 'id_kasi_penyetuju', 'persetujuan kebutuhan barang perbaikan'],
+            ['riwayat_kebutuhan_barang_perbaikan', 'id_pengguna', 'riwayat kebutuhan barang perbaikan'],
+            ['pemeliharaan_aset', 'id_pelaksana', 'riwayat pemeliharaan aset'],
+            ['berita_acara', 'id_pembuat', 'arsip BAST'],
+            ['dokumen', 'id_pengunggah', 'dokumen unggahan'],
+            ['log_aktivitas', 'id_pengguna', 'log aktivitas sistem'],
+        ];
+
+        foreach ($daftarCek as [$tabel, $kolom, $label]) {
+            if (Schema::hasTable($tabel) && Schema::hasColumn($tabel, $kolom)) {
+                if (DB::table($tabel)->where($kolom, $id)->exists()) {
+                    return $label;
+                }
+            }
+        }
+
+        return null;
     }
 
     public function resetPassword(ResetPasswordPenggunaRequest $request, User $user): RedirectResponse

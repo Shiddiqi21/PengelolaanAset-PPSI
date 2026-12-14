@@ -23,6 +23,7 @@ export default function Index({ pengguna, filter, opsiPeran, calonPengganti = []
     const [peran, setPeran] = useState(filter.peran);
     const [status, setStatus] = useState(filter.status);
     const [target, setTarget] = useState(null);
+    const [targetHapus, setTargetHapus] = useState(null);
     const [idPengganti, setIdPengganti] = useState('');
     const [errorPengganti, setErrorPengganti] = useState('');
     const [memproses, setMemproses] = useState(false);
@@ -84,6 +85,21 @@ export default function Index({ pengguna, filter, opsiPeran, calonPengganti = []
         setPeran('');
         setStatus('');
         terapkan({});
+    };
+
+    const hapusAkun = () => {
+        if (!targetHapus) return;
+
+        setMemproses(true);
+        router.delete(route('pengguna.destroy', targetHapus.id_pengguna), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setTargetHapus(null);
+            },
+            onFinish: () => {
+                setMemproses(false);
+            },
+        });
     };
 
     const ubahStatus = () => {
@@ -167,6 +183,15 @@ export default function Index({ pengguna, filter, opsiPeran, calonPengganti = []
                             className={b.is_aktif ? 'text-bahaya-600 hover:underline' : 'text-brand-600 hover:underline'}
                         >
                             {b.is_aktif ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                    )}
+                    {b.bisa_dihapus && (
+                        <button
+                            type="button"
+                            onClick={() => setTargetHapus(b)}
+                            className="text-bahaya-600 hover:underline"
+                        >
+                            Hapus
                         </button>
                     )}
                 </div>
@@ -261,6 +286,19 @@ export default function Index({ pengguna, filter, opsiPeran, calonPengganti = []
 
                 <Pagination links={pengguna.links} from={pengguna.from} to={pengguna.to} total={pengguna.total} />
             </Card>
+
+            <ConfirmDialog
+                show={targetHapus !== null}
+                judul="Hapus akun ini secara permanen?"
+                pesan={`Akun ${targetHapus?.nama_lengkap} (${targetHapus?.username}) belum memiliki riwayat transaksi dan akan dihapus permanen dari sistem.`}
+                labelKonfirmasi="Hapus permanen"
+                nada="bahaya"
+                memproses={memproses}
+                onKonfirmasi={hapusAkun}
+                onTutup={() => {
+                    if (!memproses) setTargetHapus(null);
+                }}
+            />
 
             <ConfirmDialog
                 show={target !== null && !wajibPilihPengganti}

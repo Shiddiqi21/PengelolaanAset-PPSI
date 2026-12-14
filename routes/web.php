@@ -34,6 +34,7 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::get('/pengguna/{user}/edit', [PenggunaController::class, 'edit'])->name('pengguna.edit');
         Route::put('/pengguna/{user}', [PenggunaController::class, 'update'])->name('pengguna.update');
         Route::patch('/pengguna/{user}/status', [PenggunaController::class, 'status'])->name('pengguna.status');
+        Route::delete('/pengguna/{user}', [PenggunaController::class, 'destroy'])->name('pengguna.destroy');
         Route::post('/pengguna/{user}/reset-password', [PenggunaController::class, 'resetPassword'])->name('pengguna.reset-password');
         Route::get('/unit', [UnitController::class, 'index'])->name('unit.index');
         Route::post('/unit', [UnitController::class, 'storeUnit'])->name('unit.store');
