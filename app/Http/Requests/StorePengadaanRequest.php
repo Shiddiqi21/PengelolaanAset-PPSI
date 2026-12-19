@@ -13,9 +13,6 @@ class StorePengadaanRequest extends FormRequest
         return $this->user() !== null && $this->user()->hasRole('pemohon');
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         $pengajuan = $this->route('pengajuan');
@@ -47,9 +44,6 @@ class StorePengadaanRequest extends FormRequest
         ];
     }
 
-    /**
-     * Validasi tambahan untuk memastikan minimal 1 dokumen lampiran saat pengajuan dikirim.
-     */
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
@@ -89,9 +83,6 @@ class StorePengadaanRequest extends FormRequest
         });
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

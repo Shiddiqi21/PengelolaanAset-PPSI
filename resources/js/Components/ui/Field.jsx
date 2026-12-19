@@ -1,10 +1,6 @@
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 
-/**
- * Label + isian + pesan error (+ petunjuk) dalam satu blok.
- * Contoh: <Field label="Email" error={errors.email} htmlFor="email"><TextInput id="email" .../></Field>
- */
 export default function Field({ label, error, petunjuk, htmlFor, className = '', children }) {
     return (
         <div className={className}>

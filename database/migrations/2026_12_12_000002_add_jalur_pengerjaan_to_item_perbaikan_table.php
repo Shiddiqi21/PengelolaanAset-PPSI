@@ -15,7 +15,6 @@ return new class extends Migration
             }
         });
 
-        // Backfill data lama secara aman sesuai kondisi saat ini
         DB::table('item_perbaikan')
             ->whereNull('jalur_pengerjaan')
             ->where(function ($q) {

@@ -35,10 +35,6 @@ class Aset extends Model
         ];
     }
 
-    /**
-     * Hasilkan kode aset seragam: FTI-{Kode Kelompok Aset}-{Nomor Urut 4 digit}-{Tahun}
-     * Contoh: FTI-KMP-0001-2026
-     */
     public static function buatKodeAset(?int $idKategori = null, ?int $tahun = null): string
     {
         $tahunFinal = $tahun ?: now()->year;
@@ -106,11 +102,6 @@ class Aset extends Model
             ->latestOfMany('id_penempatan');
     }
 
-    /**
-     * Hitung penyusutan garis lurus dan nilai buku secara dinamis sesuai aturan bisnis PRD.
-     *
-     * @return array{harga_perolehan: float, masa_manfaat_tahun: int, umur_pemakaian: int, penyusutan_per_tahun: float, akumulasi_penyusutan: float, nilai_buku: float}
-     */
     public function hitungPenyusutan(?int $tahunBerjalan = null): array
     {
         $tahunBerjalan ??= (int) now()->year;
@@ -158,12 +149,6 @@ class Aset extends Model
         return $this->hasMany(Dokumen::class, 'id_aset', 'id_aset');
     }
 
-    /**
-     * Ekstrak metadata tambahan perolehan (tanggal_perolehan, sumber_dana, nomor_dokumen_sumber, catatan)
-     * yang disimpan di kolom spesifikasi tanpa mengubah skema tabel ERD.
-     *
-     * @return array{tanggal_perolehan: string, sumber_dana: string, nomor_dokumen_sumber: string, catatan: string}
-     */
     public function metaPerolehan(): array
     {
         $tahun = $this->tahun_perolehan ?: (int) now()->year;
@@ -191,9 +176,6 @@ class Aset extends Model
         return $default;
     }
 
-    /**
-     * Nomor Urut Pendaftaran (NUP) dari akhiran kode_aset (contoh: FTI-2023-0042 -> 42).
-     */
     public function nup(): string
     {
         if (preg_match('/(\d+)$/', (string) $this->kode_aset, $m)) {

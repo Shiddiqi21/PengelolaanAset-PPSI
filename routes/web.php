@@ -18,7 +18,6 @@ Route::get('/', function () {
         : redirect()->route('login');
 });
 
-// Halaman hasil pindai (scan) QR label inventaris aset: dapat dibuka langsung dari kamera HP maupun dari dalam aplikasi
 Route::get('/aset-qr/{kodeAset}', [CetakLabelController::class, 'scan'])->name('label.scan');
 
 Route::middleware(['auth', 'aktif'])->group(function () {
@@ -64,12 +63,10 @@ Route::middleware(['auth', 'aktif'])->group(function () {
         Route::post('/referensi/vendor/cepat', [ReferensiController::class, 'storeVendorCepat'])->name('referensi.vendor.cepat');
     });
 
-    // Galeri komponen UI untuk tim pengembang. Hanya tersedia di environment local.
     if (app()->environment('local')) {
         Route::inertia('/komponen', 'Komponen/Galeri')->name('komponen');
     }
 
-    // Route modul per peran (dashboard dan menu sidebar): lihat routes/modul.php
     require __DIR__.'/modul.php';
 });
 

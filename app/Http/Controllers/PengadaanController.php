@@ -27,9 +27,6 @@ class PengadaanController extends Controller
         $this->statusService = $statusService ?? app(PengajuanStatusService::class);
     }
 
-    /**
-     * Tampilkan formulir pengajuan pengadaan aset baru.
-     */
     public function create(Request $request): Response|RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -70,9 +67,6 @@ class PengadaanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan pengajuan pengadaan baru (draf atau dikirim).
-     */
     public function store(StorePengadaanRequest $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -113,7 +107,6 @@ class PengadaanController extends Controller
             $keteranganParts[] = "Alasan & Manfaat: {$request->input('alasan')}";
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Simpan tabel pengajuan
             $pengajuan = Pengajuan::query()->create([
                 'id_pemohon' => $user->id_pengguna,
                 'nomor_pengajuan' => $nomorPengajuan,
@@ -123,7 +116,6 @@ class PengadaanController extends Controller
                 'status' => $status,
             ]);
 
-            // 2. Simpan rincian item pengadaan
             foreach ($request->input('items', []) as $idx => $item) {
                 $jumlah = (int) $item['jumlah'];
                 $hargaSatuan = (float) $item['harga_satuan'];
@@ -146,7 +138,6 @@ class PengadaanController extends Controller
                 ]);
             }
 
-            // 3. Catat riwayat status pengajuan awal
             $catatanRiwayat = $status === 'draft'
                 ? 'Draf pengajuan pengadaan disimpan'
                 : 'Pengajuan pengadaan dikirim oleh pemohon';
@@ -159,7 +150,6 @@ class PengadaanController extends Controller
                 'waktu' => now(),
             ]);
 
-            // 4. Simpan berkas lampiran pendukung
             if ($request->hasFile('lampiran')) {
                 foreach ($request->file('lampiran') as $berkas) {
                     $path = $berkas->store('dokumen/pengadaan', 'public');
@@ -185,9 +175,6 @@ class PengadaanController extends Controller
         return redirect()->route('pemohon.pengajuan')->with('status', $pesanStatus);
     }
 
-    /**
-     * Cek apakah Kepala Unit berhak mengedit pengajuan ini (milik sendiri atau usulan pegawai di unitnya).
-     */
     private function berhakEditKepalaUnit(\App\Models\User $user, Pengajuan $pengajuan): bool
     {
         if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
@@ -208,19 +195,14 @@ class PengadaanController extends Controller
         return ! $pembuat->hasRole('pemohon');
     }
 
-    /**
-     * Tampilkan formulir edit pengajuan pengadaan (untuk status 'draft' / perlu revisi).
-     */
     public function edit(Request $request, Pengajuan $pengajuan): Response
     {
         $user = $request->user();
 
-        // Pastikan hanya Kepala Unit pemilik atau penampung unit yang dapat mengedit
         if (! $this->berhakEditKepalaUnit($user, $pengajuan)) {
             abort(403, 'Anda tidak memiliki hak akses untuk mengubah pengajuan ini.');
         }
 
-        // Pastikan pengajuan masih berupa draf / belum diproses
         if ($pengajuan->status !== 'draft') {
             abort(403, 'Pengajuan yang sudah diproses atau disetujui tidak dapat diedit.');
         }
@@ -239,7 +221,6 @@ class PengadaanController extends Controller
 
         $pengajuan->load(['itemPengadaan.kategori', 'dokumen', 'riwayatStatus']);
 
-        // Ekstraksi data keterangan
         $perihal = '';
         if (preg_match('/^Perihal:\s*(.*)$/m', $pengajuan->keterangan, $m)) {
             $perihal = trim($m[1]);
@@ -267,7 +248,6 @@ class PengadaanController extends Controller
             $perihal = $pengajuan->keterangan;
         }
 
-        // Ambil catatan revisi jika statusnya Perlu Revisi
         $isRevisi = $pengajuan->is_revisi;
         $catatanRevisiTerakhir = null;
         if ($isRevisi) {
@@ -347,9 +327,6 @@ class PengadaanController extends Controller
         ]);
     }
 
-    /**
-     * Perbarui pengajuan pengadaan (draf atau kirim ulang).
-     */
     public function update(StorePengadaanRequest $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user();
@@ -417,7 +394,6 @@ class PengadaanController extends Controller
             $keteranganParts[] = "Alasan & Manfaat: {$request->input('alasan')}";
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Perbarui tabel pengajuan (ambil alih atas nama Kepala Unit jika sedang diajukan resmi dari tampungan pegawai)
             $dataUpdatePengajuan = [
                 'keterangan' => $keterangan,
                 'status' => $statusAksi,
@@ -428,7 +404,6 @@ class PengadaanController extends Controller
             }
             $pengajuan->update($dataUpdatePengajuan);
 
-            // 2. Perbarui rincian item pengadaan (pertahankan foto lama bila tidak diganti)
             $fotoLamaTersimpan = ItemPengadaan::query()
                 ->where('id_pengajuan', $pengajuan->id_pengajuan)
                 ->whereNotNull('foto_barang_path')
@@ -469,7 +444,6 @@ class PengadaanController extends Controller
                 }
             }
 
-            // 3. Catat riwayat status
             if ($statusAksi === 'diajukan') {
                 $catatanRiwayat = $isRevisiSebelumnya
                     ? 'Pengajuan pengadaan hasil perbaikan dikirim ulang oleh pemohon'
@@ -485,12 +459,9 @@ class PengadaanController extends Controller
                     'waktu' => now(),
                 ]);
             } else {
-                // Ketika masih berstatus draft, jangan buat baris baru di riwayat_status_pengajuan
-                // Cukup perbarui waktu pada baris 'draft' terakhir
                 $this->statusService->perbaruiWaktuDraft($pengajuan, $user->id_pengguna);
             }
 
-            // 4. Hapus dokumen yang dipilih jika ada
             if ($request->filled('hapus_dokumen') && is_array($request->input('hapus_dokumen'))) {
                 $dokumenDihapus = Dokumen::query()
                     ->where('id_pengajuan', $pengajuan->id_pengajuan)
@@ -506,7 +477,6 @@ class PengadaanController extends Controller
                 }
             }
 
-            // 5. Tambah dokumen baru jika ada
             if ($request->hasFile('lampiran')) {
                 foreach ($request->file('lampiran') as $berkas) {
                     $path = $berkas->store('dokumen/pengadaan', 'public');
@@ -532,9 +502,6 @@ class PengadaanController extends Controller
         return redirect()->route('pemohon.pengajuan.show', $pengajuan->id_pengajuan)->with('status', $pesanStatus);
     }
 
-    /**
-     * Hasilkan nomor pengajuan unik dengan format PGD-YYYY-XXXX.
-     */
     private function generateNomorPengajuan(): string
     {
         $tahun = now()->format('Y');

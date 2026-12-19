@@ -10,7 +10,6 @@ return new class extends Migration
     public function up(): void
     {
         if (Schema::hasTable('evaluasi_vendor')) {
-            // 1. Selaraskan identitas Kasi Aset: rename id_kasi -> id_kasi_aset dengan tetap menjaga data & FK
             if (Schema::hasColumn('evaluasi_vendor', 'id_kasi') && ! Schema::hasColumn('evaluasi_vendor', 'id_kasi_aset')) {
                 Schema::table('evaluasi_vendor', function (Blueprint $table) {
                     try {
@@ -30,7 +29,6 @@ return new class extends Migration
                 });
             }
 
-            // 2. Pastikan kolom khusus Perbaikan/Pemeliharaan nullable pada DB lama agar transaksi Pengadaan dapat disimpan
             if (DB::getDriverName() === 'mysql') {
                 $dbName = DB::getDatabaseName();
 
@@ -64,7 +62,6 @@ return new class extends Migration
                 }
             }
 
-            // 3. Pastikan kolom siklus/pemeriksaan dan seluruh kolom Pengadaan tersedia tanpa menghapus data/indeks lama
             Schema::table('evaluasi_vendor', function (Blueprint $table) {
                 if (! Schema::hasColumn('evaluasi_vendor', 'nomor_siklus')) {
                     $table->unsignedInteger('nomor_siklus')->default(1)->after('jenis_pekerjaan');
@@ -133,9 +130,9 @@ return new class extends Migration
                 $table->id('id_feedback_pengadaan');
                 $table->unsignedBigInteger('id_pengajuan');
                 $table->unsignedBigInteger('id_pengguna');
-                $table->unsignedTinyInteger('rating_kesesuaian'); // 1-5
-                $table->unsignedTinyInteger('rating_kualitas');   // 1-5
-                $table->unsignedTinyInteger('rating_kecepatan');  // 1-5
+                $table->unsignedTinyInteger('rating_kesesuaian');
+                $table->unsignedTinyInteger('rating_kualitas');
+                $table->unsignedTinyInteger('rating_kecepatan');
                 $table->boolean('barang_berfungsi_baik')->default(true);
                 $table->text('komentar');
                 $table->timestamps();

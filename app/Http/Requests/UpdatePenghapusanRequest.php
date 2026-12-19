@@ -11,9 +11,6 @@ use Illuminate\Validation\Validator;
 
 class UpdatePenghapusanRequest extends FormRequest
 {
-    /**
-     * Tentukan apakah pengguna memiliki hak akses untuk mengedit usulan penghapusan.
-     */
     public function authorize(): bool
     {
         $pengajuan = $this->route('pengajuan');
@@ -46,11 +43,6 @@ class UpdatePenghapusanRequest extends FormRequest
             && ! $pembuat->hasRole('pemohon');
     }
 
-    /**
-     * Aturan validasi pembaruan pengajuan penghapusan.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -67,9 +59,6 @@ class UpdatePenghapusanRequest extends FormRequest
         ];
     }
 
-    /**
-     * Validasi lanjutan: kelengkapan berkas, duplikasi aset, dan bentrok usulan lain.
-     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator) {
@@ -78,7 +67,6 @@ class UpdatePenghapusanRequest extends FormRequest
                 $pengajuan = Pengajuan::find($pengajuan);
             }
 
-            // Validasi berkas lampiran saat status diajukan
             if ($this->input('aksi') === 'diajukan' && $pengajuan) {
                 $hapusIds = $this->input('hapus_dokumen', []);
                 $sisaDokumenLama = $pengajuan->dokumen()
@@ -140,11 +128,6 @@ class UpdatePenghapusanRequest extends FormRequest
         });
     }
 
-    /**
-     * Pesan validasi dalam Bahasa Indonesia.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

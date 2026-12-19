@@ -26,9 +26,6 @@ class Pengajuan extends Model
         return ['tanggal_pengajuan' => 'datetime'];
     }
 
-    /**
-     * Cek apakah pengajuan berstatus draf yang merupakan hasil pengembalian untuk revisi.
-     */
     public function getIsRevisiAttribute(): bool
     {
         if ($this->status !== 'draft') {

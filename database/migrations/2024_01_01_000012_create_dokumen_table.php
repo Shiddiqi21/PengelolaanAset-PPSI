@@ -13,7 +13,6 @@ return new class extends Migration
             $table->unsignedBigInteger('id_pengajuan')->nullable();
             $table->unsignedBigInteger('id_aset')->nullable();
             $table->unsignedBigInteger('id_pengunggah');
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('jenis_dokumen', [
                 'bast',
                 'surat_pengajuan',

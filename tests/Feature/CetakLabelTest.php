@@ -102,7 +102,6 @@ class CetakLabelTest extends TestCase
             'uraian' => 'Jadwal rutin semester ganjil',
         ]);
 
-        // 1. Dapat diakses langsung saat di-scan kamera HP (tanpa login)
         $this->get('/aset-qr/FTI-2024-0001')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -115,7 +114,6 @@ class CetakLabelTest extends TestCase
                 ->has('riwayatPenempatan')
             );
 
-        // 2. Saat dibuka oleh Operator yang sudah login, tautan aksi Master Aset aktif
         $operator = User::where('username', 'operator')->firstOrFail();
         $this->actingAs($operator)->get('/aset-qr/FTI-2024-0001')
             ->assertOk()

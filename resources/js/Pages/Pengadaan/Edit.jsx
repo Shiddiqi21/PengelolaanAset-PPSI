@@ -14,9 +14,6 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
-/**
- * Format angka ke mata uang Rupiah (IDR).
- */
 function formatRupiah(angka) {
     return new Intl.NumberFormat('id-ID', {
         style: 'currency',
@@ -26,9 +23,6 @@ function formatRupiah(angka) {
     }).format(angka || 0);
 }
 
-/**
- * Format ukuran berkas ke satuan yang mudah dibaca.
- */
 function formatUkuranBerkas(bytes) {
     if (!bytes || bytes === 0) return '0 B';
     const k = 1024;
@@ -84,7 +78,6 @@ export default function Edit({
         hapus_dokumen: [],
     });
 
-    // Validasi kelengkapan data di sisi klien
     const validasiFormulirKlien = (dataForm, tipeAksi, sisaDokumenLamaCount) => {
         const listError = [];
 
@@ -140,7 +133,6 @@ export default function Edit({
         }, 100);
     };
 
-    // Tambah baris barang baru
     const tambahBarang = () => {
         setData('items', [
             ...data.items,
@@ -186,7 +178,6 @@ export default function Edit({
         setData('items', itemBaru);
     };
 
-    // Hapus baris barang
     const hapusBarang = (indeks) => {
         if (data.items.length <= 1) return;
         setData(
@@ -195,7 +186,6 @@ export default function Edit({
         );
     };
 
-    // Perbarui nilai kolom pada baris barang
     const perbaruiBarang = (indeks, kolom, nilai) => {
         const itemBaru = [...data.items];
         itemBaru[indeks] = {
@@ -205,7 +195,6 @@ export default function Edit({
         setData('items', itemBaru);
     };
 
-    // Tambah berkas lampiran baru
     const handlePilihBerkas = (e) => {
         const berkasBaru = Array.from(e.target.files || []);
         if (berkasBaru.length > 0) {
@@ -216,7 +205,6 @@ export default function Edit({
         }
     };
 
-    // Hapus berkas lampiran baru
     const hapusBerkasBaru = (indeks) => {
         setData(
             'lampiran',
@@ -224,15 +212,12 @@ export default function Edit({
         );
     };
 
-    // Tandai dokumen tersimpan untuk dihapus
     const hapusDokumenLama = (idDokumen) => {
         setDokumenTersimpan((prev) => prev.filter((d) => d.id_dokumen !== idDokumen));
         setData('hapus_dokumen', [...data.hapus_dokumen, idDokumen]);
     };
 
-    // Kirim formulir dengan aksi yang ditentukan (draft atau diajukan)
     const kirimFormulir = (tipeAksi) => {
-        // Pengecekan kelengkapan di sisi klien
         const errorKlien = validasiFormulirKlien(data, tipeAksi, dokumenTersimpan.length);
         if (errorKlien.length > 0) {
             setDaftarError(errorKlien);
@@ -270,7 +255,6 @@ export default function Edit({
         });
     };
 
-    // Perhitungan ringkasan real-time
     const totalUnit = data.items.reduce((total, item) => total + (parseInt(item.jumlah, 10) || 0), 0);
     const totalEstimasi = data.items.reduce((total, item) => {
         const jumlah = parseInt(item.jumlah, 10) || 0;
@@ -280,7 +264,6 @@ export default function Edit({
 
     const ruanganTerpilih = ruangan.find((r) => String(r.id_ruangan) === String(data.id_ruangan));
 
-    // Validasi reaktif indikator langkah (stepper)
     const langkah1Lengkap = Boolean(
         data.perihal?.trim() &&
         data.alasan?.trim() &&
@@ -326,7 +309,6 @@ export default function Edit({
                 </div>
             </PageHeader>
 
-            {/* Banner Peringatan Kesalahan Validasi */}
             {daftarError.length > 0 && (
                 <div ref={bannerErrorRef} className="mb-6 scroll-mt-6">
                     <Alert nada="bahaya">
@@ -344,7 +326,6 @@ export default function Edit({
                 </div>
             )}
 
-            {/* Kotak Peringatan Catatan Revisi */}
             {pengajuan.is_revisi && (
                 <div className="mb-6">
                     <Alert
@@ -370,7 +351,6 @@ export default function Edit({
                 </div>
             )}
 
-            {/* Indikator Sub-Langkah Pengajuan */}
             <div className="mb-6 rounded-kartu border border-line bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                     <div className="flex items-center gap-2">
@@ -469,9 +449,7 @@ export default function Edit({
             </div>
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Formulir Pengadaan (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* 1. Informasi Kepala Unit */}
                     <Card
                         judul="Informasi kepala unit & unit pengusul"
                     >
@@ -494,7 +472,6 @@ export default function Edit({
                         </IsiKartu>
                     </Card>
 
-                    {/* 2. Ringkasan Kebutuhan */}
                     <Card
                         judul="Ringkasan kebutuhan pengadaan"
                     >
@@ -548,7 +525,6 @@ export default function Edit({
                         </IsiKartu>
                     </Card>
 
-                    {/* 3. Rincian Barang / Aset */}
                     <Card
                         judul="Rincian barang / aset yang diusulkan"
                     >
@@ -757,13 +733,11 @@ export default function Edit({
                         </IsiKartu>
                     </Card>
 
-                    {/* 4. Surat Pengajuan */}
                     <Card
                         judul="Surat Pengajuan *"
                         deskripsi="Wajib melampirkan berkas Surat Pengajuan resmi sebelum mengirim pengajuan."
                     >
                         <IsiKartu className="space-y-4">
-                            {/* Dokumen Lama Tersimpan */}
                             {dokumenTersimpan.length > 0 && (
                                 <div>
                                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-600">
@@ -806,7 +780,6 @@ export default function Edit({
                                 </div>
                             )}
 
-                            {/* Dokumen Baru Dipilih */}
                             {data.lampiran.length > 0 && (
                                 <div>
                                     <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-brand-700">
@@ -863,7 +836,6 @@ export default function Edit({
                     </Card>
                 </div>
 
-                {/* Kolom Kanan: Ringkasan & Tombol Aksi (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
                     <Card
                         judul="Ringkasan estimasi usulan"
@@ -941,7 +913,6 @@ export default function Edit({
                 </div>
             </div>
 
-            {/* Modal Pop-up Validasi Belum Lengkap */}
             <Modal show={modalErrorBuka} onClose={tutupModalError} maxWidth="md">
                 <div className="p-6">
                     <div className="flex items-start gap-3">

@@ -10,7 +10,6 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // Tes backend tidak perlu hasil build frontend (npm run build).
         $this->withoutVite();
     }
 }

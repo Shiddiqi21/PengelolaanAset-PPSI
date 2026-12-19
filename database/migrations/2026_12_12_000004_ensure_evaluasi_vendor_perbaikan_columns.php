@@ -62,6 +62,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Idempotent schema alignment migration — no destructive rollback.
     }
 };

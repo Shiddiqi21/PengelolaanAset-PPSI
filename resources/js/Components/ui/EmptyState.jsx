@@ -1,7 +1,3 @@
-/**
- * Tampilan saat data kosong. Beri petunjuk apa yang bisa dilakukan berikutnya.
- * Contoh: <EmptyState judul="Belum ada aset" deskripsi="Aset muncul setelah penerimaan dicatat."><TombolLink href=...>Catat penerimaan</TombolLink></EmptyState>
- */
 export default function EmptyState({ judul, deskripsi, children }) {
     return (
         <div className="px-6 py-12 text-center">

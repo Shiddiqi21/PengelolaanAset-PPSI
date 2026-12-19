@@ -455,9 +455,6 @@ class LokasiController extends Controller
         );
     }
 
-    /**
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
-     */
     private function daftarRuanganLengkap()
     {
         $penggunaMap = User::query()->pluck('nama_lengkap', 'id_pengguna');
@@ -523,10 +520,6 @@ class LokasiController extends Controller
         })->values();
     }
 
-    /**
-     * @param  \Illuminate\Support\Collection<int, array<string, mixed>>  $semuaRuangan
-     * @return list<array{label: string, nilai: string, keterangan: string, nada: string}>
-     */
     private function ringkasanKpi($semuaRuangan): array
     {
         $jumlahRuangan = $semuaRuangan->count();

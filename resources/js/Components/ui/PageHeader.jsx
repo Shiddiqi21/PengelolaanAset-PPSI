@@ -1,11 +1,6 @@
 import Breadcrumb from '@/Components/ui/Breadcrumb';
 import { motion } from 'motion/react';
 
-/**
- * Judul halaman: breadcrumb kecil, judul besar, deskripsi, dan tombol aksi di kanan.
- * Letakkan di dalam isi halaman (bukan di prop header layout).
- * Contoh: <PageHeader breadcrumb={['FTI', 'Master aset']} judul="Master aset" deskripsi="..."><TombolLink href=...>Tambah aset</TombolLink></PageHeader>
- */
 export default function PageHeader({ judul, deskripsi, breadcrumb, children }) {
     return (
         <motion.div

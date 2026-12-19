@@ -15,9 +15,6 @@ class ResetPasswordPenggunaRequest extends FormRequest
         return $target && ($this->user()?->can('update', $target) ?? false);
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [

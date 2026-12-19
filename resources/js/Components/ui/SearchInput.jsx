@@ -1,9 +1,5 @@
 import { forwardRef } from 'react';
 
-/**
- * Kolom pencarian dengan ikon kaca pembesar.
- * Contoh: <SearchInput value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nomor pengajuan..." />
- */
 export default forwardRef(function SearchInput({ className = '', ...props }, ref) {
     return (
         <div className={`relative ${className}`}>

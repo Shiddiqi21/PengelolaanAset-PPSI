@@ -18,7 +18,7 @@ function formatRupiah(angka) {
 }
 
 function KartuKebutuhanKasi({ kb, isKasiAset = false, onSelesaiAksi }) {
-    const [modeAksi, setModeAksi] = useState(null); // 'setujui' | 'minta_revisi' | 'tolak' | null
+    const [modeAksi, setModeAksi] = useState(null);
     const [bukaRiwayat, setBukaRiwayat] = useState(false);
 
     const form = useForm({

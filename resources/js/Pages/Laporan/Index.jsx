@@ -24,10 +24,8 @@ export default function Index({
     penandatangan = {},
 }) {
     const { flash = {}, errors = {} } = usePage().props;
-    // Tab Aktif: 'selisih' | 'sesuai' | 'rekap' (Pimpinan & Kepala Kantor langsung melihat Rekap laporan)
     const [tabAktif, setTabAktif] = useState(peranKonteks === 'operator' ? 'selisih' : 'rekap');
 
-    // Sinkronkan state daftar selisih setiap kali props dari server berubah
     const [dataSelisih, setDataSelisih] = useState(() =>
         Array.isArray(daftarSelisih) ? daftarSelisih : []
     );
@@ -37,7 +35,6 @@ export default function Index({
         setHalamanSelisih(1);
     }, [daftarSelisih]);
 
-    // Pagination untuk Tab Selisih (4 baris per halaman)
     const [halamanSelisih, setHalamanSelisih] = useState(1);
     const perHalaman = 4;
     const totalHalamanSelisih = Math.max(1, Math.ceil(dataSelisih.length / perHalaman));
@@ -47,24 +44,20 @@ export default function Index({
         return dataSelisih.slice(mulai, mulai + perHalaman);
     }, [dataSelisih, halamanSelisih]);
 
-    // Sumber Pembanding Filter
     const [sumberPilihan, setSumberPilihan] = useState(sumberPembanding);
 
     useEffect(() => {
         setSumberPilihan(sumberPembanding);
     }, [sumberPembanding]);
 
-    // State Custom Dropdown Sumber Pembanding
     const [bukaDropdownSumber, setBukaDropdownSumber] = useState(false);
     const dropdownSumberRef = useRef(null);
 
-    // Modal Riwayat Periode, Konfirmasi Tutup Periode, & Detail Selisih
     const [tampilModalRiwayat, setTampilModalRiwayat] = useState(false);
     const [tampilModalTutup, setTampilModalTutup] = useState(false);
     const [sedangMenutup, setSedangMenutup] = useState(false);
     const [itemSelisihTerpilih, setItemSelisihTerpilih] = useState(null);
 
-    // Notifikasi Pencocokan Sukses
     const [pesanSukses, setPesanSukses] = useState('');
 
     useEffect(() => {
@@ -160,7 +153,6 @@ export default function Index({
         <AuthenticatedLayout>
             <Head title={judulHalaman} />
 
-            {/* CSS Print Khusus Lembar Laporan Resmi A4 */}
             <style>{`
                 @page {
                     size: A4 portrait;
@@ -188,7 +180,6 @@ export default function Index({
             `}</style>
 
             <div className="space-y-6">
-                {/* Header Sesuai Desain Figma */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <p className="text-xs font-medium text-ink-500">{breadcrumbHalaman}</p>
@@ -227,7 +218,6 @@ export default function Index({
                     </div>
                 </div>
 
-                {/* Notifikasi Flash Sukses & Error */}
                 {(pesanSukses || flash?.status) && (
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800 transition">
                         ✓ {pesanSukses || flash?.status}
@@ -259,7 +249,6 @@ export default function Index({
                     </div>
                 )}
 
-                {/* 4 Stat Cards Ringkasan Rekonsiliasi (100% Otomatis dari Database) */}
                 <StatGrid>
                     <StatCard
                         label="Aset pada master"
@@ -287,13 +276,10 @@ export default function Index({
                     />
                 </StatGrid>
 
-                {/* Card 1: Periode Rekonsiliasi */}
                 <Card className="p-6">
                     <h2 className="text-base font-bold text-ink-900">Periode rekonsiliasi</h2>
 
-                    {/* Dua Kotak Filter Berdampingan */}
                     <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {/* Box 1: Periode Aktif Otomatis (Tidak Bisa Lompat Bulan) */}
                         <div className="rounded-xl border border-line bg-surface/40 p-3.5">
                             <div className="flex items-center justify-between gap-2 mb-1">
                                 <p className="text-xs font-medium text-ink-500">Periode berjalan</p>
@@ -317,7 +303,6 @@ export default function Index({
                             </div>
                         </div>
 
-                        {/* Box 2: Dropdown Sumber Pembanding Kustom */}
                         <div ref={dropdownSumberRef} className="relative">
                             <div
                                 onClick={() => {
@@ -383,7 +368,6 @@ export default function Index({
                         </div>
                     </div>
 
-                    {/* Tombol Aksi di Bawah Filter */}
                     <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-line/60 pt-4">
                         <button
                             type="button"
@@ -434,11 +418,9 @@ export default function Index({
                     </div>
                 </Card>
 
-                {/* Card 2: Hasil Pencocokan Data */}
                 <Card className="p-6">
                     <h2 className="text-base font-bold text-ink-900">Hasil pencocokan data</h2>
 
-                    {/* Navigasi Tab */}
                     <div className="mt-4 flex border-b border-line text-sm font-semibold">
                         <button
                             type="button"
@@ -475,7 +457,6 @@ export default function Index({
                         </button>
                     </div>
 
-                    {/* KONTEN TAB 1: Selisih */}
                     {tabAktif === 'selisih' && (
                         <div className="mt-4 space-y-4">
                             <div className="overflow-x-auto rounded-lg border border-line">
@@ -542,7 +523,6 @@ export default function Index({
                                 </table>
                             </div>
 
-                            {/* Navigasi Pagination Interaktif */}
                             <div className="flex items-center justify-between text-xs text-ink-500 pt-1">
                                 <span>
                                     Menampilkan {indeksMulai}–{indeksAkhir} dari {dataSelisih.length} data
@@ -581,7 +561,6 @@ export default function Index({
                                 </div>
                             </div>
 
-                            {/* Banner Peringatan Sesuai Desain Figma */}
                             {jumlahBelumSelesai > 0 && (
                                 <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs font-medium text-amber-900 leading-relaxed">
                                     Periode belum dapat ditutup selama selisih belum diselesaikan. Setiap penyesuaian harus memiliki bukti pendukung.
@@ -590,7 +569,6 @@ export default function Index({
                         </div>
                     )}
 
-                    {/* KONTEN TAB 2: Sesuai */}
                     {tabAktif === 'sesuai' && (
                         <div className="mt-4 space-y-4">
                             <div className="overflow-x-auto rounded-lg border border-line">
@@ -646,7 +624,6 @@ export default function Index({
                         </div>
                     )}
 
-                    {/* KONTEN TAB 3: Rekap Laporan Penyusutan & Nilai Buku */}
                     {tabAktif === 'rekap' && (
                         <div className="mt-4 space-y-4">
                             <div className="overflow-x-auto rounded-lg border border-line">
@@ -711,7 +688,6 @@ export default function Index({
                     )}
                 </Card>
 
-                {/* Lembar Dokumen Resmi Laporan Rekonsiliasi & Penyusutan (Khusus Saat Cetak / Unduh PDF) */}
                 <div id="lembar-laporan-resmi" className="hidden">
                     <div className="bg-white p-4 text-xs text-ink-900">
                         <div className="flex items-start gap-4 border-b-2 border-ink-900 pb-3">
@@ -809,7 +785,6 @@ export default function Index({
                 </div>
             </div>
 
-            {/* Modal Detail Tindak Lanjut Selisih */}
             <Modal show={!!itemSelisihTerpilih} onClose={() => setItemSelisihTerpilih(null)} maxWidth="lg">
                 {itemSelisihTerpilih && (
                     <div className="p-6">
@@ -879,7 +854,6 @@ export default function Index({
                 )}
             </Modal>
 
-            {/* Modal Riwayat Periode (Data Asli dari Database) */}
             <Modal show={tampilModalRiwayat} onClose={() => setTampilModalRiwayat(false)} maxWidth="2xl">
                 <div className="p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3">
@@ -965,7 +939,6 @@ export default function Index({
                 </div>
             </Modal>
 
-            {/* Modal Konfirmasi Tutup Periode */}
             <Modal show={tampilModalTutup} onClose={() => !sedangMenutup && setTampilModalTutup(false)} maxWidth="md">
                 <div className="p-6">
                     <h3 className="text-base font-bold text-ink-900">

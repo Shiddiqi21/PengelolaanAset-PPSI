@@ -15,9 +15,6 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /**
-     * Hash tiruan agar waktu respons tetap mirip saat username tidak ditemukan.
-     */
     private const HASH_TIRUAN = '$2y$12$JbnCPkql/7FfmhlhoT20UulYoNcF0sOp8nrzhIA8AzE3pvwl4Vp4C';
 
     public function authorize(): bool
@@ -25,9 +22,6 @@ class LoginRequest extends FormRequest
         return true;
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -36,12 +30,6 @@ class LoginRequest extends FormRequest
         ];
     }
 
-    /**
-     * Urutan pemeriksaan: kata sandi dulu, status akun sesudahnya. Dengan begitu
-     * status "nonaktif" tidak bisa diketahui orang yang tidak memegang kata sandi.
-     *
-     * @throws ValidationException
-     */
     public function authenticate(): void
     {
         $this->ensureIsNotRateLimited();
@@ -89,9 +77,6 @@ class LoginRequest extends FormRequest
         ActivityLogger::record('login', 'pengguna', $user->id_pengguna, null, $user->id_pengguna);
     }
 
-    /**
-     * @throws ValidationException
-     */
     public function ensureIsNotRateLimited(): void
     {
         if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {

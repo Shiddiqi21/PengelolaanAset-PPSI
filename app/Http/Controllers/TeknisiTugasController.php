@@ -23,9 +23,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TeknisiTugasController extends Controller
 {
-    /**
-     * Tampilkan daftar tugas teknisi (Perbaikan & Pemeliharaan) (/teknisi/tugas).
-     */
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -34,7 +31,6 @@ class TeknisiTugasController extends Controller
             $tabAktif = 'perbaikan';
         }
 
-        // 1. Query Tugas Perbaikan Kerusakan (ItemPerbaikan)
         $queryPerbaikan = ItemPerbaikan::query()
             ->where('id_teknisi', $user->id_pengguna)
             ->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TEKNISI_AKTIF)
@@ -65,7 +61,6 @@ class TeknisiTugasController extends Controller
             ->withQueryString()
             ->through(fn (ItemPerbaikan $item) => $this->formatItemTugas($item));
 
-        // 2. Query Jadwal Pemeliharaan Aset (PemeliharaanAset)
         $queryPemeliharaan = PemeliharaanAset::query()
             ->where('id_pelaksana', $user->id_pengguna)
             ->whereIn('status', StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_AKTIF)
@@ -107,9 +102,6 @@ class TeknisiTugasController extends Controller
         ]);
     }
 
-    /**
-     * Simpan pembaruan pemeriksaan, keputusan kebutuhan, pengerjaan, atau penyelesaian perbaikan oleh teknisi.
-     */
     public function update(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
         $user = $request->user();
@@ -258,9 +250,6 @@ class TeknisiTugasController extends Controller
             ->with('status', $this->pesanSuksesAksi($aksi, 'perbaikan'));
     }
 
-    /**
-     * Simpan pembaruan pemeriksaan, keputusan kebutuhan, pengerjaan, atau penyelesaian pemeliharaan oleh teknisi.
-     */
     public function updatePemeliharaan(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
     {
         $user = $request->user();
@@ -300,7 +289,6 @@ class TeknisiTugasController extends Controller
             ]);
         }
 
-        // Pengerjaan fisik / penyelesaian baru dapat dilakukan pada atau setelah tanggal jadwal pelaksanaan
         if (
             in_array($aksi, [StatusPekerjaanTeknisi::TINDAK_KERJAKAN_SENDIRI, 'lanjutkan_vendor', StatusPekerjaanTeknisi::STATUS_SELESAI], true)
             && $pemeliharaan->tanggal_jadwal
@@ -382,9 +370,6 @@ class TeknisiTugasController extends Controller
             ->with('status', $this->pesanSuksesAksi($aksi, 'pemeliharaan'));
     }
 
-    /**
-     * Tampilkan riwayat pekerjaan teknisi (Perbaikan & Pemeliharaan selesai) (/teknisi/riwayat).
-     */
     public function riwayat(Request $request): Response
     {
         $user = $request->user();
@@ -393,7 +378,6 @@ class TeknisiTugasController extends Controller
             $tabAktif = 'perbaikan';
         }
 
-        // 1. Query Riwayat Perbaikan Selesai (ItemPerbaikan)
         $queryPerbaikan = ItemPerbaikan::query()
             ->where('id_teknisi', $user->id_pengguna)
             ->where('status_perbaikan', StatusPekerjaanTeknisi::STATUS_SELESAI)
@@ -425,7 +409,6 @@ class TeknisiTugasController extends Controller
             ->withQueryString()
             ->through(fn (ItemPerbaikan $item) => $this->formatItemTugas($item));
 
-        // 2. Query Riwayat Pemeliharaan Selesai (PemeliharaanAset)
         $queryPemeliharaan = PemeliharaanAset::query()
             ->where('id_pelaksana', $user->id_pengguna)
             ->where('status', StatusPekerjaanTeknisi::STATUS_SELESAI)
@@ -467,9 +450,6 @@ class TeknisiTugasController extends Controller
         ]);
     }
 
-    /**
-     * Halaman Tindak Lanjut Kasi Aset atas hasil pemeriksaan teknisi (/kasi-aset/tindak-lanjut-teknisi).
-     */
     public function tindakLanjutKasiIndex(Request $request): Response
     {
         $tab = $request->query('tab', 'tindak_lanjut');
@@ -479,7 +459,6 @@ class TeknisiTugasController extends Controller
 
         $keyword = trim((string) ($request->q ?? ''));
 
-        // Ambil item perbaikan & pemeliharaan yang membutuhkan tindak lanjut / keputusan / evaluasi / riwayat
         $queryPrb = ItemPerbaikan::query()
             ->with([
                 'aset.kategori',
@@ -672,9 +651,6 @@ class TeknisiTugasController extends Controller
         ]);
     }
 
-    /**
-     * Kasi Aset menindaklanjuti hasil pemeriksaan teknisi untuk item perbaikan.
-     */
     public function prosesTindakLanjutKasiPerbaikan(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
         if (! in_array($itemPerbaikan->status_perbaikan, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true)) {
@@ -801,9 +777,6 @@ class TeknisiTugasController extends Controller
         return back()->with('status', 'Keputusan tindak lanjut Kasi Aset pada item perbaikan berhasil disimpan.');
     }
 
-    /**
-     * Kasi Aset menindaklanjuti hasil pemeriksaan teknisi untuk jadwal pemeliharaan.
-     */
     public function prosesTindakLanjutKasiPemeliharaan(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
     {
         if (! in_array($pemeliharaan->status, StatusPekerjaanTeknisi::STATUS_MENUNGGU_KASI, true)) {
@@ -880,9 +853,6 @@ class TeknisiTugasController extends Controller
         return back()->with('status', 'Keputusan tindak lanjut Kasi Aset pada jadwal pemeliharaan berhasil disimpan.');
     }
 
-    /**
-     * Sajikan file bukti pemeriksaan/kebutuhan item perbaikan secara terotorisasi.
-     */
     public function lihatBuktiPerbaikan(Request $request, ItemPerbaikan $itemPerbaikan): BinaryFileResponse|StreamedResponse
     {
         $user = $request->user();
@@ -903,9 +873,6 @@ class TeknisiTugasController extends Controller
         return $this->kirimBerkasInline($itemPerbaikan->bukti_pemeriksaan_path, 'Berkas bukti pemeriksaan tidak ditemukan.');
     }
 
-    /**
-     * Sajikan file bukti pemeriksaan/kebutuhan jadwal pemeliharaan secara terotorisasi.
-     */
     public function lihatBuktiPemeliharaan(Request $request, PemeliharaanAset $pemeliharaan): BinaryFileResponse|StreamedResponse
     {
         $user = $request->user();
@@ -965,11 +932,6 @@ class TeknisiTugasController extends Controller
         };
     }
 
-    /**
-     * Validasi input aksi teknisi untuk perbaikan & pemeliharaan secara seragam.
-     *
-     * @return array<string, mixed>
-     */
     private function validasiAksiTeknisi(
         Request $request,
         string $aksi,
@@ -1140,9 +1102,6 @@ class TeknisiTugasController extends Controller
         ]);
     }
 
-    /**
-     * Helper pemformat data tugas perbaikan.
-     */
     private function formatItemTugas(ItemPerbaikan $item): array
     {
         $metaStatus = StatusPekerjaanTeknisi::metaStatus($item->status_perbaikan);
@@ -1275,9 +1234,6 @@ class TeknisiTugasController extends Controller
         return null;
     }
 
-    /**
-     * Helper pemformat data jadwal pemeliharaan aktif.
-     */
     private function formatItemPemeliharaan(PemeliharaanAset $p): array
     {
         $metaStatus = StatusPekerjaanTeknisi::metaStatus($p->status);
@@ -1316,9 +1272,6 @@ class TeknisiTugasController extends Controller
         ];
     }
 
-    /**
-     * Helper pemformat data riwayat pemeliharaan selesai.
-     */
     private function formatItemPemeliharaanSelesai(PemeliharaanAset $p): array
     {
         $metaStatus = StatusPekerjaanTeknisi::metaStatus($p->status);

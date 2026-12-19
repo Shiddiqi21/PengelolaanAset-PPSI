@@ -12,9 +12,6 @@ final class PeranNama
 
     public const PIMPINAN_2 = 'Pimpinan 2 (Wakil Dekan II)';
 
-    /**
-     * Alias kompatibilitas peran Pimpinan utama (Dekan).
-     */
     public const PIMPINAN = self::PIMPINAN_1;
 
     public const KEPALA_KANTOR = 'Kepala Kantor';

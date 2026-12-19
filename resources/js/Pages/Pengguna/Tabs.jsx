@@ -1,9 +1,5 @@
 import TabNav from '@/Components/ui/TabNav';
 
-/**
- * Tab untuk kelompok halaman menu "Pengguna & hak akses".
- * aktif: 'akun' | 'unit' | 'hak-akses' | 'log'.
- */
 export default function Tabs({ aktif }) {
     return (
         <TabNav

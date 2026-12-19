@@ -11,24 +11,19 @@ return new class extends Migration
     {
         $driver = Schema::getConnection()->getDriverName();
 
-        // 1. Perluas jenis_pengajuan dan status pada tabel pengajuan
         Schema::table('pengajuan', function (Blueprint $table) {
             $table->string('jenis_pengajuan', 40)->change();
             $table->string('status', 40)->change();
         });
 
-        // 2. Perluas status_baru pada riwayat_status_pengajuan
         Schema::table('riwayat_status_pengajuan', function (Blueprint $table) {
             $table->string('status_baru', 40)->change();
         });
 
-        // 3. Perluas status_aset pada tabel aset (mendukung disimpan_gudang, dilelang, dll)
         Schema::table('aset', function (Blueprint $table) {
             $table->string('status_aset', 40)->change();
         });
 
-        // 4. Perbarui penerimaan_aset: id_pengajuan & id_vendor nullable (untuk Hibah / Tanpa Vendor),
-        //    serta kolom metode_perolehan, jenis_penerimaan, pemberi_barang, dan monitoring Kasi Aset.
         if ($driver === 'mysql') {
             Schema::table('penerimaan_aset', function (Blueprint $table) {
                 $table->dropForeign('penerimaan_aset_id_pengajuan_foreign');
@@ -71,7 +66,6 @@ return new class extends Migration
             }
         });
 
-        // 5. Perbarui item_penerimaan agar id_item_pengadaan nullable (untuk penerimaan barang hibah langsung)
         if ($driver === 'mysql') {
             Schema::table('item_penerimaan', function (Blueprint $table) {
                 $table->dropForeign('item_penerimaan_id_item_pengadaan_foreign');
@@ -102,13 +96,11 @@ return new class extends Migration
             }
         });
 
-        // 6. Perluas panjang pihak_pertama dan pihak_kedua pada berita_acara untuk input manual
         Schema::table('berita_acara', function (Blueprint $table) {
             $table->string('pihak_pertama', 255)->change();
             $table->string('pihak_kedua', 255)->change();
         });
 
-        // 7. Sinkronisasi data peran jika sudah ada di database (misal MySQL lokal)
         if (Schema::hasTable('peran') && DB::table('peran')->count() > 0) {
             DB::table('peran')
                 ->where('nama_peran', 'Pimpinan')

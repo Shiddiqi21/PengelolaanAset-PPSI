@@ -209,7 +209,6 @@ export default function Index({
             />
 
             <div className="space-y-4">
-                {/* Tab Navigasi */}
                 <TabNav
                     tab={[
                         {
@@ -240,7 +239,6 @@ export default function Index({
                     ]}
                 />
 
-                {/* Pencarian */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="w-full sm:max-w-xs">
                         <SearchInput
@@ -251,7 +249,6 @@ export default function Index({
                     </div>
                 </div>
 
-                {/* Tabel Perbaikan */}
                 <Card>
                     <DataTable
                         kolom={kolom}
@@ -287,7 +284,6 @@ export default function Index({
                 </Card>
             </div>
 
-            {/* Modal Penugasan / Tindak Lanjut / Rincian Perbaikan */}
             <Modal
                 show={modalBuka}
                 onClose={tutupModal}
@@ -313,7 +309,6 @@ export default function Index({
                         </div>
 
                         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-                            {/* Rincian Aset & Kerusakan (Ringkas) */}
                             <div className="rounded-xl border border-line bg-surface/60 p-4 text-xs space-y-2.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex flex-wrap items-center gap-2">
@@ -345,7 +340,6 @@ export default function Index({
                                 )}
                             </div>
 
-                            {/* Informasi Pelaksanaan Jika Sudah Ditugaskan / Selesai */}
                             {!activeTarget.bisa_ditugaskan && (
                                 <div className="rounded-lg border border-line p-4 text-xs space-y-3">
                                     <div className="flex justify-between items-center border-b border-line pb-2">
@@ -406,7 +400,6 @@ export default function Index({
                                 </div>
                             )}
 
-                            {/* Panel Terintegrasi Tindak Lanjut & Evaluasi Vendor Kasi Aset */}
                             {!activeTarget.bisa_ditugaskan && isKasiAset && (activeTarget.bisa_tindak_lanjut_kasi || activeTarget.evaluasi_vendor || activeTarget.kebutuhan_barang?.length > 0) && (
                                 <PanelTindakLanjutKasi
                                     item={activeTarget}
@@ -416,7 +409,6 @@ export default function Index({
                                 />
                             )}
 
-                            {/* Daftar Kebutuhan Barang Tambahan (Read-only untuk Operator Aset) */}
                             {!activeTarget.bisa_ditugaskan && !isKasiAset && activeTarget.kebutuhan_barang?.length > 0 && (
                                 <PanelKebutuhanBarangPerbaikan
                                     kebutuhanList={activeTarget.kebutuhan_barang}
@@ -424,7 +416,6 @@ export default function Index({
                                 />
                             )}
 
-                            {/* Form Penugasan (Hanya teknisi internal fakultas) */}
                             {activeTarget.bisa_ditugaskan && (
                                 <form id="form-penugasan" onSubmit={kirimPenugasan} className="space-y-4">
                                     <div className="rounded-lg border border-brand-200 bg-brand-50/50 px-3.5 py-2.5 text-xs text-brand-800">

@@ -34,14 +34,10 @@ class PenghapusanController extends Controller
         $this->statusService = $statusService ?? app(PengajuanStatusService::class);
     }
 
-    /**
-     * Tampilkan formulir pengajuan penghapusan aset baru untuk Pemohon.
-     */
     public function create(Request $request): Response
     {
         $user = $request->user()->load(['unit', 'subUnit']);
 
-        // Ambil daftar aset aktif unit pemohon yang tidak bentrok transaksi aktif (non-draft)
         $asetIdsBentrok = array_values(array_unique(array_merge(
             \App\Support\AsetGuard::asetIdsPerbaikanAktif(),
             \App\Support\AsetGuard::asetIdsMutasiAktif(),
@@ -100,9 +96,6 @@ class PenghapusanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan pengajuan usulan penghapusan baru (draf atau diajukan).
-     */
     public function store(StorePenghapusanRequest $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -124,7 +117,6 @@ class PenghapusanController extends Controller
             ];
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Simpan tabel pengajuan (Pengembalian Aset ke Fakultas)
             $pengajuan = Pengajuan::create([
                 'id_pemohon' => $user->id_pengguna,
                 'nomor_pengajuan' => $nomorPengajuan,
@@ -134,7 +126,6 @@ class PenghapusanController extends Controller
                 'status' => $status,
             ]);
 
-            // 2. Simpan item_penghapusan
             foreach ($request->input('items', []) as $itemData) {
                 ItemPenghapusan::create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -147,7 +138,6 @@ class PenghapusanController extends Controller
                 ]);
             }
 
-            // 3. Simpan dokumen lampiran
             if ($request->hasFile('lampiran')) {
                 foreach ($request->file('lampiran') as $file) {
                     if (! $file->isValid()) {
@@ -169,7 +159,6 @@ class PenghapusanController extends Controller
                 }
             }
 
-            // 4. Catat riwayat status
             $catatanRiwayat = $status === 'draft'
                 ? 'Draf usulan pengembalian aset disimpan'
                 : 'Usulan pengembalian aset diajukan oleh Ketua Departemen langsung ke Dekan';
@@ -182,7 +171,6 @@ class PenghapusanController extends Controller
                 'waktu' => now(),
             ]);
 
-            // 5. Audit log
             ActivityLogger::record(
                 $status === 'draft' ? 'simpan_draft_pengembalian' : 'kirim_pengajuan_pengembalian',
                 'pengajuan',
@@ -205,9 +193,6 @@ class PenghapusanController extends Controller
             ->with('status', $pesanStatus);
     }
 
-    /**
-     * Cek apakah Kepala Unit berhak mengedit usulan penghapusan ini (milik sendiri atau usulan pegawai di unitnya).
-     */
     protected function berhakAksesPenghapusan(User $user, Pengajuan $pengajuan): bool
     {
         if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
@@ -228,9 +213,6 @@ class PenghapusanController extends Controller
         return ! $pembuat->hasRole('pemohon');
     }
 
-    /**
-     * Tampilkan formulir edit usulan penghapusan (status 'draft' / perlu revisi).
-     */
     public function edit(Request $request, Pengajuan $pengajuan): Response
     {
         $user = $request->user();
@@ -255,7 +237,6 @@ class PenghapusanController extends Controller
             'riwayatStatus.pengguna',
         ]);
 
-        // Ekstraksi data keterangan
         $perihal = '';
         if (preg_match('/^Perihal:\s*(.*)$/m', $pengajuan->keterangan, $m)) {
             $perihal = trim($m[1]);
@@ -288,7 +269,6 @@ class PenghapusanController extends Controller
             $catatanRevisiTerakhir = $riwayatRevisi?->catatan;
         }
 
-        // Ambil daftar aset yang dapat dipilih
         $asetTerpilihIds = $pengajuan->itemPenghapusan->pluck('id_aset')->all();
 
         $queryAset = Aset::query()
@@ -386,9 +366,6 @@ class PenghapusanController extends Controller
         ]);
     }
 
-    /**
-     * Perbarui pengajuan penghapusan aset draf/revisi.
-     */
     public function update(UpdatePenghapusanRequest $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -422,7 +399,6 @@ class PenghapusanController extends Controller
 
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Update tabel pengajuan
             $updatePayload = [
                 'keterangan' => $keterangan,
             ];
@@ -431,7 +407,6 @@ class PenghapusanController extends Controller
             }
             $pengajuan->update($updatePayload);
 
-            // 2. Sync item_penghapusan
             ItemPenghapusan::where('id_pengajuan', $pengajuan->id_pengajuan)->delete();
             foreach ($request->input('items', []) as $itemData) {
                 ItemPenghapusan::create([
@@ -445,7 +420,6 @@ class PenghapusanController extends Controller
                 ]);
             }
 
-            // 3. Hapus dokumen yang ditandai
             if ($request->filled('hapus_dokumen')) {
                 $dokumenDihapus = Dokumen::where('id_pengajuan', $pengajuan->id_pengajuan)
                     ->whereIn('id_dokumen', $request->input('hapus_dokumen'))
@@ -457,7 +431,6 @@ class PenghapusanController extends Controller
                 }
             }
 
-            // 4. Unggah dokumen baru
             if ($request->hasFile('lampiran')) {
                 foreach ($request->file('lampiran') as $file) {
                     if (! $file->isValid()) {
@@ -479,7 +452,6 @@ class PenghapusanController extends Controller
                 }
             }
 
-            // 5. Update status
             if ($statusTujuan === 'diajukan') {
                 $this->statusService->kirimDraft($pengajuan, $user->id_pengguna);
 
@@ -519,12 +491,8 @@ class PenghapusanController extends Controller
             ->with('status', $pesanStatus);
     }
 
-    /**
-     * Tampilkan meja kerja Operator untuk pemrosesan penghapusan aset 3 jalur.
-     */
     public function indexOperator(Request $request): Response
     {
-        // 1. Antrean pengembalian aset siap ditindaklanjuti Fakultas
         $antreanPenghapusan = Pengajuan::query()
             ->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
             ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'])
@@ -539,7 +507,6 @@ class PenghapusanController extends Controller
             ->orderByDesc('id_pengajuan')
             ->get();
 
-        // 2. Riwayat pengembalian & tindak lanjut Fakultas yang telah selesai
         $queryRiwayat = Pengajuan::query()
             ->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
             ->where('status', 'selesai')
@@ -572,7 +539,6 @@ class PenghapusanController extends Controller
             ->orderBy('nama_ruangan')
             ->get(['id_ruangan', 'id_gedung', 'nomor_ruangan', 'nama_ruangan']);
 
-        // 3. Statistik Meja Kerja Fakultas
         $statistik = [
             'siap_diproses' => Pengajuan::whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
                 ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan', 'diproses'])->count(),
@@ -594,13 +560,6 @@ class PenghapusanController extends Controller
         ]);
     }
 
-    /**
-     * Eksekusi tindak lanjut barang dikembalikan ke Fakultas (mendukung pilihan tindak lanjut per aset):
-     * 1. Dihapus ('dihapus' -> status_aset = dihapus)
-     * 2. Diperbaiki ('diperbaiki' -> status_aset = dalam_perbaikan + buat tiket ItemPerbaikan Fakultas)
-     * 3. Disimpan di Gudang ('disimpan_gudang' -> status_aset = disimpan_gudang)
-     * 4. Dilelang ('dilelang' -> status_aset = dilelang + catat harga lelang khusus aset tersebut)
-     */
     public function proses(ProsesPenghapusanRequest $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user();
@@ -697,7 +656,6 @@ class PenghapusanController extends Controller
                 ]);
 
                 if ($item->aset) {
-                    // Tutup penempatan aktif di departemen asal untuk seluruh aset yang dieksekusi
                     PenempatanAset::where('id_aset', $item->id_aset)
                         ->whereNull('tanggal_selesai')
                         ->update([
@@ -732,7 +690,6 @@ class PenghapusanController extends Controller
                     } elseif ($jalurItem === 'dilelang') {
                         $item->aset->update(['status_aset' => 'dilelang']);
                     } else {
-                        // 'dihapus' maupun jalur penghapusan legacy
                         $dataUpdateAset = ['status_aset' => 'dihapus'];
                         if (! in_array($jalurItem, ['sharing_internal', 'hibah_luar', 'hibah'], true)) {
                             $dataUpdateAset['kondisi'] = 'rusak_berat';
@@ -811,9 +768,6 @@ class PenghapusanController extends Controller
             ->with('status', "Tindak lanjut pengembalian aset ({$pengajuan->nomor_pengajuan}) berhasil dieksekusi dan status aset telah diperbarui.");
     }
 
-    /**
-     * Generate nomor pengajuan unik dengan format PKB-YYYY-XXXX.
-     */
     protected function generateNomorPengajuan(): string
     {
         $tahun = date('Y');

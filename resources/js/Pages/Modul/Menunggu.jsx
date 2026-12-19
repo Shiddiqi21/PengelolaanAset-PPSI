@@ -4,7 +4,6 @@ import PageHeader from '@/Components/ui/PageHeader';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head } from '@inertiajs/react';
 
-// Halaman sementara untuk route group per peran. Ganti dengan halaman modul asli.
 export default function Menunggu({ judul }) {
     return (
         <AuthenticatedLayout>

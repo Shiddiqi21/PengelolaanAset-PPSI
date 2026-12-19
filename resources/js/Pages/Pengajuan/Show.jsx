@@ -21,8 +21,6 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-// Langkah-langkah progres pengajuan sesuai alur terbaru:
-// Kadep -> Dekan (Pimpinan 1) -> Wakil Dekan II (Pimpinan 2) -> Kepala Kantor -> Kasi Aset & Operator -> Selesai
 const LANGKAH_STATUS = [
     { status: ['draft'], label: 'Draf Unit', keterangan: 'Ketua Departemen' },
     { status: ['diajukan'], label: 'Dekan', keterangan: 'Persetujuan Dekan' },
@@ -76,7 +74,6 @@ function StatusStepper({ status }) {
                     return (
                         <div key={idx} className="flex flex-1 flex-col items-center">
                             <div className="flex w-full items-center">
-                                {/* Garis kiri */}
                                 {idx > 0 && (
                                     <div
                                         className={`h-0.5 flex-1 ${
@@ -88,7 +85,6 @@ function StatusStepper({ status }) {
                                         }`}
                                     />
                                 )}
-                                {/* Lingkaran */}
                                 <div
                                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold transition-all ${
                                         aktifDitolak
@@ -102,7 +98,6 @@ function StatusStepper({ status }) {
                                 >
                                     {aktifDitolak ? '!' : selesai ? '✓' : idx + 1}
                                 </div>
-                                {/* Garis kanan */}
                                 {!isLast && (
                                     <div className={`h-0.5 flex-1 ${selesai ? 'bg-brand-500' : 'bg-line'}`} />
                                 )}
@@ -133,7 +128,6 @@ function StatusStepper({ status }) {
     );
 }
 
-// Render tabel item sesuai jenis pengajuan
 function TabelItem({ pengajuan }) {
     const jenis = pengajuan.jenis_pengajuan;
 
@@ -267,7 +261,6 @@ function TabelItem({ pengajuan }) {
         );
     }
 
-    // Default: pengadaan, mutasi, penghapusan
     const adaItemDitolakFakultas =
         jenis === 'pengadaan' &&
         (pengajuan.items || []).some((it) => it.status_persetujuan === 'ditolak');
@@ -546,7 +539,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                 </div>
             )}
 
-            {/* Stepper Progres Status */}
             {pengajuan.status !== 'draft' && (
                 <div className="mb-6">
                     <Card judul="Progres pengajuan">
@@ -671,7 +663,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                 </div>
             )}
 
-            {/* Alert Status Terkini */}
             {bannerStatus && (
                 <div className="mb-6">
                     <Alert nada={bannerStatus.nada}>
@@ -681,9 +672,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
             )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Detail Isi Pengajuan (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* 1. Informasi Pengajuan */}
                     <Card judul="Informasi pengajuan">
                         <IsiKartu className="space-y-4">
                             <InfoList
@@ -714,8 +703,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* 2. Rincian Item Barang / Aset */}
-                    {/* 2. Rincian Item Barang / Aset */}
                     {pengajuan.jenis_pengajuan === 'mutasi' ? (
                         <Card
                             judul="Rincian aset & tujuan mutasi"
@@ -875,7 +862,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                         </Card>
                     )}
 
-                    {/* 3. Dokumen Terlampir (Hanya tampil untuk jenis pengajuan yang membutuhkan dokumen) */}
                     {pengajuan.jenis_pengajuan !== 'perbaikan' && (
                         <Card
                             judul="Dokumen terlampir"
@@ -947,7 +933,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                             </IsiKartu>
                         </Card>
                     )}
-                    {/* 4. Catatan Persetujuan & Verifikasi Berjenjang */}
                     {catatanTahap.length > 0 && (
                         <Card
                             judul="Catatan persetujuan & verifikasi"
@@ -975,9 +960,7 @@ export default function Show({ pengajuan, modePegawai = false }) {
                     )}
                 </div>
 
-                {/* Kolom Kanan: Status & Lini Masa (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
-                    {/* Ringkasan Anggaran / Usulan */}
                     <Card
                         judul={
                             pengajuan.jenis_pengajuan === 'mutasi'
@@ -1075,7 +1058,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Lini Masa Pelacakan Status */}
                     <Card
                         judul="Lini masa status"
                     >
@@ -1086,7 +1068,6 @@ export default function Show({ pengajuan, modePegawai = false }) {
                 </div>
             </div>
 
-            {/* Dialog Konfirmasi Kirim Draf */}
             <ConfirmDialog
                 show={dialogKirim}
                 judul={

@@ -52,7 +52,6 @@ export default function EvaluasiVendor({
         setOpsiVendor(daftarVendor);
     }, [daftarVendor]);
 
-    // Form Tahap 1: Perbandingan & Pemilihan Vendor
     const formPemilihan = useForm({
         item_ids: [],
         id_vendor_terpilih: '',
@@ -63,7 +62,6 @@ export default function EvaluasiVendor({
         ],
     });
 
-    // Form Edit Tahap 1: Ubah Vendor pada Riwayat Tahap 1
     const formEditPemilihan = useForm({
         id_vendor_terpilih: '',
         alasan_pemilihan: '',
@@ -253,7 +251,6 @@ export default function EvaluasiVendor({
             <div className="space-y-6">
                 {flash?.status && <Alert nada="sukses">{flash.status}</Alert>}
 
-                {/* 1. Ringkasan Performa Historis Vendor (Referensi Pemesanan Berikutnya) */}
                 <Card
                     judul="Referensi Performa Historis Vendor"
                     deskripsi="Ringkasan rekam jejak vendor dari evaluasi sebelumnya untuk membantu perbandingan sebelum pemesanan berikutnya."
@@ -293,7 +290,6 @@ export default function EvaluasiVendor({
                     </IsiKartu>
                 </Card>
 
-                {/* 2. Form Tahap 1: Perbandingan & Pemilihan Vendor */}
                 <Card
                     judul="Tahap 1 — Form Perbandingan & Pemilihan Vendor (Sebelum Pemesanan)"
                     deskripsi="Pilih item pengadaan lintas unit yang akan dibeli, bandingkan beberapa kandidat vendor (harga, garansi, metode pembayaran LS/GU, estimasi pengiriman), lalu tentukan vendor pemenang beserta alasannya."
@@ -306,7 +302,6 @@ export default function EvaluasiVendor({
                             />
                         ) : (
                             <form onSubmit={simpanPemilihan} className="space-y-5">
-                                {/* Pilih Item Pengadaan */}
                                 <div>
                                     <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-700">
                                         1. Pilih Item Pengadaan yang Dicakup (Bisa Lintas Departemen) *
@@ -367,7 +362,6 @@ export default function EvaluasiVendor({
                                     </div>
                                 </div>
 
-                                {/* Perbandingan Kandidat Vendor */}
                                 <div>
                                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                                         <p className="text-xs font-bold uppercase tracking-wider text-ink-700">
@@ -536,7 +530,6 @@ export default function EvaluasiVendor({
                                     )}
                                 </div>
 
-                                {/* Alasan Pemilihan Vendor */}
                                 <Field
                                     label="3. Alasan Pemilihan Vendor (Wajib untuk pertanggungjawaban)"
                                     wajib
@@ -564,7 +557,6 @@ export default function EvaluasiVendor({
                     </IsiKartu>
                 </Card>
 
-                {/* 3. Riwayat Rangkaian Evaluasi Vendor (Read-only + Ubah Vendor Tahap 1) */}
                 <Card
                     judul="Riwayat Rangkaian Evaluasi Vendor"
                     deskripsi="Rekapitulasi perbandingan vendor, alasan pemilihan, serta hasil evaluasi penerimaan & nota yang tercatat dari menu Disposisi Pengajuan."
@@ -637,7 +629,6 @@ export default function EvaluasiVendor({
                                             )}
                                         </div>
 
-                                        {/* Tabel Perbandingan Kandidat (Tahap 1) */}
                                         <div className="overflow-x-auto">
                                             <table className="w-full text-left text-xs">
                                                 <thead>
@@ -675,7 +666,6 @@ export default function EvaluasiVendor({
                                             <span className="font-semibold text-ink-900">Alasan Pemilihan:</span> {ev.alasan_pemilihan}
                                         </div>
 
-                                        {/* Hasil Tahap 2 (Evaluasi Penerimaan) */}
                                         {ev.status_evaluasi === 'selesai' && (
                                             <div className="rounded-lg border border-brand-200 bg-brand-50/30 p-3 text-xs">
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -712,7 +702,6 @@ export default function EvaluasiVendor({
                 </Card>
             </div>
 
-            {/* Modal Ubah Vendor (Khusus Riwayat Tahap 1 sebelum barang diterima) */}
             <Modal
                 show={!!modalEditPemilihan}
                 onClose={() => !formEditPemilihan.processing && setModalEditPemilihan(null)}

@@ -95,7 +95,6 @@ class ManajemenAkunTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $penerus = $this->akun(PeranNama::PEGAWAI);
 
-        // Satu-satunya operator aktif dilindungi, walau yang bertindak operator lain yang tidak aktif.
         $nonaktif = $this->akun(PeranNama::OPERATOR, ['is_aktif' => false]);
 
         $this->actingAs($penerus)->patch('/pengguna/'.$operator->id_pengguna.'/status')->assertForbidden();
@@ -107,7 +106,7 @@ class ManajemenAkunTest extends TestCase
     public function test_operator_cannot_deactivate_or_change_role_of_own_account(): void
     {
         $operator = $this->akun(PeranNama::OPERATOR);
-        $this->akun(PeranNama::OPERATOR); // operator kedua agar yang ditolak adalah aturan "akun sendiri"
+        $this->akun(PeranNama::OPERATOR);
 
         $this->actingAs($operator)->patch('/pengguna/'.$operator->id_pengguna.'/status')
             ->assertSessionHasErrors('status');
@@ -142,11 +141,9 @@ class ManajemenAkunTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $lain = $this->akun(PeranNama::OPERATOR);
 
-        // Operator pertama menonaktifkan yang kedua, lalu yang pertama menjadi satu-satunya.
         $this->actingAs($operator)->patch('/pengguna/'.$lain->id_pengguna.'/status');
         $this->assertTrue($operator->refresh()->adalahOperatorAktifTerakhir());
 
-        // Aktifkan lagi yang kedua lalu pastikan operator terakhir yang sebenarnya tidak bisa ditonaktifkan orang lain.
         $this->actingAs($operator)->patch('/pengguna/'.$lain->id_pengguna.'/status');
         $this->assertTrue($lain->refresh()->is_aktif);
     }
@@ -209,9 +206,6 @@ class ManajemenAkunTest extends TestCase
             ->assertSessionHasErrors('sampai');
     }
 
-    /**
-     * @param  array<string, mixed>  $atribut
-     */
     private function akun(string $namaPeran, array $atribut = []): User
     {
         $peran = Peran::query()->firstOrCreate(['nama_peran' => $namaPeran], ['deskripsi' => $namaPeran]);

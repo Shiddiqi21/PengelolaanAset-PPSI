@@ -1,9 +1,5 @@
 import { forwardRef } from 'react';
 
-/**
- * Isian dengan label mengambang (gaya halaman login). Wajib diberi id dan label.
- * Contoh: <FloatingInput id="username" label="Nama pengguna" wajib value={...} onChange={...} error={errors.username} />
- */
 export default forwardRef(function FloatingInput({ id, label, wajib = false, error, className = '', ...props }, ref) {
     return (
         <div className={className}>

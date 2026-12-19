@@ -126,7 +126,6 @@ export default function PemeriksaanIndex({
         );
     };
 
-    // Live search dengan debounce ~350ms
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
@@ -410,7 +409,6 @@ export default function PemeriksaanIndex({
             />
 
             <div className="space-y-4">
-                {/* Tab Status */}
                 <TabNav
                     tab={[
                         {
@@ -434,7 +432,6 @@ export default function PemeriksaanIndex({
                     ]}
                 />
 
-                {/* Filter dan Pencarian */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <form onSubmit={handleSearch} className="w-full sm:max-w-xs">
                         <SearchInput
@@ -490,7 +487,6 @@ export default function PemeriksaanIndex({
                     </div>
                 </div>
 
-                {/* Tabel Pemeriksaan */}
                 <Card>
                     <DataTable
                         kolom={kolom}
@@ -522,7 +518,6 @@ export default function PemeriksaanIndex({
                 </Card>
             </div>
 
-            {/* Modal Pemeriksaan Berkas (Tanpa Modal Bertumpuk) */}
             <Modal show={modalBuka} onClose={tutupModal} maxWidth="2xl">
                 {targetPengajuan && modalTerimaItem ? (
                     <form onSubmit={simpanPenerimaanItem} className="max-h-[85vh] overflow-y-auto p-6 space-y-4">
@@ -715,7 +710,6 @@ export default function PemeriksaanIndex({
                                 )}
                             </div>
 
-                            {/* Rincian Objek Usulan */}
                             <div className="rounded-lg border border-line p-3.5 bg-white">
                                 <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-ink-700">
@@ -987,7 +981,6 @@ export default function PemeriksaanIndex({
                                 )}
                             </div>
 
-                            {/* Dokumen Terlampir (Hanya tampil untuk jenis pengajuan yang membutuhkan dokumen lampiran) */}
                             {targetPengajuan.jenis_pengajuan !== 'perbaikan' && (
                                 <div className="rounded-lg border border-line p-3">
                                     <p className="mb-2 text-xs font-semibold text-ink-600">
@@ -1015,7 +1008,6 @@ export default function PemeriksaanIndex({
                                 </div>
                             )}
 
-                            {/* Riwayat Proses */}
                             <div className="rounded-lg border border-line p-3">
                                 <p className="mb-2 text-xs font-semibold text-ink-600">
                                     Riwayat Proses Penanganan:
@@ -1029,7 +1021,6 @@ export default function PemeriksaanIndex({
                                 )}
                             </div>
 
-                            {/* Catatan Operator Sebelumnya (Jika Sudah Diperiksa) */}
                             {!targetPengajuan.bisa_diperiksa && targetPengajuan.catatan_operator && (
                                 <div className="rounded-lg border border-brand-200 bg-brand-50 p-3.5 text-xs text-ink-900">
                                     <p className="font-semibold text-brand-800">Catatan Pemeriksaan Operator Sebelumnya:</p>
@@ -1037,7 +1028,6 @@ export default function PemeriksaanIndex({
                                 </div>
                             )}
 
-                            {/* Form Disposisi Kasi Aset (Khusus non-pengadaan; pengadaan diproses per item di tabel atas) */}
                             {targetPengajuan.bisa_diperiksa ? (
                                 targetPengajuan.jenis_pengajuan === 'pengadaan' ? (
                                     !targetPengajuan.semua_item_bervendor && (

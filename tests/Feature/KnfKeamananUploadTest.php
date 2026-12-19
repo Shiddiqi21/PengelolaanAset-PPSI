@@ -42,19 +42,16 @@ class KnfKeamananUploadTest extends TestCase
             'id_pembuat' => $operator->id_pengguna,
         ]);
 
-        // 1. File berbahaya (.php) -> harus ditolak validasi MIME
         $filePhp = UploadedFile::fake()->create('exploit.php', 10, 'application/x-httpd-php');
         $this->actingAs($operator)
             ->post(route('bast.arsipkan', $bast->id_bast), ['file_bast' => $filePhp])
             ->assertSessionHasErrors('file_bast');
 
-        // 2. File melebihi batas ukuran (12 MB > maks 10 MB) -> harus ditolak
         $fileBesar = UploadedFile::fake()->create('scan_raksasa.pdf', 12288, 'application/pdf');
         $this->actingAs($operator)
             ->post(route('bast.arsipkan', $bast->id_bast), ['file_bast' => $fileBesar])
             ->assertSessionHasErrors('file_bast');
 
-        // 3. File PDF valid (500 KB) -> diterima
         $fileValid = UploadedFile::fake()->create('bast_sah.pdf', 500, 'application/pdf');
         $this->actingAs($operator)
             ->post(route('bast.arsipkan', $bast->id_bast), ['file_bast' => $fileValid])

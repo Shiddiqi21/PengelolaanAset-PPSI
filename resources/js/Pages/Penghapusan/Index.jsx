@@ -135,20 +135,17 @@ export default function PenghapusanIndex({
 }) {
     const { flash } = usePage().props;
 
-    const [tabAktif, setTabAktif] = useState('antrean'); // 'antrean' | 'riwayat'
+    const [tabAktif, setTabAktif] = useState('antrean');
     const [q, setQ] = useState(filters.q || '');
     const isFirstRender = useRef(true);
 
-    // Modal Eksekusi Tindak Lanjut Per Aset
     const [modalEksekusiBuka, setModalEksekusiBuka] = useState(false);
     const [pengajuanEksekusi, setPengajuanEksekusi] = useState(null);
     const [clientErrors, setClientErrors] = useState({});
 
-    // Modal Detail Riwayat
     const [modalDetailBuka, setModalDetailBuka] = useState(false);
     const [detailPengajuan, setDetailPengajuan] = useState(null);
 
-    // Form Eksekusi Inertia (Tindak Lanjut Per Aset + Field Umum PKB)
     const formEksekusi = useForm({
         items: [],
         tanggal_penghapusan: new Date().toISOString().slice(0, 10),
@@ -157,7 +154,6 @@ export default function PenghapusanIndex({
         dokumen_sk: null,
     });
 
-    // Debounced search tabel riwayat
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
@@ -179,7 +175,6 @@ export default function PenghapusanIndex({
         return () => clearTimeout(timer);
     }, [q]);
 
-    // Buka Modal Eksekusi
     const handleBukaModalEksekusi = (pengajuan) => {
         const itemsPengajuan = pengajuan.item_penghapusan || pengajuan.itemPenghapusan || [];
         setPengajuanEksekusi(pengajuan);
@@ -244,7 +239,6 @@ export default function PenghapusanIndex({
 
     const getFieldError = (key) => clientErrors[key] || formEksekusi.errors[key];
 
-    // Submit eksekusi penghapusan dengan validasi frontend & backend
     const handleSubmitEksekusi = (e) => {
         e.preventDefault();
         if (!pengajuanEksekusi) return;
@@ -284,13 +278,11 @@ export default function PenghapusanIndex({
         });
     };
 
-    // Buka modal detail riwayat
     const handleBukaDetail = (pengajuan) => {
         setDetailPengajuan(pengajuan);
         setModalDetailBuka(true);
     };
 
-    // Kolom tabel riwayat
     const kolomRiwayat = [
         {
             judul: 'Pengajuan',
@@ -452,14 +444,12 @@ export default function PenghapusanIndex({
                 deskripsi="Barang rusak parah atau tidak terpakai yang dikembalikan Departemen ke Fakultas ditentukan tindak lanjutnya: Dihapus, Diperbaiki, Disimpan di Gudang, atau Dilelang."
             />
 
-            {/* Flash Status */}
             {flash?.status && (
                 <div className="mb-6">
                     <Alert nada="sukses">{flash.status}</Alert>
                 </div>
             )}
 
-            {/* StatGrid KPI */}
             <div className="mb-6">
                 <StatGrid kolom={4}>
                     <StatCard
@@ -489,7 +479,6 @@ export default function PenghapusanIndex({
                 </StatGrid>
             </div>
 
-            {/* Tab Navigasi Meja Kerja */}
             <div className="mb-6 flex border-b border-line">
                 <button
                     type="button"
@@ -520,7 +509,6 @@ export default function PenghapusanIndex({
                 </button>
             </div>
 
-            {/* Konten Tab 1: Antrean Penghapusan Siap Diproses */}
             {tabAktif === 'antrean' && (
                 <div className="space-y-6">
                     {antreanPenghapusan.length === 0 ? (
@@ -563,7 +551,6 @@ export default function PenghapusanIndex({
                                         </div>
 
                                         <IsiKartu className="space-y-4">
-                                            {/* Info Ringkas Pemohon & Alasan */}
                                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                                                 <div>
                                                     <span className="text-ink-500">Pemohon:</span>
@@ -582,7 +569,6 @@ export default function PenghapusanIndex({
                                                 </div>
                                             </div>
 
-                                            {/* Rincian Aset yang Diusulkan */}
                                             <div className="rounded-lg border border-line bg-surface/30 p-3">
                                                 <p className="text-xs font-semibold text-ink-700 mb-2">
                                                     Daftar Aset ({items.length} unit):
@@ -615,7 +601,6 @@ export default function PenghapusanIndex({
                                                 </div>
                                             </div>
 
-                                            {/* Lampiran Dokumen Pemohon */}
                                             {pengajuan.dokumen && pengajuan.dokumen.length > 0 && (
                                                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line text-xs">
                                                     <span className="text-ink-500 font-medium">Dokumen Usulan:</span>
@@ -642,7 +627,6 @@ export default function PenghapusanIndex({
                 </div>
             )}
 
-            {/* Konten Tab 2: Riwayat Penghapusan Selesai */}
             {tabAktif === 'riwayat' && (
                 <div className="space-y-4">
                     <Card>
@@ -681,7 +665,6 @@ export default function PenghapusanIndex({
                 </div>
             )}
 
-            {/* Modal Form Eksekusi Tindak Lanjut Per Aset */}
             <Modal
                 show={modalEksekusiBuka}
                 onClose={() => setModalEksekusiBuka(false)}
@@ -721,7 +704,6 @@ export default function PenghapusanIndex({
                             </div>
 
                             <div className="mt-4 space-y-5 max-h-[72vh] overflow-y-auto pr-1">
-                                {/* Bagian 1: Pilihan Tindak Lanjut Per Masing-Masing Aset */}
                                 <div className="space-y-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div>
@@ -773,7 +755,6 @@ export default function PenghapusanIndex({
                                                     key={itemAsli.id_item_penghapusan}
                                                     className="rounded-lg border border-line bg-white p-3.5 shadow-xs space-y-3"
                                                 >
-                                                    {/* Header Identitas Aset */}
                                                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line/70 pb-2.5">
                                                         <div>
                                                             <div className="flex flex-wrap items-center gap-2">
@@ -800,7 +781,6 @@ export default function PenghapusanIndex({
                                                         </div>
                                                     </div>
 
-                                                    {/* Radio Opsi Tindak Lanjut Aset Ini */}
                                                     <fieldset>
                                                         <legend className="sr-only">
                                                             Pilih tindak lanjut untuk {itemAsli.aset?.nama_barang}
@@ -849,7 +829,6 @@ export default function PenghapusanIndex({
                                                         )}
                                                     </fieldset>
 
-                                                    {/* Input Khusus: Ruangan Gudang jika Disimpan di Gudang */}
                                                     {itemForm.jalur_penghapusan === 'disimpan_gudang' && (
                                                         <div className="rounded-md border border-brand-200 bg-brand-50/30 p-3">
                                                             <Field
@@ -876,7 +855,6 @@ export default function PenghapusanIndex({
                                                         </div>
                                                     )}
 
-                                                    {/* Input Khusus: Harga Lelang WAJIB jika Dilelang */}
                                                     {itemForm.jalur_penghapusan === 'dilelang' && (
                                                         <div className="rounded-md border border-warn-300 bg-warn-50/40 p-3">
                                                             <Field
@@ -912,7 +890,6 @@ export default function PenghapusanIndex({
                                     </Alert>
                                 )}
 
-                                {/* Bagian 2: Field Umum Dokumen PKB (diisi satu kali) */}
                                 <div className="rounded-lg border border-brand-200 bg-brand-50/30 p-4 space-y-4">
                                     <h4 className="text-xs font-bold text-brand-900 uppercase tracking-wide">
                                         Informasi Umum Dokumen {pengajuanEksekusi.nomor_pengajuan}
@@ -988,7 +965,6 @@ export default function PenghapusanIndex({
                                     </Field>
                                 </div>
 
-                                {/* Bagian 3: Ringkasan Perubahan Status Aset */}
                                 <Alert nada="info">
                                     <div className="text-xs space-y-1.5">
                                         <p className="font-bold">Ringkasan Perubahan Status Aset:</p>
@@ -1031,7 +1007,6 @@ export default function PenghapusanIndex({
                 })()}
             </Modal>
 
-            {/* Modal Detail Riwayat Penghapusan */}
             <Modal
                 show={modalDetailBuka}
                 onClose={() => setModalDetailBuka(false)}
@@ -1073,7 +1048,6 @@ export default function PenghapusanIndex({
                             </div>
 
                             <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-1 text-xs">
-                                {/* Data Pemohon & Keterangan */}
                                 <InfoList
                                     data={[
                                         {
@@ -1091,7 +1065,6 @@ export default function PenghapusanIndex({
                                     ]}
                                 />
 
-                                {/* Ringkasan Hasil Eksekusi */}
                                 <div className="rounded-lg border border-line bg-surface/40 p-3.5 space-y-2.5">
                                     <p className="font-bold text-ink-900 uppercase tracking-wider text-[11px]">
                                         Hasil Eksekusi Tindak Lanjut:
@@ -1134,7 +1107,6 @@ export default function PenghapusanIndex({
                                     </div>
                                 </div>
 
-                                {/* Daftar Aset & Tindak Lanjut Masing-Masing */}
                                 <div>
                                     <p className="font-bold text-ink-900 mb-2">
                                         Rincian Tindak Lanjut Per Aset ({itemsDetail.length} unit):
@@ -1193,7 +1165,6 @@ export default function PenghapusanIndex({
                                     </div>
                                 </div>
 
-                                {/* Dokumen Lampiran */}
                                 {detailPengajuan.dokumen && detailPengajuan.dokumen.length > 0 && (
                                     <div>
                                         <p className="font-bold text-ink-900 mb-2">Dokumen Berkas:</p>

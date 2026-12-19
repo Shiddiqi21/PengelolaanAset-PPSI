@@ -1,9 +1,5 @@
 import { Link } from '@inertiajs/react';
 
-/**
- * Navigasi tab antarhalaman yang berkaitan (mis. Akun pengguna | Hak akses | Log aktivitas).
- * tab: [{ label, href, aktif: boolean }]
- */
 export default function TabNav({ tab = [] }) {
     return (
         <nav aria-label="Bagian halaman" className="mb-6 flex gap-1 border-b border-line">

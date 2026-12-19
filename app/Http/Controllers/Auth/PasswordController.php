@@ -21,7 +21,6 @@ class PasswordController extends Controller
             'password_hash' => $validated['password'],
         ]);
 
-        // Perubahan kolom sandi tidak ikut tercatat oleh observer, jadi dicatat di sini.
         ActivityLogger::record('ubah_password', 'pengguna', $request->user()->id_pengguna, 'Kata sandi diubah oleh pemilik akun');
 
         return back()->with('status', 'Kata sandi berhasil diubah.');

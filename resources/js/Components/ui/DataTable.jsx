@@ -1,14 +1,6 @@
 import EmptyState from '@/Components/ui/EmptyState';
 import { motion } from 'motion/react';
 
-/**
- * Tabel data bergaya desain (kepala tabel abu-abu, garis tipis antarbaris).
- * kolom: [{ kunci, judul, render?: (baris) => node, className? }]
- * kosong: node yang ditampilkan saat baris kosong (default: EmptyState umum).
- * Contoh:
- *   <DataTable kolom={[{ kunci: 'nomor', judul: 'Nomor' }, { judul: 'Status', render: (b) => <StatusText nada={b.nada}>{b.status}</StatusText> }]}
- *              baris={data} kunciBaris="nomor" />
- */
 export default function DataTable({ kolom, baris, kunciBaris, kosong }) {
     if (!baris || baris.length === 0) {
         return kosong ?? <EmptyState judul="Belum ada data" />;

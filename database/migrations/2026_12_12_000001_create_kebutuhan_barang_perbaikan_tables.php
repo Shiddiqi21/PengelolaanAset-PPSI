@@ -14,7 +14,7 @@ return new class extends Migration
             $table->unsignedBigInteger('id_evaluasi_vendor')->nullable();
             $table->unsignedInteger('id_vendor')->nullable();
             $table->unsignedBigInteger('id_teknisi')->nullable();
-            $table->string('penyedia_barang', 20); // vendor | fakultas
+            $table->string('penyedia_barang', 20);
             $table->string('nama_barang', 150);
             $table->text('spesifikasi')->nullable();
             $table->unsignedInteger('jumlah')->default(1);

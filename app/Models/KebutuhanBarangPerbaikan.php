@@ -22,11 +22,6 @@ class KebutuhanBarangPerbaikan extends Model
 
     public const STATUS_DITOLAK = 'ditolak';
 
-    /**
-     * Status yang menandakan pengajuan belum tuntas sehingga pekerjaan perbaikan belum boleh selesai.
-     *
-     * @var list<string>
-     */
     public const STATUS_MENGHALANGI_SELESAI = [
         self::STATUS_MENUNGGU_PERSETUJUAN,
         self::STATUS_PERLU_REVISI,

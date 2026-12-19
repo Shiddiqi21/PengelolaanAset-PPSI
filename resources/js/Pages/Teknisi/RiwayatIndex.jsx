@@ -24,7 +24,6 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-// Badge kondisi aset
 function KondisiBadge({ kondisi }) {
     const map = {
         baik: { label: 'Baik', nada: 'sukses' },
@@ -45,11 +44,9 @@ export default function RiwayatIndex({
     const [q, setQ] = useState(filters.q || '');
     const isFirstRender = useRef(true);
 
-    // Modal Riwayat Perbaikan
     const [modalPerbaikanBuka, setModalPerbaikanBuka] = useState(false);
     const [targetRiwayatPerbaikan, setTargetRiwayatPerbaikan] = useState(null);
 
-    // Modal Riwayat Pemeliharaan
     const [modalPemeliharaanBuka, setModalPemeliharaanBuka] = useState(false);
     const [targetRiwayatPemeliharaan, setTargetRiwayatPemeliharaan] = useState(null);
 
@@ -87,7 +84,6 @@ export default function RiwayatIndex({
         setModalPemeliharaanBuka(true);
     };
 
-    // Kolom Tabel 1: Riwayat Perbaikan
     const kolomPerbaikan = [
         {
             judul: 'Tiket & Aset',
@@ -152,7 +148,6 @@ export default function RiwayatIndex({
         },
     ];
 
-    // Kolom Tabel 2: Riwayat Pemeliharaan
     const kolomPemeliharaan = [
         {
             judul: 'Aset',
@@ -238,7 +233,6 @@ export default function RiwayatIndex({
                 </TombolLink>
             </PageHeader>
 
-            {/* Tab Navigasi Riwayat */}
             <TabNav
                 tab={[
                     {
@@ -267,7 +261,6 @@ export default function RiwayatIndex({
                     />
                 </div>
 
-                {/* TAB 1: Tabel Riwayat Perbaikan Kerusakan */}
                 {tabAktif === 'perbaikan' && (
                     <Card>
                         <DataTable
@@ -294,7 +287,6 @@ export default function RiwayatIndex({
                     </Card>
                 )}
 
-                {/* TAB 2: Tabel Riwayat Pemeliharaan Aset */}
                 {tabAktif === 'pemeliharaan' && (
                     <Card>
                         <DataTable
@@ -322,7 +314,6 @@ export default function RiwayatIndex({
                 )}
             </div>
 
-            {/* Modal Detail Riwayat Perbaikan */}
             <Modal show={modalPerbaikanBuka} onClose={() => setModalPerbaikanBuka(false)} maxWidth="2xl">
                 {targetRiwayatPerbaikan && (
                     <div className="p-6">
@@ -340,7 +331,6 @@ export default function RiwayatIndex({
                         </div>
 
                         <div className="my-5 space-y-4">
-                            {/* Rincian Aset */}
                             <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
@@ -352,7 +342,6 @@ export default function RiwayatIndex({
                                     )}
                                 </div>
 
-                                {/* Waktu pengerjaan */}
                                 <div className="border-t border-line/60 pt-2 grid grid-cols-2 gap-4">
                                     <div>
                                         <span className="text-ink-500 block">Tanggal Mulai:</span>
@@ -386,7 +375,6 @@ export default function RiwayatIndex({
                                 )}
                             </div>
 
-                            {/* Hasil Pengerjaan */}
                             <div className="rounded-lg border border-brand-100 bg-brand-50/30 p-4 text-xs space-y-3">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">Laporan Hasil Pekerjaan</p>
 
@@ -474,7 +462,6 @@ export default function RiwayatIndex({
                 )}
             </Modal>
 
-            {/* Modal Detail Riwayat Pemeliharaan */}
             <Modal show={modalPemeliharaanBuka} onClose={() => setModalPemeliharaanBuka(false)} maxWidth="2xl">
                 {targetRiwayatPemeliharaan && (
                     <div className="p-6">
@@ -493,7 +480,6 @@ export default function RiwayatIndex({
                         </div>
 
                         <div className="my-5 space-y-4">
-                            {/* Rincian Aset */}
                             <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
@@ -511,7 +497,6 @@ export default function RiwayatIndex({
                                 </div>
                             </div>
 
-                            {/* Hasil & Realisasi Pekerjaan */}
                             <div className="rounded-lg border border-brand-100 bg-brand-50/30 p-4 text-xs space-y-3">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-brand-700">
                                     Laporan Hasil Pemeliharaan

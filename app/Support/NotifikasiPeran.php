@@ -11,33 +11,14 @@ use App\Models\Pengajuan;
 use App\Models\RiwayatStatusPengajuan;
 use App\Models\User;
 
-/**
- * Menghasilkan daftar notifikasi live (tanpa tabel DB baru) yang 100% disesuaikan
- * dengan peran dan kewenangan masing-masing pengguna (termasuk akun peran ganda).
- */
 class NotifikasiPeran
 {
     private const BATAS_MAKSIMAL = 15;
 
-    /**
-     * @return array{
-     *     total: int,
-     *     items: list<array{
-     *         id: string,
-     *         judul: string,
-     *         detail: string,
-     *         waktu: string,
-     *         kategori: string,
-     *         nada: string,
-     *         href: string
-     *     }>
-     * }
-     */
     public static function untuk(User $user): array
     {
         $items = [];
 
-        // 1. DEKAN (Pimpinan 1)
         if ($user->isDekan()) {
             $antreanDekan = Pengajuan::query()
                 ->with('pemohon:id_pengguna,nama_lengkap')
@@ -61,7 +42,6 @@ class NotifikasiPeran
             }
         }
 
-        // 2. WAKIL DEKAN II (Pimpinan 2)
         if ($user->isWadek2()) {
             $antreanWadek = Pengajuan::query()
                 ->with('pemohon:id_pengguna,nama_lengkap')
@@ -86,7 +66,6 @@ class NotifikasiPeran
             }
         }
 
-        // 3. KEPALA KANTOR
         if ($user->hasRole('kepala-kantor')) {
             $antreanKakan = Pengajuan::query()
                 ->with('pemohon:id_pengguna,nama_lengkap')
@@ -111,7 +90,6 @@ class NotifikasiPeran
             }
         }
 
-        // 4. KASI KEUANGAN & ASET
         if ($user->hasRole('kasi-aset')) {
             $disposisi = Pengajuan::query()
                 ->with('pemohon:id_pengguna,nama_lengkap')
@@ -199,7 +177,6 @@ class NotifikasiPeran
             }
         }
 
-        // 5. OPERATOR ASET FAKULTAS
         if ($user->hasRole('operator')) {
             $eksekusi = Pengajuan::query()
                 ->with('pemohon:id_pengguna,nama_lengkap')
@@ -253,9 +230,7 @@ class NotifikasiPeran
             }
         }
 
-        // 6. KEPALA UNIT / PEMOHON
         if ($user->hasRole('pemohon')) {
-            // 6A. Usulan tampungan dari Pegawai/Dosen di unitnya
             if ($user->id_unit) {
                 $tampungan = Pengajuan::query()
                     ->with('pemohon:id_pengguna,nama_lengkap')
@@ -284,7 +259,6 @@ class NotifikasiPeran
                 }
             }
 
-            // 6B. Pengajuan milik Kepala Unit yang dikembalikan untuk revisi
             $drafUnit = Pengajuan::query()
                 ->with('riwayatStatus')
                 ->where('id_pemohon', $user->id_pengguna)
@@ -308,7 +282,6 @@ class NotifikasiPeran
                 ];
             }
 
-            // 6C. Pembaruan status terbaru oleh pejabat lain pada pengajuan unitnya (7 hari terakhir)
             $riwayatUnit = RiwayatStatusPengajuan::query()
                 ->with(['pengajuan:id_pengajuan,nomor_pengajuan,jenis_pengajuan', 'pengguna:id_pengguna,nama_lengkap'])
                 ->where('id_pengguna', '!=', $user->id_pengguna)
@@ -336,7 +309,6 @@ class NotifikasiPeran
             }
         }
 
-        // 7. TEKNISI FAKULTAS
         if ($user->hasRole('teknisi')) {
             $tugasPrb = ItemPerbaikan::query()
                 ->with(['aset:id_aset,kode_aset,nama_barang', 'pengajuan:id_pengajuan,nomor_pengajuan'])
@@ -383,7 +355,6 @@ class NotifikasiPeran
             }
         }
 
-        // 8. PEGAWAI / DOSEN (khusus yang bukan Kepala Unit, agar tidak dobel dengan poin 6)
         if ($user->hasRole('pegawai') && ! $user->hasRole('pemohon')) {
             $riwayatSaya = RiwayatStatusPengajuan::query()
                 ->with(['pengajuan:id_pengajuan,nomor_pengajuan,jenis_pengajuan', 'pengguna:id_pengguna,nama_lengkap'])
@@ -412,7 +383,6 @@ class NotifikasiPeran
             }
         }
 
-        // 9. ASET PRIBADI (berlaku untuk SEMUA 8 peran: penetapan aset pribadi baru 14 hari terakhir)
         $penetapanBaru = PenempatanAset::query()
             ->with(['aset:id_aset,kode_aset,nama_barang', 'ruangan:id_ruangan,nama_ruangan'])
             ->where('id_pengguna_pj', $user->id_pengguna)
@@ -438,7 +408,6 @@ class NotifikasiPeran
             ];
         }
 
-        // Urutkan terbaru terlebih dahulu, dedup by id, dan batasi agar ringan
         $terurut = collect($items)
             ->unique('id')
             ->sortByDesc('sort_ts')

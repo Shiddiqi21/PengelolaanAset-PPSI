@@ -222,7 +222,6 @@ class PengadaanTest extends TestCase
             'masa_manfaat_tahun' => 4,
         ]);
 
-        // 1. Pemohon dan Pegawai dilarang menambah vendor cepat (403)
         $this->actingAs($pemohon)
             ->postJson(route('referensi.vendor.cepat'), [
                 'nama_vendor' => 'PT Ilegal Pemohon',
@@ -235,7 +234,6 @@ class PengadaanTest extends TestCase
             ])
             ->assertForbidden();
 
-        // 2. Kasi Aset dapat menambah vendor baru secara cepat
         $resVendor = $this->actingAs($kasiAset)
             ->postJson(route('referensi.vendor.cepat'), [
                 'nama_vendor' => 'PT Andalas Solusi Mandiri',
@@ -248,7 +246,6 @@ class PengadaanTest extends TestCase
 
         $idVendorBaru = $resVendor->json('vendor.id_vendor');
 
-        // 3. Meski pengusul mencoba menyelipkan id_vendor di payload, sistem tetap menyimpan id_vendor = null
         $this->actingAs($pemohon)
             ->post('/pemohon/pengajuan/pengadaan', [
                 'aksi' => 'draft',
@@ -268,7 +265,6 @@ class PengadaanTest extends TestCase
         $item = ItemPengadaan::query()->where('nama_barang', 'Switch 24 Port Managed')->firstOrFail();
         $this->assertNull($item->id_vendor);
 
-        // 4. Setelah pengajuan masuk ke Kasi Aset (status diteruskan_kasi), Kasi Aset menentukan vendornya
         $pengajuan = Pengajuan::query()->findOrFail($item->id_pengajuan);
         $pengajuan->update(['status' => 'diteruskan_kasi']);
 
@@ -281,7 +277,6 @@ class PengadaanTest extends TestCase
 
         $this->assertEquals($idVendorBaru, $item->fresh()->id_vendor);
 
-        // 5. Sebelum Kasi Aset klik "Barang Diterima", Operator tidak dapat melihat atau menerima pengadaan ini
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()
@@ -290,7 +285,6 @@ class PengadaanTest extends TestCase
                 ->has('daftarPengajuan', 0)
             );
 
-        // 5b. Tanpa Evaluasi Pemilihan Vendor, Kasi Aset tidak boleh langsung mengonfirmasi barang diterima
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.terima-grup-vendor'), [
                 'id_vendor' => $idVendorBaru,
@@ -299,7 +293,6 @@ class PengadaanTest extends TestCase
             ])
             ->assertSessionHasErrors('pengajuan_ids');
 
-        // 5c. Kasi Aset mengisi Evaluasi Pemilihan Vendor terlebih dahulu
         \App\Models\EvaluasiVendor::query()->create([
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'pengajuan_ids' => [$pengajuan->id_pengajuan],
@@ -311,7 +304,6 @@ class PengadaanTest extends TestCase
             'alasan_pemilihan' => 'Harga kompetitif dan garansi resmi.',
         ]);
 
-        // 6. Kasi Aset menekan "Barang Diterima & Teruskan ke Operator" per grup vendor
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.terima-grup-vendor'), [
                 'id_vendor' => $idVendorBaru,
@@ -322,7 +314,6 @@ class PengadaanTest extends TestCase
 
         $this->assertEquals('disetujui_pimpinan', $pengajuan->fresh()->status);
 
-        // 7. Kini pengadaan otomatis muncul di menu penerimaan Operator untuk pengecekan & distribusi
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()
@@ -342,7 +333,6 @@ class PengadaanTest extends TestCase
             'masa_manfaat_tahun' => 4,
         ]);
 
-        // Kepala Unit mengirim pengadaan tanpa foto_barang dan tanpa Surat Pengajuan -> ditolak
         $this->actingAs($pemohon)
             ->post('/pemohon/pengajuan/pengadaan', [
                 'aksi' => 'diajukan',
@@ -358,7 +348,6 @@ class PengadaanTest extends TestCase
             ])
             ->assertSessionHasErrors(['items.0.foto_barang', 'lampiran']);
 
-        // Pegawai mengusulkan pengadaan tanpa foto_barang dan tanpa Surat Pengajuan -> ditolak
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.pengadaan.store'), [
                 'perihal' => 'Usulan Printer Ruang Administrasi',

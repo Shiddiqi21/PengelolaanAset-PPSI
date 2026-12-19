@@ -37,9 +37,6 @@ class BastController extends Controller
         $this->bastDocumentService = $bastDocumentService ?? app(BastDocumentService::class);
     }
 
-    /**
-     * Tampilkan meja kerja Pembuatan dan Arsip BAST fleksibel untuk seluruh kondisi siklus aset.
-     */
     public function index(Request $request): Response
     {
         Carbon::setLocale('id');
@@ -140,7 +137,6 @@ class BastController extends Controller
             return $item;
         });
 
-        // 2A. Penerimaan Pengadaan & Penerimaan Hibah Langsung yang belum memiliki BAST
         $semuaPenerimaanSiap = PenerimaanAset::query()
             ->whereDoesntHave('beritaAcara')
             ->with([
@@ -203,7 +199,6 @@ class BastController extends Controller
             return $baris;
         };
 
-        // Serah terima barang pengadaan: Default sesuai SOP FTI (Wadek II → Pemohon / Ketua Departemen)
         $penerimaanPengadaanSiap = $semuaPenerimaanSiap
             ->filter(fn (PenerimaanAset $pen) => ($pen->jenis_penerimaan ?? 'pengadaan') !== 'hibah')
             ->values()
@@ -243,7 +238,6 @@ class BastController extends Controller
                 ];
             });
 
-        // Barang Hibah Masuk: Pemberi Hibah (Pihak Pertama) → Wakil Dekan II (Pihak Kedua / Penerima)
         $hibahMasukSiap = $semuaPenerimaanSiap
             ->filter(fn (PenerimaanAset $pen) => ($pen->jenis_penerimaan ?? '') === 'hibah')
             ->values()
@@ -280,7 +274,6 @@ class BastController extends Controller
                 ];
             });
 
-        // 2B. Mutasi selesai yang belum memiliki BAST
         $mutasiSiap = Pengajuan::query()
             ->where('jenis_pengajuan', 'mutasi')
             ->where('status', 'selesai')
@@ -352,7 +345,6 @@ class BastController extends Controller
                 ];
             });
 
-        // 2C. Pengembalian Aset ke Fakultas / Tindak Lanjut (Kadep → Wadek II) & Lelang / Transfer Keluar
         $pengembalianDanPenghapusanSelesai = Pengajuan::query()
             ->whereIn('jenis_pengajuan', ['penghapusan', 'pengembalian'])
             ->where('status', 'selesai')
@@ -577,9 +569,6 @@ class BastController extends Controller
         ]);
     }
 
-    /**
-     * Susun dan simpan Draf BAST baru (Langkah 1).
-     */
     public function store(StoreBastRequest $request): RedirectResponse
     {
         $user = $request->user();
@@ -677,7 +666,6 @@ class BastController extends Controller
                 ]);
             }
 
-            // Tetapkan lokasi & penanggung jawab (pengusul asli) secara otomatis ke Master Aset saat BAST dibuat
             if (in_array($bast->jenis_bast, ['penerimaan', 'hibah'], true) && $bast->id_penerimaan) {
                 $penerimaanBast = PenerimaanAset::with([
                     'itemPenerimaan.aset.penempatanAktif',
@@ -742,9 +730,6 @@ class BastController extends Controller
             ->with('status', "Draf BAST {$bast->nomor_bast} berhasil disusun. Anda dapat mengunduh format PDF resmi untuk ditandatangani.");
     }
 
-    /**
-     * Perbarui Draf BAST (hanya diizinkan selama status masih draft).
-     */
     public function update(StoreBastRequest $request, BeritaAcara $beritaAcara): RedirectResponse
     {
         if ($beritaAcara->status !== 'draft') {
@@ -834,9 +819,6 @@ class BastController extends Controller
             ->with('status', "Draf BAST {$beritaAcara->nomor_bast} berhasil diperbarui.");
     }
 
-    /**
-     * Hapus Draf BAST (hanya diizinkan selama status masih draft).
-     */
     public function destroy(Request $request, BeritaAcara $beritaAcara): RedirectResponse
     {
         if ($beritaAcara->status !== 'draft') {
@@ -850,7 +832,6 @@ class BastController extends Controller
         $idBast = $beritaAcara->id_bast;
 
         DB::transaction(function () use ($user, $beritaAcara, $nomorBast, $idBast) {
-            // Rollback penempatan otomatis yang dibuat bersama draf BAST ini bila draf dibatalkan
             PenempatanAset::query()
                 ->whereNull('tanggal_selesai')
                 ->where('keterangan', "Penempatan otomatis setelah BAST {$nomorBast}")
@@ -873,9 +854,6 @@ class BastController extends Controller
             ->with('status', "Draf BAST {$nomorBast} berhasil dihapus.");
     }
 
-    /**
-     * Unduh atau cetak dokumen PDF BAST resmi (Langkah 2) mengikuti standar tata naskah dinas FTI UNAND.
-     */
     public function cetakPdf(Request $request, BeritaAcara $beritaAcara): HttpResponse
     {
         $data = $this->bastDocumentService->siapkanDataDokumen(
@@ -894,9 +872,6 @@ class BastController extends Controller
         return $pdf->stream($namaFile);
     }
 
-    /**
-     * Unggah pindaian BAST bertanda tangan dan finalisasi arsip (Langkah 3).
-     */
     public function arsipkan(ArsipkanBastRequest $request, BeritaAcara $beritaAcara): RedirectResponse
     {
         if ($beritaAcara->status !== 'draft') {
@@ -953,11 +928,6 @@ class BastController extends Controller
             ->with('status', "Berkas BAST {$beritaAcara->nomor_bast} bertanda tangan berhasil diarsipkan secara permanen.");
     }
 
-    /**
-     * Ambil profil resmi Wakil Dekan II & Dekan FTI UNAND dari tabel pengguna (dengan fallback resmi).
-     *
-     * @return array{wadek2: array<string, string>, dekan: array<string, string>}
-     */
     private function ambilPejabatDefault(): array
     {
         $userWadek2 = User::query()

@@ -1,10 +1,6 @@
 import QRCode from 'qrcode';
 import React, { useEffect, useState } from 'react';
 
-/**
- * Komponen QR Code Resmi & 100% Bisa Discan Kamera HP / Barcode Scanner.
- * Menggunakan library standar ISO/IEC 'qrcode'.
- */
 export default function QrCode({ value = '', size = 80, className = '' }) {
     const [dataUrl, setDataUrl] = useState('');
 
@@ -17,7 +13,7 @@ export default function QrCode({ value = '', size = 80, className = '' }) {
             {
                 errorCorrectionLevel: 'L',
                 margin: 1,
-                width: Math.max(size * 3, 280), // Resolusi tajam 3x untuk layar & cetak printer
+                width: Math.max(size * 3, 280),
                 color: {
                     dark: '#0f172a',
                     light: '#ffffff',

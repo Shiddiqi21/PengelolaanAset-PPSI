@@ -7,18 +7,6 @@ import { Link, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 
-/**
- * Layout utama setelah login: sidebar putih (menu per peran dari server) + bilah atas + area isi.
- *
- * Cara pakai di halaman:
- *   <AuthenticatedLayout>
- *       <Head title="Judul" />
- *       <PageHeader breadcrumb={['FTI', 'Judul']} judul="Judul" />
- *       ...isi halaman...
- *   </AuthenticatedLayout>
- *
- * Menu ditentukan di app/Support/MenuPeran.php, bukan di file ini.
- */
 const formatLabelPeran = (nama) => {
     if (!nama) return '';
     if (nama === 'Pimpinan 1 (Dekan)') return 'Dekan';
@@ -48,7 +36,6 @@ export default function AuthenticatedLayout({ children }) {
 
     return (
         <div className="min-h-screen overflow-x-clip bg-surface">
-            {/* Sidebar untuk layar lebar (dapat dibuka/ditutup) */}
             <div
                 className={`hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-[246px] lg:transition-transform lg:duration-200 lg:ease-in-out ${
                     sidebarTerbuka ? 'lg:translate-x-0' : 'lg:-translate-x-full'
@@ -57,7 +44,6 @@ export default function AuthenticatedLayout({ children }) {
                 <Sidebar onTutup={toggleSidebarDesktop} />
             </div>
 
-            {/* Laci menu untuk layar kecil */}
             <Transition show={menuTerbuka}>
                 <Dialog className="relative z-50 lg:hidden" onClose={setMenuTerbuka} data-lenis-prevent>
                     <TransitionChild
@@ -88,7 +74,6 @@ export default function AuthenticatedLayout({ children }) {
             <div className={`transition-[padding] duration-200 ease-in-out ${sidebarTerbuka ? 'lg:pl-[246px]' : 'lg:pl-0'}`}>
                 <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-line bg-white px-4 sm:px-8">
                     <div className="flex items-center gap-3">
-                        {/* Tombol buka menu untuk layar kecil */}
                         <button
                             type="button"
                             onClick={() => setMenuTerbuka(true)}
@@ -101,7 +86,6 @@ export default function AuthenticatedLayout({ children }) {
                             </svg>
                         </button>
 
-                        {/* Tombol buka/tutup sidebar untuk layar lebar */}
                         <button
                             type="button"
                             onClick={toggleSidebarDesktop}
@@ -223,7 +207,6 @@ function Sidebar({ onPilih, onTutup }) {
                 try {
                     window.sessionStorage.setItem('sim_aset_sidebar_groups', JSON.stringify(berikutnya));
                 } catch {
-                    // abaikan bila sessionStorage tidak tersedia
                 }
             }
             return berikutnya;
@@ -237,7 +220,6 @@ function Sidebar({ onPilih, onTutup }) {
                 try {
                     window.sessionStorage.setItem('sim_aset_sidebar_groups', JSON.stringify(berikutnya));
                 } catch {
-                    // abaikan bila sessionStorage tidak tersedia
                 }
             }
             return berikutnya;

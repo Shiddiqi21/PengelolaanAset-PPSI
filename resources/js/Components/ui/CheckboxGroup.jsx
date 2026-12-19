@@ -1,9 +1,5 @@
 import Checkbox from '@/Components/Checkbox';
 
-/**
- * Sekumpulan kotak centang untuk memilih banyak nilai.
- * pilihan: [{ nilai, label, deskripsi? }], terpilih: array nilai, onChange(arrayBaru).
- */
 export default function CheckboxGroup({ pilihan = [], terpilih = [], onChange, className = '' }) {
     const ubah = (nilai, centang) => {
         onChange(centang ? [...terpilih, nilai] : terpilih.filter((n) => n !== nilai));

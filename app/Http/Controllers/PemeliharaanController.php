@@ -19,9 +19,6 @@ use Inertia\Response;
 
 class PemeliharaanController extends Controller
 {
-    /**
-     * Tampilkan jadwal dan riwayat pemeliharaan aset bagi Operator Aset (/pemeliharaan)
-     */
     public function index(Request $request): Response
     {
         $tab = $request->query('tab', 'terjadwal');
@@ -138,7 +135,6 @@ class PemeliharaanController extends Controller
                 ];
             });
 
-        // Opsi aset aktif untuk jadwal baru (kecualikan aset dalam perbaikan aktif non-draft, disimpan di gudang, dilelang, atau dihapus)
         $asetIdsPerbaikan = AsetGuard::asetIdsPerbaikanAktif();
         $daftarAsetQuery = Aset::query()->where('status_aset', 'aktif');
         if (! empty($asetIdsPerbaikan)) {
@@ -148,7 +144,6 @@ class PemeliharaanController extends Controller
             ->orderBy('nama_barang')
             ->get(['id_aset', 'kode_aset', 'nama_barang', 'merek_tipe']);
 
-        // Opsi teknisi fakultas
         $daftarTeknisi = User::query()
             ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::TEKNISI))
             ->where('is_aktif', true)
@@ -189,9 +184,6 @@ class PemeliharaanController extends Controller
         ]);
     }
 
-    /**
-     * Tambahkan jadwal pemeliharaan baru dengan teknisi internal.
-     */
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validasiJadwal($request);
@@ -219,12 +211,8 @@ class PemeliharaanController extends Controller
         return redirect()->route('pemeliharaan.index')->with('status', 'Jadwal pemeliharaan berhasil ditambahkan.');
     }
 
-    /**
-     * Edit jadwal pemeliharaan & teknisi yang ditugaskan oleh Operator Aset.
-     */
     public function update(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
     {
-        // Jika request berasal dari form Edit Jadwal Operator (mengubah jadwal/teknisi/aset)
         if ($request->has('tanggal_jadwal') || $request->has('id_pelaksana') || $request->has('jenis_pemeliharaan')) {
             if (! in_array($pemeliharaan->status, [StatusPekerjaanTeknisi::STATUS_TERJADWAL, StatusPekerjaanTeknisi::STATUS_DITUGASKAN], true)) {
                 return back()->withErrors([
@@ -305,9 +293,6 @@ class PemeliharaanController extends Controller
         return redirect()->route('pemeliharaan.index')->with('status', 'Status pemeliharaan berhasil diperbarui.');
     }
 
-    /**
-     * Hapus jadwal pemeliharaan (hanya diizinkan jika belum dikerjakan / belum selesai).
-     */
     public function destroy(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
     {
         if (in_array($pemeliharaan->status, StatusPekerjaanTeknisi::STATUS_PEMELIHARAAN_TERKUNCI_HAPUS, true)) {
@@ -333,11 +318,6 @@ class PemeliharaanController extends Controller
             ->with('status', "Jadwal pemeliharaan \"{$jenis}\" berhasil dihapus.");
     }
 
-    /**
-     * Validasi input pembuatan dan pembaruan jadwal pemeliharaan oleh Operator.
-     *
-     * @return array<string, mixed>
-     */
     private function validasiJadwal(Request $request, ?PemeliharaanAset $pemeliharaan = null): array
     {
         $tanggalTetap = $pemeliharaan !== null

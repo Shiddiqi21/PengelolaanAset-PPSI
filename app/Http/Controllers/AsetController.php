@@ -519,11 +519,6 @@ class AsetController extends Controller
         ]);
     }
 
-    /**
-     * Riwayat pencatatan aset: perolehan, serah terima (penempatan), dan pembaruan inventaris.
-     *
-     * @return list<array{id: string, tanggal: string, kegiatan: string, dokumen: string, pelaksana: string}>
-     */
     private function bangunRiwayatPencatatan(Aset $aset): array
     {
         $aset->loadMissing(['penempatan.penanggungJawab', 'dokumen']);
@@ -599,9 +594,6 @@ class AsetController extends Controller
         }, $baris);
     }
 
-    /**
-     * @return array{id_dokumen: int, nama_file: string, ukuran_label: string, jenis_dokumen: string, tanggal_unggah: string|null, url: string|null}
-     */
     private function formatSatuDokumen(Dokumen $d): array
     {
         $adaDiDisk = $d->path_file && Storage::disk('public')->exists($d->path_file);
@@ -754,9 +746,6 @@ class AsetController extends Controller
         ]);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function bangunDataDetailAset(Aset $aset): array
     {
         $aset->load([
@@ -980,7 +969,6 @@ class AsetController extends Controller
         $statusBaru = (string) ($request->input('status_aset') ?: $aset->status_aset);
         $alasanAktif = AsetGuard::alasanTransaksiAktif($aset->id_aset, null, true);
 
-        // Cegah bypass persetujuan Penghapusan melalui edit manual Master Aset
         if (
             in_array($statusBaru, ['dihapus', 'dilelang'], true)
             && ! in_array($aset->status_aset, ['dihapus', 'dilelang'], true)
@@ -990,7 +978,6 @@ class AsetController extends Controller
             ])->withInput();
         }
 
-        // Cegah perubahan status atau pemindahan ruangan manual saat aset sedang dalam transaksi aktif
         if ($alasanAktif !== null && ! $request->boolean('dari_rekonsiliasi')) {
             if ($statusBaru !== $aset->status_aset) {
                 return back()->withErrors([
@@ -1327,7 +1314,6 @@ class AsetController extends Controller
         $ext = strtolower((string) $file->getClientOriginalExtension());
         $path = $file->getRealPath();
 
-        // 1. Baca semua baris dari berkas (.xlsx atau .csv dengan deteksi pemisah otomatis)
         try {
             if ($ext === 'xlsx') {
                 $semuaBaris = ExcelXlsxExporter::readRows($path);
@@ -1342,7 +1328,6 @@ class AsetController extends Controller
             return back()->withErrors(['berkas' => 'Berkas kosong — tidak ada data yang dapat diimpor.']);
         }
 
-        // 2. Temukan baris header (mendukung format ekspor .xlsx dengan kop judul maupun CSV standar)
         $indeksHeader = null;
         $petaKolom = null;
         foreach ($semuaBaris as $idx => $baris) {
@@ -1354,7 +1339,6 @@ class AsetController extends Controller
             }
         }
 
-        // Jika tidak ada baris header, cek apakah baris pertama memiliki minimal 2 kolom (format positional CSV)
         if ($petaKolom === null) {
             $barisPertama = array_values(array_filter($semuaBaris, fn (array $r) => implode('', array_map('trim', $r)) !== ''))[0] ?? [];
             if (count($barisPertama) < 2) {
@@ -1416,13 +1400,11 @@ class AsetController extends Controller
                 $kolom = $semuaBaris[$i];
                 $nomorBaris = $i + 1;
 
-                // Lewati baris kosong sepenuhnya
                 $semuaTeks = trim(implode('', array_map(fn ($v) => trim((string) $v), $kolom)));
                 if ($semuaTeks === '') {
                     continue;
                 }
 
-                // Hentikan bila menemukan baris ringkasan TOTAL (hasil ekspor .xlsx)
                 $selAwal = strtoupper(trim((string) ($kolom[0] ?? '')));
                 $selKedua = strtoupper(trim((string) ($kolom[1] ?? '')));
                 if ($selAwal === 'TOTAL' || $selKedua === 'TOTAL') {
@@ -1461,7 +1443,6 @@ class AsetController extends Controller
 
                 $kodeTerlihat[$kodeNorm] = true;
 
-                // Cocokkan kategori berdasarkan kode ATAU nama kategori (agar hasil ekspor .xlsx langsung cocok)
                 $katInput = $ambil('kategori');
                 $idKategori = $kategoriByKode->get(strtoupper($katInput))?->id_kategori
                     ?? $kategoriByNama->get(mb_strtolower($katInput))?->id_kategori
@@ -1609,11 +1590,6 @@ class AsetController extends Controller
             ->with($flashKey, $pesan);
     }
 
-    /**
-     * Membaca berkas CSV dengan auto-deteksi pemisah (koma, titik koma, atau tab).
-     *
-     * @return list<list<string>>
-     */
     private function bacaBarisCsv(string $path): array
     {
         $handle = fopen($path, 'r');
@@ -1621,7 +1597,6 @@ class AsetController extends Controller
             throw new \RuntimeException('Gagal membuka berkas CSV.');
         }
 
-        // Deteksi delimiter dari baris non-kosong pertama
         $barisContoh = '';
         while (($line = fgets($handle)) !== false) {
             $bersih = preg_replace('/^\xEF\xBB\xBF/', '', trim($line));
@@ -1657,12 +1632,6 @@ class AsetController extends Controller
         return $rows;
     }
 
-    /**
-     * Mendeteksi apakah sebuah baris adalah header tabel impor inventaris dan memetakan indeks kolomnya.
-     *
-     * @param  list<string>  $baris
-     * @return array<string, int>|null
-     */
     private function deteksiPetaKolomImpor(array $baris): ?array
     {
         $peta = [];
@@ -1702,9 +1671,6 @@ class AsetController extends Controller
         return null;
     }
 
-    /**
-     * @return list<array{id_dokumen: int, nama_file: string, ukuran_label: string, jenis_dokumen: string, tanggal_unggah: string|null, url: string|null}>
-     */
     private function formatDokumenAset(Aset $aset): array
     {
         $daftar = $aset->dokumen->map(function (Dokumen $d) {
@@ -1749,11 +1715,6 @@ class AsetController extends Controller
         return $daftar;
     }
 
-    /**
-     * Riwayat perubahan untuk kartu kanan pada halaman Edit aset.
-     *
-     * @return list<array{ikon: string, judul: string, detail: string, waktu: string}>
-     */
     private function bangunRiwayatPerubahan(Aset $aset): array
     {
         $logs = LogAktivitas::query()
@@ -1802,11 +1763,6 @@ class AsetController extends Controller
         return $item;
     }
 
-    /**
-     * Riwayat pengelolaan terbaru untuk tabel bawah pada halaman Detail aset.
-     *
-     * @return list<array{id: string, tanggal: string, kegiatan: string, referensi: string, pelaksana: string, pelaksana_tujuan: string|null}>
-     */
     private function bangunRiwayatPengelolaan(Aset $aset): array
     {
         $baris = [];
@@ -1869,9 +1825,6 @@ class AsetController extends Controller
         return $baris;
     }
 
-    /**
-     * @param  array<string, mixed>  $filter
-     */
     private function bangunQueryFilter(array $filter): Builder
     {
         return Aset::query()
@@ -1917,9 +1870,6 @@ class AsetController extends Controller
             });
     }
 
-    /**
-     * @return list<array{label: string, nilai: string, keterangan: string, nada: string}>
-     */
     private function ringkasanKpi(): array
     {
         $totalAset = Aset::query()->count();
@@ -1975,9 +1925,6 @@ class AsetController extends Controller
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function opsiForm(): array
     {
         return [

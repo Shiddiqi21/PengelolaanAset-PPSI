@@ -10,16 +10,8 @@ use App\Models\PemeliharaanAset;
 use App\Models\Ruangan;
 use App\Models\User;
 
-/**
- * Guard terpusat untuk memastikan integritas urutan proses bisnis dan pencegahan bentrok transaksi aset.
- */
 final class AsetGuard
 {
-    /**
-     * Seluruh status pengajuan yang masih aktif berjalan (bukan draft/revisi, bukan selesai/ditolak).
-     *
-     * @var list<string>
-     */
     public const STATUS_PENGAJUAN_AKTIF = [
         'diajukan',
         'disetujui_kadep',
@@ -32,11 +24,6 @@ final class AsetGuard
         'diproses',
     ];
 
-    /**
-     * Daftar ID aset yang sedang memiliki tiket perbaikan aktif pada pengajuan yang sedang berjalan (non-draft/non-revisi).
-     *
-     * @return list<int>
-     */
     public static function asetIdsPerbaikanAktif(?int $kecualiPengajuanId = null): array
     {
         return ItemPerbaikan::query()
@@ -54,11 +41,6 @@ final class AsetGuard
             ->all();
     }
 
-    /**
-     * Daftar ID aset yang sedang berada dalam pengajuan mutasi aktif (non-draft).
-     *
-     * @return list<int>
-     */
     public static function asetIdsMutasiAktif(?int $kecualiPengajuanId = null): array
     {
         return ItemMutasi::query()
@@ -75,11 +57,6 @@ final class AsetGuard
             ->all();
     }
 
-    /**
-     * Daftar ID aset yang sedang berada dalam pengajuan penghapusan/pengembalian aktif (non-draft).
-     *
-     * @return list<int>
-     */
     public static function asetIdsPenghapusanAktif(?int $kecualiPengajuanId = null): array
     {
         return ItemPenghapusan::query()
@@ -96,11 +73,6 @@ final class AsetGuard
             ->all();
     }
 
-    /**
-     * Daftar ID aset yang sedang memiliki jadwal pemeliharaan berkala aktif.
-     *
-     * @return list<int>
-     */
     public static function asetIdsPemeliharaanAktif(?int $kecualiPemeliharaanId = null): array
     {
         $query = PemeliharaanAset::query()
@@ -117,10 +89,6 @@ final class AsetGuard
             ->all();
     }
 
-    /**
-     * Cek apakah aset sedang memiliki transaksi aktif (perbaikan, mutasi, penghapusan, atau pemeliharaan).
-     * Mengembalikan pesan alasan jika bentrok, atau null jika aman.
-     */
     public static function alasanTransaksiAktif(int $idAset, ?int $kecualiPengajuanId = null, bool $ikutkanPemeliharaan = false): ?string
     {
         if (in_array($idAset, self::asetIdsPerbaikanAktif($kecualiPengajuanId), true)) {
@@ -142,12 +110,6 @@ final class AsetGuard
         return null;
     }
 
-    /**
-     * Validasi sekumpulan ID aset sebelum diajukan untuk perbaikan/mutasi/penghapusan.
-     * Mengembalikan pesan error pertama yang ditemukan, atau null bila seluruh aset valid.
-     *
-     * @param  list<int>  $asetIds
-     */
     public static function validasiAsetUntukUsulan(
         array $asetIds,
         User $user,
@@ -204,14 +166,6 @@ final class AsetGuard
         ], true);
     }
 
-    /**
-     * Validasi kesesuaian ruangan tujuan dan PJ tujuan terhadap posisi penempatan aktif
-     * berdasarkan jenis_mutasi yang dipilih.
-     *
-     * Mengembalikan daftar pasangan [field => pesan] dalam Bahasa Indonesia jika ada pelanggaran.
-     *
-     * @return array<string, string>
-     */
     public static function validasiItemMutasi(
         Aset $aset,
         string $jenisMutasi,
@@ -232,7 +186,6 @@ final class AsetGuard
         $namaAset = "\"{$aset->nama_barang}\" ({$aset->kode_aset})";
         $namaRuanganAsal = $penempatanAktif->ruangan?->nama_ruangan ?? 'ruangan asal';
 
-        // Untuk perubahan PJ, ruangan tujuan otomatis mengikuti ruangan asal.
         if ($jenisMutasi === self::JENIS_MUTASI_PERUBAHAN_PJ) {
             if ($idPjTujuan === null) {
                 $errors["items.{$idx}.id_pengguna_pj_tujuan"] =

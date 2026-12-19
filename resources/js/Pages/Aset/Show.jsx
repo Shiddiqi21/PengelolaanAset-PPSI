@@ -490,7 +490,6 @@ export default function Show({ aset, modePemohon = false }) {
                 </div>
             </Modal>
 
-            {/* Modal Detail Catatan Pemeliharaan */}
             <Modal show={modalDetailPemeliharaan} maxWidth="lg" onClose={() => setModalDetailPemeliharaan(false)}>
                 {detailPemeliharaan && (
                     <div className="p-6">

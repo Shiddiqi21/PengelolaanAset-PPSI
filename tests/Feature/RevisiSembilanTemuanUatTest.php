@@ -63,7 +63,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             'masa_manfaat_tahun' => 4,
         ]);
 
-        // Unggah JPG sebagai surat pengajuan harus ditolak
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengadaan.store'), [
                 'aksi' => 'diajukan',
@@ -83,7 +82,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             ])
             ->assertSessionHasErrors('lampiran.0');
 
-        // Unggah PDF harus diterima
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengadaan.store'), [
                 'aksi' => 'diajukan',
@@ -141,7 +139,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             'estimasi_anggaran' => 5000000,
         ]);
 
-        // Setujui Sebagian tanpa memilih item apa pun -> ditolak validasi
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'sebagian_disetujui',
@@ -153,7 +150,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             ])
             ->assertSessionHasErrors('item_disetujui');
 
-        // Tolak tanpa catatan -> ditolak validasi
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'tolak',
@@ -161,7 +157,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             ])
             ->assertSessionHasErrors('catatan');
 
-        // Setujui Sebagian dengan memilih 1 unit item1 saja -> sukses
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'sebagian_disetujui',
@@ -252,12 +247,10 @@ class RevisiSembilanTemuanUatTest extends TestCase
             'estimasi_anggaran' => 1000000,
         ]);
 
-        // #3: Blokir Teruskan ke Operator bila belum ada vendor
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.proses', $pgdA->id_pengajuan))
             ->assertSessionHasErrors('disposisi');
 
-        // #4: Tetapkan vendor HANYA untuk itemA1 dan itemB1 (lintas departemen)
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.pemilihan'), [
                 'id_vendor_terpilih' => $vendor->id_vendor,
@@ -278,7 +271,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
         $this->assertNull($itemA2->fresh()->id_vendor);
         $this->assertNull($itemB2->fresh()->id_vendor);
 
-        // Kedua pengajuan masih harus tetap muncul di daftar tunggu pemilihan vendor Kasi Aset
         $this->actingAs($kasiAset)
             ->get(route('kasi-aset.evaluasi-vendor'))
             ->assertOk()
@@ -287,7 +279,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
                 ->where('daftarEvaluasi.0.semua_item_bervendor', false)
             );
 
-        // Tahap 2: Mencoba meneruskan ke Operator saat masih ada item belum punya vendor -> DITOLAK tegas
         $evaluasiLintas = EvaluasiVendor::query()->firstOrFail();
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.penerimaan', $evaluasiLintas->id_evaluasi_vendor), [
@@ -300,16 +291,13 @@ class RevisiSembilanTemuanUatTest extends TestCase
             ])
             ->assertSessionHasErrors('teruskan_ke_operator');
 
-        // Status pengajuan tetap diteruskan_kasi (tidak diteruskan ke Operator)
         $this->assertEquals('diteruskan_kasi', $pgdA->fresh()->status);
         $this->assertEquals('diteruskan_kasi', $pgdB->fresh()->status);
 
-        // Catat penerimaan per item ditolak bila masih ada item tanpa vendor pada pengajuan tersebut
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.item.terima', $itemA1->id_item_pengadaan))
             ->assertSessionHasErrors('disposisi');
 
-        // Setelah semua item pada pgdA punya vendor -> Kasi Aset catat penerimaan beserta Nota PDF & teruskan itemA1 saja ke Operator
         Storage::fake('public');
         $itemA2->update(['id_vendor' => $vendor->id_vendor]);
         $this->actingAs($kasiAset)
@@ -330,12 +318,10 @@ class RevisiSembilanTemuanUatTest extends TestCase
             ->post(route('kasi-aset.disposisi.item.teruskan', $itemA1->id_item_pengadaan))
             ->assertSessionHasNoErrors();
 
-        // Proteksi duplikat: item yang sudah diteruskan ke Operator tidak bisa diteruskan ulang
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.disposisi.item.teruskan', $itemA1->id_item_pengadaan))
             ->assertSessionHasErrors('disposisi');
 
-        // Operator langsung melihat itemA1 di halaman penerimaan, sedangkan itemA2 belum masuk ke Operator
         $operator = $this->buatAkun(PeranNama::OPERATOR);
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
@@ -361,7 +347,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             'alamat' => 'Padang',
         ]);
 
-        // #6: Operator dilarang mengakses endpoint CRUD vendor maupun tambah vendor cepat
         $this->actingAs($operator)
             ->post(route('referensi.vendor.store'), [
                 'nama_vendor' => 'Vendor Ilegal',
@@ -376,7 +361,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             ])
             ->assertForbidden();
 
-        // Kasi Aset tetap bisa menambah vendor cepat
         $this->actingAs($kasiAset)
             ->post(route('referensi.vendor.cepat'), [
                 'nama_vendor' => 'Vendor Resmi Kasi',
@@ -426,7 +410,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             'estimasi_anggaran' => 6000000,
         ]);
 
-        // #7: Submit TANPA bukti foto barang -> ditolak validasi
         $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'jenis_penerimaan' => 'pengadaan',
@@ -445,7 +428,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
             ])
             ->assertSessionHasErrors('items.0.foto_barang');
 
-        // #5, #7: Submit langsung ke Kasi Aset DENGAN bukti foto barang, TANPA nomor_nota/id_vendor manual -> sukses & foto tersimpan di item_pengadaan.foto_barang_path
         $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'jenis_penerimaan' => 'pengadaan',
@@ -474,7 +456,6 @@ class RevisiSembilanTemuanUatTest extends TestCase
         $this->assertEquals('menunggu', $penerimaanFinal->status_monitoring_kasi);
         $this->assertEquals($vendor->id_vendor, $penerimaanFinal->id_vendor);
 
-        // #9: Monitoring Kasi Aset menampilkan 4 indikator, penempatan tujuan, dan foto_url
         $this->actingAs($kasiAset)
             ->get(route('kasi-aset.monitoring-penerimaan'))
             ->assertOk()

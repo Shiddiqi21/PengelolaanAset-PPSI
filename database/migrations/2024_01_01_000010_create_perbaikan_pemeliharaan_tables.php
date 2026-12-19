@@ -20,7 +20,6 @@ return new class extends Migration
             $table->decimal('estimasi_biaya', 15, 2)->nullable();
             $table->boolean('perlu_vendor')->nullable();
             $table->decimal('harga_penawaran', 15, 2)->nullable();
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('status_perbaikan', [
                 'menunggu',
                 'diperiksa',
@@ -47,7 +46,6 @@ return new class extends Migration
             $table->unsignedInteger('id_vendor')->nullable();
             $table->string('jenis_pemeliharaan', 100);
             $table->date('tanggal_jadwal');
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('status', ['terjadwal', 'dalam_proses', 'selesai', 'dibatalkan']);
             $table->date('tanggal_pelaksanaan')->nullable();
             $table->text('uraian')->nullable();

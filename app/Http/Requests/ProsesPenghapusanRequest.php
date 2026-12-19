@@ -22,9 +22,6 @@ class ProsesPenghapusanRequest extends FormRequest
         'lainnya',
     ];
 
-    /**
-     * Operator Aset Fakultas dan Kasi Aset dapat memproses tindak lanjut pengembalian/penghapusan aset.
-     */
     public function authorize(): bool
     {
         return $this->user()?->hasAnyRole('operator', 'kasi-aset') ?? false;
@@ -37,11 +34,6 @@ class ProsesPenghapusanRequest extends FormRequest
         }
     }
 
-    /**
-     * Aturan validasi eksekusi tindak lanjut pengembalian / penghapusan aset oleh Fakultas:
-     * Mendukung pemilihan tindak lanjut per-item melalui array `items`,
-     * serta format legacy satu `jalur_penghapusan` untuk kompatibilitas mundur.
-     */
     public function rules(): array
     {
         $jalurValid = implode(',', self::JALUR_VALID);
@@ -109,7 +101,6 @@ class ProsesPenghapusanRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            /** @var Pengajuan|null $pengajuan */
             $pengajuan = $this->route('pengajuan');
             if ($pengajuan && ! $pengajuan instanceof Pengajuan) {
                 $pengajuan = Pengajuan::find($pengajuan);

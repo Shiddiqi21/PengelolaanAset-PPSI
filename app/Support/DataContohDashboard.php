@@ -2,18 +2,8 @@
 
 namespace App\Support;
 
-/**
- * DATA CONTOH untuk dashboard per peran, disalin dari desain Figma.
- *
- * Dipakai supaya halaman dashboard sudah tampil utuh selama modul datanya belum jadi.
- * Saat modul sungguhan siap, ganti pemanggilan di DashboardController dengan query nyata
- * yang menghasilkan bentuk array yang sama.
- */
 final class DataContohDashboard
 {
-    /**
-     * @return array<string, mixed>
-     */
     public static function operator(): array
     {
         return [
@@ -41,9 +31,6 @@ final class DataContohDashboard
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public static function pimpinan(): array
     {
         return [
@@ -76,9 +63,6 @@ final class DataContohDashboard
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public static function kepalaKantor(): array
     {
         $href = route('kepala-kantor.pengajuan', absolute: false);
@@ -110,9 +94,6 @@ final class DataContohDashboard
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public static function pemohon(): array
     {
         $href = route('pemohon.pengajuan', absolute: false);
@@ -146,9 +127,6 @@ final class DataContohDashboard
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public static function pegawai(): array
     {
         $href = route('pegawai.aset', absolute: false);
@@ -181,9 +159,6 @@ final class DataContohDashboard
         ];
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     public static function teknisi(): array
     {
         $href = route('teknisi.tugas', absolute: false);
@@ -215,9 +190,6 @@ final class DataContohDashboard
         ];
     }
 
-    /**
-     * @return list<array{label: string, nilai: string, persen: float, nada: string}>
-     */
     private static function kondisi(): array
     {
         return [

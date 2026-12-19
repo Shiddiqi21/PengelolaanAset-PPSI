@@ -12,7 +12,6 @@ return new class extends Migration
             $table->id('id_pengajuan');
             $table->unsignedBigInteger('id_pemohon');
             $table->string('nomor_pengajuan', 30)->unique();
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('jenis_pengajuan', ['pengadaan', 'perbaikan', 'mutasi', 'penghapusan']);
             $table->dateTime('tanggal_pengajuan');
             $table->text('keterangan')->nullable();

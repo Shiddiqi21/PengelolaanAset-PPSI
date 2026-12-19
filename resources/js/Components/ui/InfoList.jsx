@@ -1,6 +1,3 @@
-/**
- * Daftar keterangan "label · nilai". item: [{ label, nilai }]
- */
 export default function InfoList({ item = [] }) {
     return (
         <dl className="space-y-4 text-sm">

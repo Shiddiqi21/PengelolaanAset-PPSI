@@ -10,9 +10,6 @@ use Illuminate\Validation\Validator;
 
 class UpdateMutasiRequest extends FormRequest
 {
-    /**
-     * Tentukan apakah pengguna memiliki hak akses untuk mengedit mutasi.
-     */
     public function authorize(): bool
     {
         $pengajuan = $this->route('pengajuan');
@@ -45,11 +42,6 @@ class UpdateMutasiRequest extends FormRequest
             && ! $pembuat->hasRole('pemohon');
     }
 
-    /**
-     * Aturan validasi pembaruan draf mutasi aset.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -73,9 +65,6 @@ class UpdateMutasiRequest extends FormRequest
         ];
     }
 
-    /**
-     * Validasi lanjutan: kelengkapan dokumen, duplikasi aset, dan bentrok pengajuan lain.
-     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator) {
@@ -84,7 +73,6 @@ class UpdateMutasiRequest extends FormRequest
                 $pengajuan = Pengajuan::find($pengajuan);
             }
 
-            // Validasi wajib dokumen saat diajukan
             if ($this->input('aksi') === 'diajukan' && $pengajuan) {
                 $hapusIds = $this->input('hapus_dokumen', []);
                 $sisaDokumenLama = $pengajuan->dokumen()
@@ -144,7 +132,6 @@ class UpdateMutasiRequest extends FormRequest
                     continue;
                 }
 
-                // Cek bentrok pengajuan lain yang aktif (kecuali pengajuan ini sendiri)
                 $alasanBentrok = \App\Support\AsetGuard::alasanTransaksiAktif((int) $idAset, $pengajuan?->id_pengajuan);
 
                 if ($alasanBentrok !== null) {
@@ -170,11 +157,6 @@ class UpdateMutasiRequest extends FormRequest
         });
     }
 
-    /**
-     * Pesan validasi dalam Bahasa Indonesia.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

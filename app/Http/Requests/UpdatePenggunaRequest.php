@@ -24,15 +24,11 @@ class UpdatePenggunaRequest extends FormRequest
         }
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         $userId = $this->route('user')?->id_pengguna;
 
         return [
-            // Satu akun boleh memiliki beberapa peran; id_peran adalah peran utama dan harus termasuk di dalamnya.
             'peran' => ['required', 'array', 'min:1'],
             'peran.*' => ['integer', 'distinct', Rule::exists('peran', 'id_peran')],
             'id_peran' => ['required', 'integer', Rule::in(array_map('strval', (array) $this->input('peran', [])))],
@@ -51,9 +47,6 @@ class UpdatePenggunaRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

@@ -23,7 +23,6 @@ function formatRupiah(angka) {
     }).format(angka);
 }
 
-// Peta ikon dan warna untuk jenis pengajuan
 const JENIS_META = {
     pengadaan:    { label: 'Pengadaan',         nada: 'info' },
     perbaikan:    { label: 'Perbaikan',         nada: 'peringatan' },
@@ -78,7 +77,6 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
         );
     };
 
-    // Live search dengan debounce ~350ms
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
@@ -265,7 +263,6 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
             </PageHeader>
 
             <div className="space-y-4">
-                {/* Banner Usulan Anggota Unit yang Menunggu Tindak Lanjut Kepala Unit */}
                 {jumlahTampunganMenunggu > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-kartu border border-brand-300 bg-brand-50 px-4 py-3.5">
                         <div className="max-w-3xl">
@@ -286,7 +283,6 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                     </div>
                 )}
 
-                {/* Legenda Status Alur Terbaru */}
                 <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-4 py-3">
                     <span className="mr-1 text-xs font-semibold text-ink-500">Alur status:</span>
                     {[
@@ -304,7 +300,6 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                     ))}
                 </div>
 
-                {/* Filter dan Pencarian */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <form onSubmit={handleSearch} className="w-full sm:max-w-xs">
                         <SearchInput
@@ -363,7 +358,6 @@ export default function Index({ daftarPengajuan, jumlahTampunganMenunggu = 0, fi
                     </div>
                 </div>
 
-                {/* Tabel Data Pengajuan */}
                 <Card>
                     <DataTable
                         kolom={kolom}

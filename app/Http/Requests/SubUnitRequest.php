@@ -15,12 +15,8 @@ class SubUnitRequest extends FormRequest
         return $this->user()?->can('create', User::class) ?? false;
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
-        /** @var SubUnit|null $subUnit */
         $subUnit = $this->route('subUnit');
 
         return [
@@ -37,9 +33,6 @@ class SubUnitRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function attributes(): array
     {
         return [

@@ -23,22 +23,14 @@ use Inertia\Response;
 
 class PerbaikanController extends Controller
 {
-    /**
-     * Status pengajuan yang sudah melewati persetujuan pimpinan & konfirmasi Kepala Kantor
-     * sehingga item perbaikannya siap ditugaskan (baik sebelum maupun saat sebagian item diproses).
-     */
     private const STATUS_PENGAJUAN_SIAP_EKSEKUSI = [
         'disetujui_pimpinan',
         'diproses',
     ];
-    /**
-     * Tampilan form pengajuan perbaikan untuk peran Pemohon (/pemohon/pengajuan/perbaikan)
-     */
     public function pengajuanPemohon(Request $request): Response
     {
         $user = $request->user();
 
-        // Ambil daftar aset aktif di unit pemohon yang tidak memiliki transaksi perbaikan/mutasi/penghapusan aktif (non-draft)
         $asetIdsBentrok = array_values(array_unique(array_merge(
             AsetGuard::asetIdsPerbaikanAktif(),
             AsetGuard::asetIdsMutasiAktif(),
@@ -84,7 +76,6 @@ class PerbaikanController extends Controller
                 ];
             });
 
-        // Riwayat pengajuan perbaikan milik pemohon / unit
         $riwayatPengajuan = Pengajuan::query()
             ->with(['itemPerbaikan.aset'])
             ->where('jenis_pengajuan', 'perbaikan')
@@ -140,16 +131,12 @@ class PerbaikanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan pengajuan perbaikan baru dari peran Pemohon.
-     */
     public function store(StorePerbaikanRequest $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
         $validated = $request->validated();
         $items = $validated['items'] ?? [];
 
-        // Validasi setiap aset yang diajukan
         foreach ($items as $idx => $item) {
             $asetCek = Aset::query()->find($item['id_aset']);
 
@@ -188,13 +175,11 @@ class PerbaikanController extends Controller
             $nomorPengajuan = $this->generateNomorPengajuan();
             $itemCount = count($items);
 
-            // Susun keterangan pengajuan
             $unitPengusul = $user->unit?->nama_unit ?? '-';
             if ($user->subUnit) {
                 $unitPengusul .= " ({$user->subUnit->nama_sub_unit})";
             }
 
-            // Ambil data aset pertama untuk ringkasan perihal
             $asetPertama = Aset::find($items[0]['id_aset']);
             $namaAsetPertama = $asetPertama ? "{$asetPertama->nama_barang} ({$asetPertama->kode_aset})" : "Aset #{$items[0]['id_aset']}";
 
@@ -217,7 +202,6 @@ class PerbaikanController extends Controller
 
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Simpan tabel pengajuan induk
             $pengajuan = Pengajuan::query()->create([
                 'id_pemohon' => $user->id_pengguna,
                 'nomor_pengajuan' => $nomorPengajuan,
@@ -227,7 +211,6 @@ class PerbaikanController extends Controller
                 'status' => 'diajukan',
             ]);
 
-            // 2. Simpan setiap item_perbaikan
             foreach ($items as $idx => $itemData) {
                 $fotoPath = null;
                 if ($request->hasFile("items.{$idx}.foto_kerusakan")) {
@@ -249,7 +232,6 @@ class PerbaikanController extends Controller
                     'status_perbaikan' => 'menunggu',
                 ]);
 
-                // Perbarui kondisi aset jika pengusul memilih rusak_berat atau kurang_baik
                 if (! empty($itemData['tingkat_kerusakan'])) {
                     Aset::query()
                         ->where('id_aset', $itemData['id_aset'])
@@ -257,7 +239,6 @@ class PerbaikanController extends Controller
                 }
             }
 
-            // 3. Catat riwayat status pengajuan pertama
             RiwayatStatusPengajuan::query()->create([
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_pengguna' => $user->id_pengguna,
@@ -268,7 +249,6 @@ class PerbaikanController extends Controller
                 'waktu' => now(),
             ]);
 
-            // 4. Catat log aktivitas
             ActivityLogger::record(
                 'buat_pengajuan_perbaikan',
                 'pengajuan',
@@ -285,9 +265,6 @@ class PerbaikanController extends Controller
             ->with('status', "Pengajuan perbaikan berhasil dikirim dengan nomor {$pengajuan->nomor_pengajuan}.");
     }
 
-    /**
-     * Tampilan daftar pemrosesan perbaikan bagi Operator Aset (/perbaikan)
-     */
     public function indexOperator(Request $request): Response
     {
         $tab = $request->query('tab', 'antrean');
@@ -313,10 +290,8 @@ class PerbaikanController extends Controller
 
         $isKasiAset = $request->user()?->hasRole('kasi-aset') ?? false;
 
-        // Filter tab
         if ($tab === 'antrean') {
             $statusSiapEksekusi = $this->statusPengajuanSiapEksekusi($isKasiAset);
-            // Sudah disetujui pimpinan / siap ditugaskan (termasuk item diteruskan_kasi bila diakses langsung Kasi Aset)
             $query->where(function ($q) use ($statusSiapEksekusi) {
                 $q->where('status_perbaikan', 'disetujui')
                     ->orWhere(function ($q2) use ($statusSiapEksekusi) {
@@ -348,7 +323,6 @@ class PerbaikanController extends Controller
             ]);
         }
 
-        // Filter pencarian
         if ($request->filled('q')) {
             $keyword = '%' . $request->q . '%';
             $query->where(function ($q) use ($keyword) {
@@ -420,7 +394,6 @@ class PerbaikanController extends Controller
                 ];
             });
 
-        // Daftar teknisi fakultas aktif
         $daftarTeknisi = User::query()
             ->whereHas('semuaPeran', fn ($q) => $q->where('nama_peran', PeranNama::TEKNISI))
             ->where('is_aktif', true)
@@ -460,9 +433,6 @@ class PerbaikanController extends Controller
         ]);
     }
 
-    /**
-     * Operator / Kasi Aset menugaskan teknisi internal fakultas untuk item perbaikan.
-     */
     public function tugaskanTeknisi(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
         $itemPerbaikan->loadMissing('pengajuan');
@@ -531,7 +501,6 @@ class PerbaikanController extends Controller
                 'waktu' => now(),
             ]);
 
-            // Perbarui status aset menjadi dalam_perbaikan
             $itemPerbaikan->aset()->update(['status_aset' => 'dalam_perbaikan']);
 
             ActivityLogger::record(
@@ -546,9 +515,6 @@ class PerbaikanController extends Controller
         return redirect()->route('perbaikan.index')->with('status', 'Penugasan teknisi perbaikan berhasil disimpan.');
     }
 
-    /**
-     * Operator mencatat penyelesaian perbaikan yang ditangani oleh Vendor Eksternal.
-     */
     public function selesaikanVendor(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
         if (! $itemPerbaikan->perlu_vendor || $itemPerbaikan->status_perbaikan !== 'dalam_perbaikan') {
@@ -626,9 +592,6 @@ class PerbaikanController extends Controller
         return redirect()->route('perbaikan.index', ['tab' => 'selesai'])->with('status', 'Penyelesaian perbaikan oleh vendor berhasil dicatat.');
     }
 
-    /**
-     * Hasilkan nomor pengajuan unik dengan format PRB-YYYY-XXXX.
-     */
     private function generateNomorPengajuan(): string
     {
         $tahun = now()->format('Y');
@@ -655,11 +618,6 @@ class PerbaikanController extends Controller
         return $nomorPengajuan;
     }
 
-    /**
-     * Daftar status pengajuan yang dapat langsung ditugaskan pada modul Perbaikan.
-     *
-     * @return list<string>
-     */
     private function statusPengajuanSiapEksekusi(bool $isKasiAset = false): array
     {
         return $isKasiAset
@@ -667,9 +625,6 @@ class PerbaikanController extends Controller
             : self::STATUS_PENGAJUAN_SIAP_EKSEKUSI;
     }
 
-    /**
-     * Tentukan apakah item perbaikan sudah memenuhi syarat untuk ditugaskan.
-     */
     private function itemBisaDitugaskan(ItemPerbaikan $item, bool $isKasiAset = false): bool
     {
         return $item->status_perbaikan === 'disetujui'

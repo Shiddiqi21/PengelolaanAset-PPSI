@@ -148,7 +148,6 @@ class StorePenerimaanRequest extends FormRequest
                         }
 
                         if ($jumlahDiterima === 0 && $hasil === 'sesuai') {
-                            // Item tidak dikirim pada nota/vendor ini (multi-vendor / bertahap)
                             continue;
                         }
 
@@ -156,7 +155,6 @@ class StorePenerimaanRequest extends FormRequest
                             $validator->errors()->add("items.{$index}.catatan_kekurangan", 'Catatan kekurangan/ketidaksesuaian wajib diisi untuk hasil verifikasi kurang atau tidak sesuai.');
                         }
 
-                        // Validasi wajib bukti foto barang per item pada submit akhir
                         $adaFotoUpload = $this->hasFile("items.{$index}.foto_barang");
                         $adaFotoTersimpan = ! empty($itemPengadaan->foto_barang_path)
                             || ItemPenerimaan::query()

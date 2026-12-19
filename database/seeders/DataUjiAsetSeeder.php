@@ -10,7 +10,6 @@ class DataUjiAsetSeeder extends Seeder
 {
     public function run(): void
     {
-        // Cari akun penanggung jawab aset.
         $pegawai = DB::table('pengguna')
             ->where('username', 'pegawai')
             ->first();
@@ -21,7 +20,6 @@ class DataUjiAsetSeeder extends Seeder
             );
         }
 
-        // Daftar aset uji.
         $dataAset = [
             [
                 'kode_aset' => 'UJI-ASET-001',
@@ -107,7 +105,6 @@ class DataUjiAsetSeeder extends Seeder
                     );
                 }
 
-                // Cari aset berdasarkan kode. Jangan timpa data yang sudah ada.
                 $aset = DB::table('aset')
                     ->where('kode_aset', $data['kode_aset'])
                     ->first();
@@ -131,7 +128,6 @@ class DataUjiAsetSeeder extends Seeder
                     $idAset = $aset->id_aset;
                 }
 
-                // Buat penempatan hanya jika belum ada penempatan aktif.
                 $sudahDitempatkan = DB::table('penempatan_aset')
                     ->where('id_aset', $idAset)
                     ->whereNull('tanggal_selesai')

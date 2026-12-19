@@ -87,7 +87,6 @@ export default function ScanAset({
             `}</style>
 
             <div id="area-cetak-kartu-riwayat" className="space-y-6">
-                {/* Kop Cetak Resmi (Hanya muncul saat Dicetak / PDF) */}
                 <div className="hidden print:block border-b-2 border-ink-900 pb-3 mb-4">
                     <div className="flex items-center justify-between">
                         <div>
@@ -105,7 +104,6 @@ export default function ScanAset({
                     </div>
                 </div>
 
-                {/* Header Kartu Hasil Pindai QR */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center print:hidden">
                 <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -162,7 +160,6 @@ export default function ScanAset({
                 </div>
             </div>
 
-            {/* Banner Highlight Status Perbaikan & Kondisi Saat Ini */}
             {perbaikanAktif ? (
                 <div className="rounded-xl border border-warn-600/30 bg-warn-50 p-4 sm:p-5">
                     <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
@@ -218,9 +215,7 @@ export default function ScanAset({
                 </div>
             )}
 
-            {/* Kartu Identitas Lengkap & Lokasi Penempatan */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 print:grid-cols-3">
-                {/* Kolom Kiri (2/3): 1. Identitas & Kondisi Aset */}
                 <Card className="kartu-cetak-utuh p-6 lg:col-span-2 print:col-span-2">
                     <div className="flex flex-col justify-between gap-4 border-b border-line pb-4 sm:flex-row sm:items-center">
                         <div>
@@ -273,7 +268,6 @@ export default function ScanAset({
                     </dl>
                 </Card>
 
-                {/* Kolom Kanan (1/3): 2. Lokasi & Penanggung Jawab Saat Ini */}
                 <Card className="kartu-cetak-utuh flex flex-col justify-between p-6">
                     <div>
                         <h2 className="border-b border-line pb-3 text-base font-bold text-ink-900">
@@ -306,7 +300,6 @@ export default function ScanAset({
                 </Card>
             </div>
 
-            {/* Navigasi Filter Tab Riwayat */}
             <div className="flex flex-wrap gap-2 border-b border-line pb-3 print:hidden">
                 {daftarTab.map((t) => {
                     const aktif = tabAktif === t.id;
@@ -327,7 +320,6 @@ export default function ScanAset({
                 })}
             </div>
 
-            {/* 3. TABEL RIWAYAT PERBAIKAN & PEMELIHARAAN ASET */}
             {(tabAktif === 'semua' || tabAktif === 'perbaikan') && (
                 <Card className="kartu-cetak-utuh p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3.5">
@@ -401,7 +393,6 @@ export default function ScanAset({
                 </Card>
             )}
 
-            {/* 2. TABEL RIWAYAT PEMELIHARAAN BERKALA */}
             {(tabAktif === 'semua' || tabAktif === 'pemeliharaan') && (
                 <Card className="kartu-cetak-utuh p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3.5">
@@ -460,7 +451,6 @@ export default function ScanAset({
                 </Card>
             )}
 
-            {/* 4. TABEL RIWAYAT PENEMPATAN & MUTASI RUANGAN */}
             {(tabAktif === 'semua' || tabAktif === 'penempatan') && (
                 <Card className="kartu-cetak-utuh p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3.5">
@@ -524,7 +514,6 @@ export default function ScanAset({
                 </Card>
             )}
 
-            {/* 4. RIWAYAT USULAN / EKSEKUSI PENGHAPUSAN (BILA ADA) */}
             {riwayatPenghapusan.length > 0 && (
                 <Card className="p-6">
                     <div className="flex items-center justify-between border-b border-line pb-3.5">

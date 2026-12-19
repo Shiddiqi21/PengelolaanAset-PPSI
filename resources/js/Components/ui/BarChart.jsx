@@ -1,8 +1,3 @@
-/**
- * Diagram batang berpasangan sederhana (tanpa pustaka grafik).
- * data: [{ label, a, b }]. Batang terakhir pada seri A disorot sebagai periode terkini.
- * Contoh: <BarChart data={[{ label: 'Mei', a: 78, b: 20 }]} namaA="Perolehan aset" namaB="Penyusutan" satuan="Dalam juta rupiah" />
- */
 export default function BarChart({ data = [], namaA, namaB, satuan }) {
     const maks = Math.max(1, ...data.flatMap((d) => [d.a, d.b]));
 

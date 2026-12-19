@@ -35,7 +35,6 @@ export default function NotifikasiBell() {
 
     const containerRef = useRef(null);
 
-    // Sinkronkan state terbaca saat berganti akun
     useEffect(() => {
         if (typeof window === 'undefined') return;
         try {
@@ -47,7 +46,6 @@ export default function NotifikasiBell() {
         }
     }, [storageKey]);
 
-    // Tutup popover saat klik di luar atau tekan Escape
     useEffect(() => {
         if (!terbuka) return;
 
@@ -69,14 +67,12 @@ export default function NotifikasiBell() {
     }, [terbuka]);
 
     const simpanTerbaca = (daftarBaru) => {
-        // Batasi agar localStorage tetap ringkas (maksimal 100 ID terakhir)
         const ringkas = Array.from(new Set(daftarBaru)).slice(-100);
         setSudahDibaca(ringkas);
         if (typeof window !== 'undefined') {
             try {
                 window.localStorage.setItem(storageKey, JSON.stringify(ringkas));
             } catch {
-                // Abaikan jika storage penuh
             }
         }
     };

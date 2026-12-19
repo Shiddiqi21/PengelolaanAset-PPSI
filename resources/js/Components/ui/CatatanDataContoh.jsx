@@ -1,7 +1,3 @@
-/**
- * Catatan kecil di dasar halaman yang masih memakai data contoh.
- * Hapus dari halaman begitu datanya diganti data sungguhan.
- */
 export default function CatatanDataContoh() {
     return (
         <p className="mt-8 text-xs text-ink-500">

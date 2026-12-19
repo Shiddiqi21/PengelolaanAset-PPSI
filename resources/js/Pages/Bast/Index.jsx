@@ -427,19 +427,16 @@ export default function BastIndex({
         selaku: 'Penanggung Jawab Barang Milik UNAND pada Unit Kerja Fakultas Teknologi Informasi',
     };
 
-    // Filter state
     const [q, setQ] = useState(filters.q || '');
     const [filterJenis, setFilterJenis] = useState(filters.jenis || 'semua');
     const [filterTahun, setFilterTahun] = useState(filters.tahun || 'semua');
     const [filterStatus, setFilterStatus] = useState(filters.status || 'semua');
     const isFirstRender = useRef(true);
 
-    // BAST Terpilih untuk Pratinjau Dokumen
     const [bastTerpilih, setBastTerpilih] = useState(
         daftarBast?.data && daftarBast.data.length > 0 ? daftarBast.data[0] : null
     );
 
-    // Modal Buat / Edit BAST (Multi-Step Wizard: 1 = Jenis & Sumber, 2 = Dokumen & Para Pihak, 3 = Rincian Barang)
     const [modalBuatBuka, setModalBuatBuka] = useState(false);
     const [bastDiedit, setBastDiedit] = useState(null);
     const [jenisPilihan, setJenisPilihan] = useState('penerimaan');
@@ -448,7 +445,6 @@ export default function BastIndex({
     const [validasiLangkahError, setValidasiLangkahError] = useState('');
     const sudahAutoBukaDariUrl = useRef(false);
 
-    // Modal Konfirmasi Hapus Draf BAST
     const [bastUntukHapus, setBastUntukHapus] = useState(null);
     const [sedangMenghapus, setSedangMenghapus] = useState(false);
 
@@ -633,7 +629,6 @@ export default function BastIndex({
         items: [],
     });
 
-    // Modal Arsipkan / Unggah BAST Bertanda Tangan
     const [modalArsipBuka, setModalArsipBuka] = useState(false);
     const [bastUntukArsip, setBastUntukArsip] = useState(null);
 
@@ -642,7 +637,6 @@ export default function BastIndex({
         catatan_arsip: '',
     });
 
-    // Sync BAST terpilih jika data berubah
     useEffect(() => {
         if (daftarBast?.data && daftarBast.data.length > 0) {
             if (!bastTerpilih || !daftarBast.data.some((b) => b.id_bast === bastTerpilih.id_bast)) {
@@ -656,7 +650,6 @@ export default function BastIndex({
         }
     }, [daftarBast]);
 
-    // Live search & filters debounced
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
@@ -683,7 +676,6 @@ export default function BastIndex({
         return () => clearTimeout(timer);
     }, [q, filterJenis, filterTahun, filterStatus]);
 
-    // Auto-buka wizard BAST jika baru dialihkan dari halaman Penerimaan Barang (?buat=penerimaan|hibah&id_penerimaan=X)
     useEffect(() => {
         if (sudahAutoBukaDariUrl.current) return;
 
@@ -763,7 +755,6 @@ export default function BastIndex({
         setModalBuatBuka(true);
     }, [transaksiSiapBast]);
 
-    // Buka Modal Buat BAST
     const handleBukaModalBuat = (jenisAwal = 'penerimaan') => {
         const preset = presetBerdasarkanJenis(jenisAwal);
         setBastDiedit(null);
@@ -788,7 +779,6 @@ export default function BastIndex({
         setModalBuatBuka(true);
     };
 
-    // Buka Modal Edit Draf BAST
     const handleBukaModalEdit = (bast) => {
         const jenis = bast.jenis_bast || 'manual';
         const tanggalIso = bast.tanggal_bast ? String(bast.tanggal_bast).slice(0, 10) : new Date().toISOString().slice(0, 10);
@@ -843,7 +833,6 @@ export default function BastIndex({
         setModalBuatBuka(true);
     };
 
-    // Konfirmasi Hapus Draf BAST
     const handleKonfirmasiHapus = () => {
         if (!bastUntukHapus) return;
         router.delete(route('bast.destroy', bastUntukHapus.id_bast), {
@@ -856,7 +845,6 @@ export default function BastIndex({
         });
     };
 
-    // Saat Jenis BAST berubah di modal buat
     const handleGantiJenisBuat = (jenis) => {
         const preset = presetBerdasarkanJenis(jenis);
         setJenisPilihan(jenis);
@@ -872,7 +860,6 @@ export default function BastIndex({
         });
     };
 
-    // Saat Transaksi Referensi dipilih
     const handlePilihTransaksi = (idRef) => {
         setTransaksiPilihanId(idRef);
         const list = transaksiSiapBast[jenisPilihan] || [];
@@ -910,7 +897,6 @@ export default function BastIndex({
         }
     };
 
-    // Isi cepat Pihak 1 atau Pihak 2 dengan preset pejabat (Wadek II / Dekan / Pegawai / Kosong)
     const isiPihakDariObjek = (target, obj) => {
         if (target === 1) {
             formBuat.setData({
@@ -933,7 +919,6 @@ export default function BastIndex({
         }
     };
 
-    // Tukar Pihak Pertama ⇄ Pihak Kedua (1 klik membalik arah penyerah ↔ penerima!)
     const tukarParaPihak = () => {
         formBuat.setData({
             ...formBuat.data,
@@ -986,7 +971,6 @@ export default function BastIndex({
         formBuat.setData('items', baru);
     };
 
-    // Submit pembuatan atau pembaruan Draf BAST
     const handleSubmitBuat = (e) => {
         e.preventDefault();
         if (langkahBast < 3) {
@@ -1122,7 +1106,6 @@ export default function BastIndex({
         }
     };
 
-    // Buka Modal Unggah Arsip Bertanda Tangan
     const handleBukaModalArsip = (bast) => {
         setBastUntukArsip(bast);
         formArsip.setData({
@@ -1133,7 +1116,6 @@ export default function BastIndex({
         setModalArsipBuka(true);
     };
 
-    // Submit Arsip Bertanda Tangan
     const handleSubmitArsip = (e) => {
         e.preventDefault();
         if (!bastUntukArsip) return;
@@ -1148,7 +1130,6 @@ export default function BastIndex({
         });
     };
 
-    // Kolom Tabel BAST
     const kolomTabel = [
         {
             judul: 'Nomor BAST',
@@ -1324,7 +1305,6 @@ export default function BastIndex({
                     </div>
                 </div>
 
-                {/* Pilih cepat dari akun pegawai/kadep sistem */}
                 <div>
                     <label className="text-[10px] text-ink-500 block mb-0.5">
                         Ambil Cepat dari Akun Sistem (opsional — atau ketik manual di bawah)
@@ -1448,7 +1428,6 @@ export default function BastIndex({
                 </div>
             )}
 
-            {/* StatGrid KPI */}
             <div className="mb-6">
                 <StatGrid kolom={4}>
                     <StatCard
@@ -1478,7 +1457,6 @@ export default function BastIndex({
                 </StatGrid>
             </div>
 
-            {/* KARTU ATAS — Daftar Arsip Berita Acara */}
             <div className="mb-8 space-y-4">
                 <Card>
                     <IsiKartu>
@@ -1574,7 +1552,6 @@ export default function BastIndex({
                 </Card>
             </div>
 
-            {/* KARTU BAWAH — Pratinjau Dokumen Resmi BAST */}
             <div className="space-y-4">
                 <div>
                     <h3 className="text-base font-bold text-ink-900">
@@ -1674,12 +1651,10 @@ export default function BastIndex({
                                 );
                             })()
                         ) : (
-                            /* Lembar Surat Resmi (Mode Draf) */
                             <div
                                 style={{ fontFamily: "'Times New Roman', Times, serif" }}
                                 className="bg-white p-8 md:p-10 text-black leading-snug text-[14px] space-y-3.5 max-w-4xl mx-auto shadow-inner my-4 rounded border border-line"
                             >
-                            {/* KOP SURAT RESMI UNIVERSITAS ANDALAS / FTI (Garis tebal 2.5pt di atas, garis tipis 0.75pt di bawah) */}
                             <div className="border-b border-black pb-0">
                                 <div className="border-b-[3px] border-black pb-2 mb-[2px] flex items-center gap-4">
                                     <div className="w-[74px] shrink-0 flex items-center justify-start">
@@ -1710,7 +1685,6 @@ export default function BastIndex({
                                 </div>
                             </div>
 
-                            {/* JUDUL & NOMOR */}
                             <div className="text-center space-y-0.5 pt-1">
                                 <h3 className="text-[15px] font-bold uppercase">
                                     {(bastTerpilih.judul_bast || 'BERITA ACARA SERAH TERIMA (BAST)').replace(/\s*[—–]\s*/g, ' DAN ')}
@@ -1720,12 +1694,10 @@ export default function BastIndex({
                                 </p>
                             </div>
 
-                            {/* NARASI TANGGAL */}
                             <p className="text-justify leading-normal">
                                 Pada hari ini <strong>{formatTanggalDokumen(bastTerpilih.tanggal_bast)}</strong>, kami yang bertanda tangan di bawah ini:
                             </p>
 
-                            {/* PIHAK PERTAMA */}
                             <div className="space-y-0.5">
                                 <div className="grid grid-cols-12 gap-1">
                                     <span className="col-span-3">Nama</span>
@@ -1759,7 +1731,6 @@ export default function BastIndex({
                                 </p>
                             </div>
 
-                            {/* PIHAK KEDUA */}
                             <div className="space-y-0.5">
                                 <div className="grid grid-cols-12 gap-1">
                                     <span className="col-span-3">Nama</span>
@@ -1793,7 +1764,6 @@ export default function BastIndex({
                                 </p>
                             </div>
 
-                            {/* DASAR HUKUM & KESEPAKATAN */}
                             <p className="text-justify leading-normal">
                                 {bastTerpilih.dasar_hukum || DASAR_HUKUM_DEFAULT}
                             </p>
@@ -1807,7 +1777,6 @@ export default function BastIndex({
                                 1. <strong>PIHAK PERTAMA</strong> menyerahkan Barang Milik UNAND kepada <strong>PIHAK KEDUA</strong> berupa:
                             </p>
 
-                            {/* TABEL RINCIAN BARANG */}
                             <div className="overflow-x-auto">
                                 <table className="w-full table-fixed border-collapse border border-black text-[12.5px]">
                                     <thead>
@@ -1881,7 +1850,6 @@ export default function BastIndex({
                                 Demikian Berita Acara Serah Terima Barang Milik UNAND ini dibuat dan ditandatangani untuk dipergunakan sebagaimana mestinya.
                             </p>
 
-                            {/* BLOK TANDA TANGAN */}
                             <div className="grid grid-cols-2 gap-8 text-center pt-4">
                                 <div>
                                     <p className="font-bold">PIHAK PERTAMA</p>
@@ -1935,7 +1903,6 @@ export default function BastIndex({
                 )}
             </div>
 
-            {/* MODAL 1: + BUAT / EDIT BAST FLEKSIBEL */}
             <Modal
                 show={modalBuatBuka}
                 onClose={() => {
@@ -1964,7 +1931,6 @@ export default function BastIndex({
                         </button>
                     </div>
 
-                    {/* Stepper 3 Tahap */}
                     <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-line bg-surface/50 p-2">
                         {[
                             { nomor: 1, judul: 'Jenis & Sumber', sub: 'Pilih skenario & transaksi' },
@@ -2013,7 +1979,6 @@ export default function BastIndex({
                     )}
 
                     <div className="mt-4 space-y-5 max-h-[62vh] overflow-y-auto pr-1 text-xs">
-                        {/* TAHAP 1: PILIH JENIS & SUMBER TRANSAKSI BAST */}
                         {langkahBast === 1 && (
                             <div className="space-y-5">
                                 <div>
@@ -2115,7 +2080,6 @@ export default function BastIndex({
                             </div>
                         )}
 
-                        {/* TAHAP 2: IDENTITAS DOKUMEN, PARA PIHAK, & DASAR HUKUM */}
                         {langkahBast === 2 && (
                             <div className="space-y-4">
                                 {transaksiPilihanId && (
@@ -2124,7 +2088,6 @@ export default function BastIndex({
                                     </Alert>
                                 )}
 
-                                {/* Format Template, Nomor, Judul, Tanggal */}
                                 <div className="rounded-lg border border-line bg-surface/30 p-4 space-y-3">
                                     <h4 className="font-bold text-ink-800 uppercase tracking-wide text-[11px]">
                                         Format Dokumen, Nomor Surat, &amp; Tanggal
@@ -2177,7 +2140,6 @@ export default function BastIndex({
                                     </div>
                                 </div>
 
-                                {/* Para Pihak Fleksibel + Tombol Tukar Pihak ⇄ */}
                                 <div className="rounded-lg border border-line bg-surface/30 p-4 space-y-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <h4 className="font-bold text-ink-800 uppercase tracking-wide text-[11px]">
@@ -2197,7 +2159,6 @@ export default function BastIndex({
                                         {renderBlokPihakForm(2)}
                                     </div>
 
-                                    {/* Opsi Mengetahui Opsional */}
                                     <div className="pt-2 border-t border-line space-y-2">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-ink-700">
@@ -2352,7 +2313,6 @@ export default function BastIndex({
                                     </div>
                                 </div>
 
-                                {/* Dasar Hukum, Keterangan, & Ketentuan (Collapsible agar ringkas) */}
                                 <details className="rounded-lg border border-line bg-surface/30 p-4">
                                     <summary className="cursor-pointer font-bold text-ink-800 uppercase tracking-wide text-[11px] select-none">
                                         Dasar Hukum, Keterangan, &amp; Ketentuan Tambahan (Opsional — klik untuk ubah)
@@ -2392,7 +2352,6 @@ export default function BastIndex({
                             </div>
                         )}
 
-                        {/* TAHAP 3: RINCIAN BARANG / BM UNAND & SIMPAN */}
                         {langkahBast === 3 && (
                             <div className="space-y-4">
                                 <div className="rounded-lg border border-line bg-surface/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
@@ -2658,7 +2617,6 @@ export default function BastIndex({
                 </form>
             </Modal>
 
-            {/* MODAL 2: UNGGAH ARSIP SCAN BAST BERTANDA TANGAN */}
             <Modal show={modalArsipBuka} onClose={() => setModalArsipBuka(false)} maxWidth="lg">
                 {bastUntukArsip && (
                     <form onSubmit={handleSubmitArsip} className="p-6">
@@ -2722,7 +2680,6 @@ export default function BastIndex({
                     </form>
                 )}
             </Modal>
-            {/* MODAL 3: KONFIRMASI HAPUS DRAF BAST */}
             <Modal
                 show={Boolean(bastUntukHapus)}
                 onClose={() => !sedangMenghapus && setBastUntukHapus(null)}

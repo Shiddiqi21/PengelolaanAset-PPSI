@@ -21,25 +21,16 @@ class LaporanController extends Controller
     private const AKSI_TUTUP_PERIODE = 'tutup_periode';
 
     private const TABEL_REKONSILIASI = 'laporan_rekonsiliasi';
-    /**
-     * Tampilkan halaman Laporan dan Rekonsiliasi Aset untuk Operator (/laporan).
-     */
     public function index(Request $request): Response
     {
         return $this->renderLaporan($request, 'operator');
     }
 
-    /**
-     * Tampilkan halaman Laporan Aset untuk Pimpinan (/pimpinan/laporan).
-     */
     public function pimpinan(Request $request): Response
     {
         return $this->renderLaporan($request, 'pimpinan');
     }
 
-    /**
-     * Tampilkan halaman Pratinjau Laporan Aset untuk Pimpinan (/pimpinan/laporan/pratinjau).
-     */
     public function pratinjau(Request $request): Response
     {
         $payload = $this->susunDataLaporan($request, 'pimpinan');
@@ -47,17 +38,11 @@ class LaporanController extends Controller
         return Inertia::render('Laporan/Pratinjau', $payload);
     }
 
-    /**
-     * Tampilkan halaman Laporan Aset untuk Kepala Kantor (/kepala-kantor/laporan).
-     */
     public function kepalaKantor(Request $request): Response
     {
         return $this->renderLaporan($request, 'kepala-kantor');
     }
 
-    /**
-     * Tampilkan halaman Pratinjau Laporan Aset untuk Kepala Kantor (/kepala-kantor/laporan/pratinjau).
-     */
     public function pratinjauKepalaKantor(Request $request): Response
     {
         $payload = $this->susunDataLaporan($request, 'kepala-kantor');
@@ -65,12 +50,8 @@ class LaporanController extends Controller
         return Inertia::render('Laporan/Pratinjau', $payload);
     }
 
-    /**
-     * Tutup periode rekonsiliasi aktif apabila seluruh selisih data telah diselesaikan.
-     */
     public function tutupPeriode(Request $request): RedirectResponse
     {
-        // Selalu evaluasi terhadap keseluruhan data (Fisik & BAST) agar tidak bisa dibypass lewat filter parsial
         $sumberPembanding = 'Semua Data (Fisik & Dokumen BAST)';
         $request->query->set('sumber', $sumberPembanding);
         $request->query->remove('periode');
@@ -124,11 +105,6 @@ class LaporanController extends Controller
         return Inertia::render('Laporan/Index', $data);
     }
 
-    /**
-     * Susun seluruh data laporan dan rekonsiliasi secara otomatis dari database.
-     *
-     * @return array<string, mixed>
-     */
     private function susunDataLaporan(Request $request, string $peranKonteks): array
     {
         $riwayatCollection = $this->ambilRiwayatTutupPeriode();
@@ -139,7 +115,6 @@ class LaporanController extends Controller
             ? $riwayatCollection->firstWhere('nama_periode', $periodeDiminta)
             : null;
 
-        // Pengguna hanya bisa melihat Periode Aktif atau arsip periode yang sudah ditutup (tidak bisa lompat ke bulan depan)
         $modeArsipPeriode = $arsipDipilih !== null;
         $periode = $modeArsipPeriode ? $arsipDipilih['nama_periode'] : $periodeAktifInfo['nama'];
         $sumberPembanding = (string) $request->query(
@@ -227,7 +202,6 @@ class LaporanController extends Controller
             $temuanAsetIni = [];
             $isAsetTerminal = in_array($aset->status_aset, ['dihapus', 'dilelang'], true);
 
-            // 1. Cek kelengkapan Nomor Seri fisik (lewati aset yang sudah dihapus/dilelang)
             if (! $isAsetTerminal && empty(trim((string) $aset->nomor_seri))) {
                 $temuanAsetIni[] = [
                     'id' => $nomorUrutSelisih++,
@@ -247,7 +221,6 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 2. Cek kelengkapan Penempatan Ruangan & Penanggung Jawab aktif (lewati aset yang sudah dihapus/dilelang)
             if (! $isAsetTerminal && (! $penempatan || ! $penempatan->id_ruangan || ! $penempatan->id_pengguna_pj)) {
                 $temuanAsetIni[] = [
                     'id' => $nomorUrutSelisih++,
@@ -269,7 +242,6 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 3. Cek keberadaan Dokumen BAST pada tabel dokumen atau BeritaAcaraItem berstatus selesai
             $punyaBast = $isAsetTerminal
                 || $aset->dokumen->contains(fn ($d) => $d->jenis_dokumen === 'bast')
                 || $asetIdsBastSelesai->has((int) $aset->id_aset);
@@ -295,7 +267,6 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 4. Cek sinkronisasi laporan perbaikan aktif (yang sudah masuk ranah teknisi, bukan draft/menunggu persetujuan) vs status Master Aset
             $perbaikanAktif = $aset->perbaikan
                 ->filter(fn ($p) => in_array($p->status_perbaikan, StatusPekerjaanTeknisi::STATUS_PERBAIKAN_TEKNISI_AKTIF, true)
                     && in_array($p->pengajuan?->status, AsetGuard::STATUS_PENGAJUAN_AKTIF, true))
@@ -342,7 +313,6 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 5. Cek aset kondisi Rusak Berat yang masih berstatus Aktif
             if ($aset->kondisi === 'rusak_berat' && $aset->status_aset === 'aktif') {
                 $temuanAsetIni[] = [
                     'id' => $nomorUrutSelisih++,
@@ -364,7 +334,6 @@ class LaporanController extends Controller
                 ];
             }
 
-            // 6. Cek mutasi yang sedang berjalan (mencakup seluruh status berjenjang aktif)
             $mutasiAktif = $aset->mutasi
                 ->filter(fn ($m) => in_array($m->pengajuan?->status, AsetGuard::STATUS_PENGAJUAN_AKTIF, true))
                 ->first();
@@ -390,7 +359,6 @@ class LaporanController extends Controller
                 ];
             }
 
-            // Filter berdasarkan sumber pembanding bila dipilih spesifik
             if ($sumberPembanding === 'Data Fisik, Kondisi & Lokasi Aset') {
                 $temuanAsetIni = array_values(array_filter($temuanAsetIni, fn ($t) => $t['kategori_sumber'] === 'sensus'));
             } elseif ($sumberPembanding === 'Kelengkapan Dokumen BAST & Mutasi') {
@@ -434,7 +402,6 @@ class LaporanController extends Controller
             ];
         }
 
-        // Hitung KPI 100% otomatis dari hasil pemeriksaan database aktual
         $jumlahAsetBermasalah = count($idAsetBermasalah);
         $jumlahAsetCocok = max(0, $totalAsetCount - $jumlahAsetBermasalah);
         $jumlahTemuanSelisih = count($daftarSelisih);
@@ -534,11 +501,6 @@ class LaporanController extends Controller
         ];
     }
 
-    /**
-     * Ambil riwayat penutupan periode rekonsiliasi dari tabel log_aktivitas yang sudah ada (tanpa tabel baru).
-     *
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
-     */
     private function ambilRiwayatTutupPeriode(): \Illuminate\Support\Collection
     {
         return LogAktivitas::query()
@@ -580,12 +542,6 @@ class LaporanController extends Controller
             ->values();
     }
 
-    /**
-     * Tentukan periode rekonsiliasi aktif secara berurutan per bulan.
-     * Jika sudah ada periode ditutup, periode aktif otomatis maju 1 bulan setelahnya.
-     *
-     * @return array{tahun: int, bulan: int, nama: string}
-     */
     private function hitungPeriodeAktif(?\Illuminate\Support\Collection $riwayat = null): array
     {
         $riwayat = $riwayat ?? $this->ambilRiwayatTutupPeriode();
@@ -622,9 +578,6 @@ class LaporanController extends Controller
         return $tanggal->day.' '.$this->namaBulanIndo((int) $tanggal->month).' '.$tanggal->year;
     }
 
-    /**
-     * Format nominal rupiah secara ringkas (Miliar / Juta / Rupiah) sesuai ruang kartu KPI.
-     */
     private function formatRingkasRupiah(float $nominal): string
     {
         if ($nominal >= 1_000_000_000) {

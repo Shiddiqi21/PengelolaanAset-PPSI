@@ -67,7 +67,6 @@ export default function Index({
         ? daftarPemeliharaan.data.find((d) => d.id_pemeliharaan === targetItem.id_pemeliharaan) ?? targetItem
         : null;
 
-    // Form tambah jadwal
     const formTambah = useForm({
         id_aset: daftarAset[0]?.id_aset ? String(daftarAset[0].id_aset) : '',
         jenis_pemeliharaan: '',
@@ -77,7 +76,6 @@ export default function Index({
         biaya: '',
     });
 
-    // Form edit jadwal pemeliharaan
     const formUpdate = useForm({
         id_aset: '',
         jenis_pemeliharaan: '',
@@ -263,7 +261,6 @@ export default function Index({
             </PageHeader>
 
             <div className="space-y-4">
-                {/* Tab Navigasi */}
                 <TabNav
                     tab={[
                         {
@@ -294,7 +291,6 @@ export default function Index({
                     ]}
                 />
 
-                {/* Pencarian */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="w-full sm:max-w-xs">
                         <SearchInput
@@ -305,7 +301,6 @@ export default function Index({
                     </div>
                 </div>
 
-                {/* Tabel Pemeliharaan */}
                 <Card>
                     <DataTable
                         kolom={kolom}
@@ -331,7 +326,6 @@ export default function Index({
                 </Card>
             </div>
 
-            {/* Modal Tambah Jadwal Pemeliharaan */}
             <Modal show={modalTambahBuka} onClose={() => setModalTambahBuka(false)} maxWidth="2xl">
                 <div className="p-6">
                     <div className="border-b border-line pb-4">
@@ -439,7 +433,6 @@ export default function Index({
                 </div>
             </Modal>
 
-            {/* Modal Edit / Detail / Tindak Lanjut Jadwal Pemeliharaan */}
             <Modal
                 show={modalUpdateBuka}
                 onClose={() => setModalUpdateBuka(false)}

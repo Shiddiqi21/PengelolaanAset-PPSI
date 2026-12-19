@@ -106,7 +106,6 @@
             : null;
     @endphp
 
-    <!-- KOP INSTANSI RESMI DIR FTI UNAND DENGAN LOGO DI SEBELAH KIRI -->
     <div class="header" style="border-bottom: 2px solid #111827; padding-bottom: 8px;">
         <table style="width: 100%; border-collapse: collapse;">
             <tr>
@@ -128,12 +127,10 @@
         </table>
     </div>
 
-    <!-- JUDUL DOKUMEN -->
     <div class="doc-title">
         DAFTAR INVENTARIS RUANGAN (DIR) TAHUN {{ $tahunDir }}
     </div>
 
-    <!-- IDENTITAS RUANGAN (4 BARIS) -->
     <table class="meta-table">
         <tr>
             <td class="meta-label">NAMA RUANGAN</td>
@@ -164,7 +161,6 @@
         $jumlahKosong = max(0, $minBaris - count($rows));
     @endphp
 
-    <!-- TABEL INVENTARIS BARANG (HEADER 2 TINGKAT SESUAI CONTOH RESMI DIR) -->
     <table class="dir-table">
         <thead>
             <tr>
@@ -209,12 +205,10 @@
         </tbody>
     </table>
 
-    <!-- KOTAK PERINGATAN RESMI UAKPB -->
     <div class="warning-box">
         Tidak dibenarkan memindahkan barang-barang yang ada pada daftar ini tanpa sepengetahuan penanggung jawab Unit Akuntansi Kuasa Pengguna Barang (UAKPB) dan penanggung jawab ruangan ini
     </div>
 
-    <!-- BLOK TANDA TANGAN RESMI -->
     <table class="signatures">
         <tr>
             <td>

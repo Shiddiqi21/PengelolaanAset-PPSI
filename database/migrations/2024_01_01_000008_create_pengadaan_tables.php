@@ -41,7 +41,6 @@ return new class extends Migration
             $table->unsignedBigInteger('id_item_pengadaan');
             $table->integer('jumlah_diterima');
             $table->text('spesifikasi_diterima')->nullable();
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('hasil_verifikasi', ['sesuai', 'tidak_sesuai', 'kurang']);
             $table->text('catatan_kekurangan')->nullable();
 

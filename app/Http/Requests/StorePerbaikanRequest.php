@@ -12,9 +12,6 @@ class StorePerbaikanRequest extends FormRequest
         return $this->user() !== null && $this->user()->hasRole('pemohon');
     }
 
-    /**
-     * Persiapkan data sebelum validasi untuk kompatibilitas ke belakang.
-     */
     protected function prepareForValidation(): void
     {
         if (! $this->has('items') && $this->filled('id_aset')) {
@@ -32,9 +29,6 @@ class StorePerbaikanRequest extends FormRequest
         }
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -48,9 +42,6 @@ class StorePerbaikanRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

@@ -16,9 +16,6 @@ use Inertia\Response;
 
 class CetakLabelController extends Controller
 {
-    /**
-     * Tampilkan halaman pilih aset dan pratinjau cetak label sesuai desain Figma.
-     */
     public function index(Request $request): Response
     {
         $filter = $request->validate([
@@ -94,7 +91,6 @@ class CetakLabelController extends Controller
                     $ringkasanPerbaikan = "{$noPrb} ({$lblPrb})";
                 }
 
-                // 3. Susun daftar Riwayat Perbaikan & Pemeliharaan (maks 3 terbaru agar QR tetap tajam & mudah dipindai)
                 $barisPerbaikan = [];
                 foreach ($aset->perbaikan->take(2) as $prb) {
                     $tglPrb = ($prb->tanggal_mulai ?? $prb->pengajuan?->tanggal_pengajuan)?->format('d/m/Y') ?? '-';
@@ -114,7 +110,6 @@ class CetakLabelController extends Controller
                     $barisPerbaikan[] = '- Belum ada riwayat kerusakan / perbaikan';
                 }
 
-                // 4. Susun daftar Riwayat Penempatan & Mutasi Ruangan (maks 3 terbaru)
                 $barisPenempatan = [];
                 foreach ($aset->penempatan->take(3) as $pen) {
                     $namaRuangPen = $pen->ruangan
@@ -214,11 +209,6 @@ class CetakLabelController extends Controller
         ]);
     }
 
-    /**
-     * Halaman hasil pindai (scan) QR Code aset: menampilkan kartu identitas aset,
-     * status perbaikan terkini, riwayat perbaikan, pemeliharaan berkala,
-     * riwayat perpindahan ruangan/mutasi, serta status penghapusan.
-     */
     public function scan(Request $request, string $kodeAset): Response
     {
         $aset = Aset::query()
@@ -261,7 +251,6 @@ class CetakLabelController extends Controller
         $gedungAktifLabel = $ruanganAktif?->gedung?->nama_gedung ?? 'Gedung FTI Universitas Andalas';
         $unitAktifLabel = $ruanganAktif?->unit?->nama_unit ?? 'Fakultas Teknologi Informasi';
 
-        // 1. Riwayat & Status Perbaikan
         $riwayatPerbaikan = $aset->perbaikan->map(function (ItemPerbaikan $prb) {
             $pelaksana = 'Belum ditugaskan';
             $jenisPelaksana = 'Belum ditugaskan';
@@ -298,7 +287,6 @@ class CetakLabelController extends Controller
         $perbaikanAktif = $riwayatPerbaikan->first(fn (array $p) => in_array($p['status_perbaikan'], StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF, true));
         $perbaikanTerakhir = $riwayatPerbaikan->first();
 
-        // 2. Riwayat Pemeliharaan Berkala
         $riwayatPemeliharaan = $aset->pemeliharaan->map(function (PemeliharaanAset $pml) {
             $pelaksanaNama = $pml->pelaksana?->nama_lengkap
                 ?? $pml->vendor?->nama_vendor
@@ -320,7 +308,6 @@ class CetakLabelController extends Controller
             ];
         })->values();
 
-        // 3. Riwayat Penempatan & Perpindahan Lokasi (Mutasi)
         $riwayatPenempatan = $aset->penempatan->map(function (PenempatanAset $p) {
             $ruangan = $p->ruangan;
             $lokasiLabel = $ruangan
@@ -341,7 +328,6 @@ class CetakLabelController extends Controller
             ];
         })->values();
 
-        // 4. Riwayat / Usulan Penghapusan (jika ada)
         $riwayatPenghapusan = $aset->penghapusan->map(function (ItemPenghapusan $hps) {
             $jalurLabel = match ($hps->jalur_penghapusan) {
                 'sharing_internal' => 'Sharing Internal UNAND',
@@ -426,9 +412,6 @@ class CetakLabelController extends Controller
         return StatusPekerjaanTeknisi::metaStatus($status)['nada'];
     }
 
-    /**
-     * Deteksi alamat IPv4 jaringan lokal (Wi-Fi/LAN) laptop agar URL QR dapat dibuka dari HP di jaringan yang sama.
-     */
     private static function deteksiIpLokal(): ?string
     {
         $hostname = @gethostname();

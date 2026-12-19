@@ -46,24 +46,19 @@ export default function PenerimaanIndex({
 }) {
     const { flash } = usePage().props;
 
-    // Filter pencarian tabel
     const [q, setQ] = useState(filters.q || '');
     const [filterHasil, setFilterHasil] = useState(filters.hasil_verifikasi || '');
     const [filterJenis, setFilterJenis] = useState(filters.jenis_penerimaan || '');
     const isFirstRender = useRef(true);
 
-    // Mode tanpa vendor / input pihak pemberi manual
     const [tanpaVendor, setTanpaVendor] = useState(false);
 
-    // Modal detail riwayat
     const [modalDetailBuka, setModalDetailBuka] = useState(false);
     const [detailPenerimaan, setDetailPenerimaan] = useState(null);
 
-    // Alert peringatan formulir
     const [formPeringatan, setFormPeringatan] = useState(null);
     const [konfirmasiSimpanBuka, setKonfirmasiSimpanBuka] = useState(false);
 
-    // State CRUD Vendor Pemasok
     const [vendorEdit, setVendorEdit] = useState(null);
     const [targetHapusVendor, setTargetHapusVendor] = useState(null);
     const [memprosesHapusVendor, setMemprosesHapusVendor] = useState(false);
@@ -131,7 +126,6 @@ export default function PenerimaanIndex({
         catatan_kekurangan: '',
     });
 
-    // Form Inertia
     const form = useForm({
         jenis_penerimaan: 'pengadaan',
         metode_perolehan: '',
@@ -190,7 +184,6 @@ export default function PenerimaanIndex({
         );
     };
 
-    // Debounced search tabel riwayat
     const terapkanFilter = (keyword, hasil, jenisPen) => {
         router.get(
             route('penerimaan.index'),
@@ -220,7 +213,6 @@ export default function PenerimaanIndex({
         return () => clearTimeout(timer);
     }, [q, filterHasil, filterJenis]);
 
-    // Handler memilih pengajuan pengadaan
     const handlePilihPengajuan = (e) => {
         const id = e.target.value;
         const selected = daftarPengajuan.find((p) => String(p.id_pengajuan) === String(id));
@@ -292,7 +284,6 @@ export default function PenerimaanIndex({
         setFormPeringatan(null);
     };
 
-    // Handler ganti vendor pada pengajuan multi-vendor -> otomatis centang item milik vendor tersebut
     const handleGantiVendorPengadaan = (idVendorBaru) => {
         const punyaMappingVendor = form.data.items.some((it) => Boolean(it.id_vendor));
         if (form.data.jenis_penerimaan === 'pengadaan' && punyaMappingVendor && idVendorBaru) {
@@ -317,7 +308,6 @@ export default function PenerimaanIndex({
         form.setData('id_vendor', idVendorBaru);
     };
 
-    // Handler ubah field per item
     const updateItem = (index, field, value) => {
         const nextItems = [...form.data.items];
         nextItems[index] = {
@@ -373,7 +363,6 @@ export default function PenerimaanIndex({
         form.setData('items', nextItems);
     };
 
-    // Handler submit form verifikasi akhir (Kirim ke Kasi Aset)
     const handleSubmit = (e) => {
         e.preventDefault();
         setFormPeringatan(null);
@@ -436,7 +425,6 @@ export default function PenerimaanIndex({
                 return;
             }
 
-            // Cek validasi catatan kekurangan & bukti foto barang wajib pada submit akhir
             for (let i = 0; i < itemAktif.length; i++) {
                 const itm = itemAktif[i];
                 const isKurang = itm.hasil_verifikasi === 'kurang';
@@ -488,7 +476,6 @@ export default function PenerimaanIndex({
         (p) => String(p.id_pengajuan) === String(form.data.id_pengajuan)
     );
 
-    // Kolom tabel riwayat verifikasi
     const kolomRiwayat = [
         {
             kunci: 'nomor_nota',
@@ -655,14 +642,12 @@ export default function PenerimaanIndex({
             </PageHeader>
 
             <div className="space-y-6">
-                {/* Notifikasi Flash Sukses */}
                 {flash?.status && (
                     <Alert nada="sukses" className="border border-brand-200">
                         {flash.status}
                     </Alert>
                 )}
 
-                {/* Ringkasan Statistik KPI */}
                 <StatGrid>
                     <StatCard
                         label="Menunggu penerimaan"
@@ -690,7 +675,6 @@ export default function PenerimaanIndex({
                     />
                 </StatGrid>
 
-                {/* Kartu Form: Pencatatan & Verifikasi Barang Datang */}
                 <Card
                     judul="Pencatatan & verifikasi barang datang"
                 >
@@ -702,7 +686,6 @@ export default function PenerimaanIndex({
                                 </Alert>
                             )}
 
-                            {/* Pilihan Jenis Penerimaan: Pengadaan vs Hibah Langsung */}
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <button
                                     type="button"
@@ -733,7 +716,6 @@ export default function PenerimaanIndex({
                                 </button>
                             </div>
 
-                            {/* Input Wajib Metode Perolehan Barang */}
                             <Field
                                 label="Metode perolehan barang *"
                                 htmlFor="metode_perolehan"
@@ -750,7 +732,6 @@ export default function PenerimaanIndex({
                                 />
                             </Field>
 
-                            {/* Pilihan Pengajuan (Hanya untuk mode Pengadaan) */}
                             {form.data.jenis_penerimaan === 'pengadaan' && (
                                 <Field
                                     label="Pengajuan pengadaan disetujui"
@@ -773,7 +754,6 @@ export default function PenerimaanIndex({
                                 </Field>
                             )}
 
-                            {/* Ringkasan Pengajuan Terpilih */}
                             {pengajuanTerpilih && (
                                 <div className="rounded-lg border border-line bg-surface p-4 text-sm">
                                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -803,7 +783,6 @@ export default function PenerimaanIndex({
                                 </div>
                             )}
 
-                            {/* Tabel Pemeriksaan Item Barang Hibah (Tanpa Pengajuan) */}
                             {form.data.jenis_penerimaan === 'hibah' && (
                                 <div className="space-y-3 rounded-lg border border-brand-200 bg-brand-50/20 p-4">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -914,7 +893,6 @@ export default function PenerimaanIndex({
                                 </div>
                             )}
 
-                            {/* Tabel Pemeriksaan Item Barang Pengadaan */}
                             {form.data.jenis_penerimaan === 'pengadaan' && form.data.items.length > 0 && (
                                 <div className="space-y-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1020,7 +998,6 @@ export default function PenerimaanIndex({
                                                                 </SelectInput>
                                                             </td>
                                                             <td className="px-4 py-3 space-y-2">
-                                                                {/* 4 Indikator Pemeriksaan Fisik */}
                                                                 <div className="grid grid-cols-2 gap-1.5">
                                                                     <div>
                                                                         <label className="block text-[10px] font-medium text-ink-500">Kesesuaian Jumlah</label>
@@ -1107,7 +1084,6 @@ export default function PenerimaanIndex({
                                                                     )}
                                                                 </div>
 
-                                                                {/* Unggah Bukti Foto Barang per Item */}
                                                                 <div className="rounded-md border border-line bg-white p-2">
                                                                     <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-600 mb-1.5">
                                                                         Bukti Foto Barang *
@@ -1168,7 +1144,6 @@ export default function PenerimaanIndex({
                                 </div>
                             )}
 
-                            {/* Sumber Penyerah Barang & Dokumen Serah Terima (Khusus Tab 2: Penerimaan Langsung Barang Hibah) */}
                             {form.data.jenis_penerimaan === 'hibah' && (
                                 <div className="space-y-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1266,7 +1241,6 @@ export default function PenerimaanIndex({
                                 </div>
                             )}
 
-                            {/* Catatan Umum */}
                             <Field
                                 label="Catatan umum penerimaan (opsional)"
                                 htmlFor="catatan"
@@ -1282,7 +1256,6 @@ export default function PenerimaanIndex({
                                 />
                             </Field>
 
-                            {/* Opsi Registrasi Master Aset & Penempatan Awal */}
                             <div className="rounded-lg border border-line bg-surface/60 p-4 space-y-4">
                                 <label className="flex items-center gap-2 cursor-pointer">
                                     <input
@@ -1397,7 +1370,6 @@ export default function PenerimaanIndex({
                                 )}
                             </div>
 
-                            {/* Tombol Aksi: Kirim ke Kasi Aset */}
                             <div className="flex justify-end pt-2">
                                 <PrimaryButton type="submit" disabled={form.processing}>
                                     {form.processing ? 'Mengirim...' : 'Kirim ke Kasi Aset'}
@@ -1407,12 +1379,10 @@ export default function PenerimaanIndex({
                     </IsiKartu>
                 </Card>
 
-                {/* Kartu Tabel: Riwayat Verifikasi Penerimaan */}
                 <Card
                     judul="Riwayat verifikasi penerimaan"
                 >
                     <IsiKartu className="space-y-4">
-                        {/* Filter Toolbar */}
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="w-full sm:max-w-xs">
                                 <SearchInput
@@ -1437,7 +1407,6 @@ export default function PenerimaanIndex({
                             </div>
                         </div>
 
-                        {/* Tabel Data Riwayat */}
                         <DataTable
                             kolom={kolomRiwayat}
                             baris={riwayatPenerimaan?.data || []}
@@ -1450,7 +1419,6 @@ export default function PenerimaanIndex({
                             }
                         />
 
-                        {/* Pagination */}
                         {riwayatPenerimaan && (
                             <Pagination
                                 links={riwayatPenerimaan.links}
@@ -1462,7 +1430,6 @@ export default function PenerimaanIndex({
                     </IsiKartu>
                 </Card>
 
-                {/* Bagian CRUD Referensi Vendor Pemasok (Khusus Kasi Aset — Operator tidak memiliki akses CRUD vendor) */}
                 {isKasiAset && (
                 <div ref={kartuVendorRef}>
                     <Card
@@ -1621,7 +1588,6 @@ export default function PenerimaanIndex({
             />
             )}
 
-            {/* Modal Detail Verifikasi Penerimaan */}
             <Modal
                 show={modalDetailBuka}
                 onClose={() => setModalDetailBuka(false)}
@@ -1639,7 +1605,6 @@ export default function PenerimaanIndex({
 
                     {detailPenerimaan && (
                         <div className="space-y-6">
-                            {/* Info Ringkas */}
                             <InfoList
                                 item={[
                                     {
@@ -1692,7 +1657,6 @@ export default function PenerimaanIndex({
                                 </div>
                             )}
 
-                            {/* Daftar Item yang Diverifikasi */}
                             <div className="space-y-2">
                                 <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-500">
                                     Item barang diterima & hasil verifikasi
@@ -1744,7 +1708,6 @@ export default function PenerimaanIndex({
                                                     )}
                                                 </div>
 
-                                                {/* Kode Aset Teregistrasi */}
                                                 {it.aset && it.aset.length > 0 && (
                                                     <div className="pt-2 border-t border-line/60">
                                                         <span className="text-xs font-medium text-ink-600">

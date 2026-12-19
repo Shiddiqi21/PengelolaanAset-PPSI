@@ -54,7 +54,6 @@ class PanduanTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $pegawai = $this->akun(PeranNama::PEGAWAI);
 
-        // Non-operator tidak boleh edit panduan -> 403
         $this->actingAs($pegawai)
             ->put(route('panduan.update', 'pegawai'), [
                 'judul' => 'Diubah Pegawai',
@@ -63,7 +62,6 @@ class PanduanTest extends TestCase
             ])
             ->assertForbidden();
 
-        // Operator edit panduan peran 'pegawai'
         $this->actingAs($operator)
             ->put(route('panduan.update', 'pegawai'), [
                 'judul' => 'Panduan Khusus Pegawai FTI 2026',
@@ -77,7 +75,6 @@ class PanduanTest extends TestCase
             ->assertRedirect(route('panduan', ['peran' => 'pegawai']))
             ->assertSessionHas('status');
 
-        // Verifikasi perubahan tersimpan dan muncul saat dibuka kembali
         $this->actingAs($pegawai)
             ->get(route('panduan'))
             ->assertOk()
@@ -86,7 +83,6 @@ class PanduanTest extends TestCase
                 ->where('daftarPanduan.6.is_kustom', true)
             );
 
-        // Operator reset ke standar bawaan
         $this->actingAs($operator)
             ->post(route('panduan.reset', 'pegawai'))
             ->assertRedirect(route('panduan', ['peran' => 'pegawai']))

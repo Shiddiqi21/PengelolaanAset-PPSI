@@ -9,13 +9,6 @@ class BastDocumentService
 {
     public const DASAR_HUKUM_DEFAULT = 'Berdasarkan Peraturan Rektor Nomor 10 Tahun 2023 tentang Pengelolaan Kekayaan Berupa Barang Milik Universitas Andalas.';
 
-    /**
-     * Siapkan seluruh data dokumen BAST yang bersih, baku, dan bebas duplikasi
-     * untuk digunakan oleh template PDF dan pratinjau BAST.
-     *
-     * @param  array<string, array<string, string>>  $pejabatDefault
-     * @return array<string, mixed>
-     */
     public function siapkanDataDokumen(BeritaAcara $beritaAcara, array $pejabatDefault = []): array
     {
         Carbon::setLocale('id');
@@ -138,10 +131,6 @@ class BastDocumentService
         ];
     }
 
-    /**
-     * Bersihkan tanda baca dekoratif gaya AI (em-dash, en-dash dekoratif, double hyphen, bullet)
-     * menjadi tanda baca resmi surat dinas bahasa Indonesia.
-     */
     public function bersihkanTeksDinas(?string $teks): string
     {
         if ($teks === null || trim($teks) === '') {
@@ -156,10 +145,6 @@ class BastDocumentService
         return trim($hasil, " \t\n\r\0\x0B,;");
     }
 
-    /**
-     * Susun satu klausa keterangan ringkas dan baku tanpa duplikasi nomor nota,
-     * nomor pengajuan, maupun metode perolehan.
-     */
     public function susunKeteranganRingkas(BeritaAcara $beritaAcara): ?string
     {
         $ketBersih = $this->bersihkanTeksDinas($beritaAcara->keterangan);

@@ -159,7 +159,6 @@ export default function FeedbackPengadaan({
                 {flash?.warning && <Alert nada="peringatan">{flash.warning}</Alert>}
                 {flash?.status && <Alert nada="sukses">{flash.status}</Alert>}
 
-                {/* Daftar Pengadaan Selesai yang Wajib Diisi Feedback */}
                 <Card
                     judul={`Menunggu Feedback Anda (${menungguFeedback.length})`}
                     deskripsi="Pengusul wajib melengkapi seluruh feedback di bawah ini sebelum dapat mengirim pengajuan pengadaan berikutnya."
@@ -178,7 +177,6 @@ export default function FeedbackPengadaan({
                     </IsiKartu>
                 </Card>
 
-                {/* Riwayat Feedback */}
                 <Card
                     judul={`Riwayat Feedback Terkirim (${riwayatFeedback.length})`}
                 >

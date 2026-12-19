@@ -6,21 +6,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-/**
- * Satu-satunya sumber menu sidebar per peran (sesuai desain Figma).
- *
- * Akun dengan beberapa peran melihat satu kelompok menu untuk tiap perannya
- * (peran utama paling atas).
- *
- * Cara menambah atau mengubah menu: edit baris pada MENU di bawah.
- *   'label'       teks menu
- *   'route'       nama route tujuan
- *   'cocok'       pola nama route yang menandai menu ini sedang aktif
- *   'labelGanda'  (opsional) teks pengganti bila akun memiliki lebih dari satu peran
- *   'grup'        (opsional) nama sub-kelompok menu di sidebar (kosong/null untuk menu utama seperti Dashboard)
- * Menu otomatis disembunyikan selama route-nya belum terdaftar.
- * Pembatasan akses sebenarnya tetap lewat middleware role: pada route, bukan lewat menu.
- */
 final class MenuPeran
 {
     private const MENU = [
@@ -105,11 +90,6 @@ final class MenuPeran
         ],
     ];
 
-    /**
-     * Menu sidebar akun ini, dikelompokkan per peran.
-     *
-     * @return list<array{peran: string, aktif: bool, item: list<array{label: string, href: string, aktif: bool, grup: ?string}>}>
-     */
     public static function untuk(User $user, Request $request): array
     {
         $namaPeran = $user->namaSemuaPeran();
@@ -146,10 +126,6 @@ final class MenuPeran
         return $kelompok;
     }
 
-    /**
-     * Peran yang sedang dipakai: kelompok menu yang memuat halaman terbuka,
-     * atau peran utama bila halamannya tidak ada di menu (misalnya Profil).
-     */
     public static function peranAktif(User $user, Request $request): ?string
     {
         foreach (self::untuk($user, $request) as $kelompok) {
@@ -161,9 +137,6 @@ final class MenuPeran
         return $user->peran?->nama_peran;
     }
 
-    /**
-     * Alamat beranda akun: menu pertama pada peran utama.
-     */
     public static function beranda(User $user): ?string
     {
         foreach ($user->namaSemuaPeran() as $nama) {
@@ -177,19 +150,11 @@ final class MenuPeran
         return null;
     }
 
-    /**
-     * Label menu sebuah peran (untuk halaman Hak akses).
-     *
-     * @return list<string>
-     */
     public static function labelUntuk(?string $namaPeran): array
     {
         return array_map(fn (array $menu) => $menu['label'], self::itemTersedia($namaPeran));
     }
 
-    /**
-     * @return list<array<string, mixed>>
-     */
     private static function itemTersedia(?string $namaPeran): array
     {
         $slug = array_search($namaPeran, PeranNama::SLUG, true);

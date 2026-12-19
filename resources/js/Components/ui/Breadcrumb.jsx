@@ -1,6 +1,3 @@
-/**
- * Jejak halaman. butir: ['FTI', 'Dashboard'] (teks biasa).
- */
 export default function Breadcrumb({ butir = [], className = '' }) {
     return (
         <nav aria-label="Jejak halaman" className={`text-xs text-ink-500 ${className}`}>

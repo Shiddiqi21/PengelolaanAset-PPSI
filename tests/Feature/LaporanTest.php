@@ -89,7 +89,6 @@ class LaporanTest extends TestCase
         $operator = User::where('username', 'operator')->first();
         $kategori = \App\Models\KategoriAset::query()->first();
 
-        // Buat 1 aset tanpa nomor seri agar pasti muncul selisih
         \App\Models\Aset::create([
             'kode_aset' => 'FTI-TEST-0001',
             'id_kategori' => $kategori->id_kategori,
@@ -117,7 +116,6 @@ class LaporanTest extends TestCase
     {
         $operator = User::where('username', 'operator')->first();
 
-        // Bersihkan seluruh aset agar 0 selisih untuk menguji penutupan periode
         \Illuminate\Support\Facades\Schema::disableForeignKeyConstraints();
         \App\Models\Aset::query()->delete();
         \Illuminate\Support\Facades\Schema::enableForeignKeyConstraints();
@@ -144,7 +142,6 @@ class LaporanTest extends TestCase
         $detail = json_decode((string) $log->detail, true);
         $namaPeriodeDitutup = $detail['nama_periode'];
 
-        // Setelah ditutup, riwayat berisi 1 periode & periode aktif maju 1 bulan
         $sesudah = $this->actingAs($operator)->get('/laporan');
         $sesudah->assertInertia(fn (Assert $page) => $page
             ->has('riwayatPeriode', 1)
@@ -152,7 +149,6 @@ class LaporanTest extends TestCase
             ->where('periodeAktif', fn ($aktif) => $aktif !== $namaPeriodeDitutup)
         );
 
-        // Arsip periode lama dapat dibuka dalam mode arsip (read-only)
         $arsip = $this->actingAs($operator)->get('/laporan?periode='.urlencode($namaPeriodeDitutup));
         $arsip->assertOk();
         $arsip->assertInertia(fn (Assert $page) => $page

@@ -10,11 +10,6 @@ import { createRoot } from 'react-dom/client';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
-/**
- * Smooth scroll global (Lenis). Dinonaktifkan otomatis bila pengguna memilih
- * "kurangi animasi" di sistem operasi. Area scroll bersarang (tabel, dropdown,
- * modal, sidebar) tetap memakai scroll bawaan browser (allowNestedScroll / data-lenis-prevent).
- */
 if (typeof window !== 'undefined' && !window.__lenis) {
     const kurangiAnimasi = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

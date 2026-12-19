@@ -46,31 +46,27 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         alasan_mutasi: '',
         id_ruangan_tujuan: '',
         id_pengguna_pj_tujuan: '',
-        selected_assets: [], // array of id_aset
+        selected_assets: [],
         items: [],
         lampiran: [],
     });
 
-    // Lookup cepat aset berdasarkan ID
     const asetMap = useMemo(() => {
         const map = new Map();
         daftarAset.forEach((a) => map.set(a.id_aset, a));
         return map;
     }, [daftarAset]);
 
-    // Lookup cepat ruangan tujuan
     const ruanganTujuanTerpilih = useMemo(() => {
         if (!data.id_ruangan_tujuan) return null;
         return daftarRuangan.find((r) => String(r.id_ruangan) === String(data.id_ruangan_tujuan));
     }, [data.id_ruangan_tujuan, daftarRuangan]);
 
-    // Lookup cepat penanggung jawab tujuan
     const pjTujuanTerpilih = useMemo(() => {
         if (!data.id_pengguna_pj_tujuan) return null;
         return daftarPengguna.find((p) => String(p.id_pengguna) === String(data.id_pengguna_pj_tujuan));
     }, [data.id_pengguna_pj_tujuan, daftarPengguna]);
 
-    // Daftar objek aset terpilih
     const asetTerpilihList = useMemo(() => {
         return data.selected_assets.map((id) => asetMap.get(id)).filter(Boolean);
     }, [data.selected_assets, asetMap]);
@@ -87,7 +83,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         [daftarPengguna, asetTerpilihList, data.jenis_mutasi]
     );
 
-    // Sinkronkan ruangan tujuan & PJ tujuan saat jenis_mutasi atau aset terpilih berubah
     useEffect(() => {
         if (isPerubahanPj) {
             const ruanganAsal = asetTerpilihList[0]?.id_ruangan_asal;
@@ -119,7 +114,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         data.id_pengguna_pj_tujuan,
     ]);
 
-    // Stepper dinamis (1: Pilih aset & tujuan -> 2: Lampirkan dokumen -> 3: Siap kirim)
     const tahapProgres = useMemo(() => {
         const tujuanSiap = isPerubahanPj
             ? Boolean(data.id_pengguna_pj_tujuan)
@@ -133,7 +127,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         };
     }, [data, isPerubahanPj]);
 
-    // Toggle pilihan aset
     const handleToggleAset = (idAset) => {
         const exists = data.selected_assets.includes(idAset);
         let baru;
@@ -149,7 +142,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         setData('selected_assets', data.selected_assets.filter((id) => id !== idAset));
     };
 
-    // Unggah dokumen
     const handlePilihBerkas = (e) => {
         const files = Array.from(e.target.files || []);
         if (files.length === 0) return;
@@ -163,7 +155,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         setData('lampiran', data.lampiran.filter((_, i) => i !== idx));
     };
 
-    // Validasi klien
     const validasiKlien = (tipeAksi) => {
         const listError = [];
 
@@ -215,7 +206,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
         setModalErrorBuka(false);
         setAksiAktif(tipeAksi);
 
-        // Siapkan struktur items
         const items = data.selected_assets.map((idAset) => {
             const aset = asetMap.get(idAset);
             const idRuangan = isPerubahanPj
@@ -251,7 +241,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                 deskripsi="Ajukan permohonan pemindahan ruangan atau pergantian penanggung jawab aset unit dalam Fakultas Teknologi Informasi."
             />
 
-            {/* Stepper Progres Dinamis */}
             <div className="mb-6 rounded-kartu border border-line bg-surface p-4 shadow-sm">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div className="flex items-center gap-3">
@@ -302,7 +291,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                 </div>
             </div>
 
-            {/* Banner Error Validasi Klien */}
             {daftarError.length > 0 && (
                 <div ref={bannerErrorRef} className="mb-6">
                     <Alert nada="bahaya">
@@ -316,7 +304,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                 </div>
             )}
 
-            {/* Error Server */}
             {Object.keys(errors).length > 0 && (
                 <div className="mb-6">
                     <Alert nada="bahaya">
@@ -331,9 +318,7 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
             )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Formulir Utama (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* Kartu 1: Aset Asal & Pilihan Barang */}
                     <Card
                         judul="1. Aset asal & identitas usulan"
                     >
@@ -388,7 +373,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                                 </Field>
                             </div>
 
-                            {/* Pemilihan Aset Unit */}
                             <div className="border-t border-line pt-4 space-y-2.5">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
@@ -458,7 +442,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                                 )}
                             </div>
 
-                            {/* Daftar Kartu Info Aset Terpilih */}
                             {asetTerpilihList.length > 0 && (
                                 <div className="space-y-2 pt-2">
                                     <p className="text-xs font-semibold text-ink-700">Rincian aset yang dipilih:</p>
@@ -491,7 +474,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                         </IsiKartu>
                     </Card>
 
-                    {/* Kartu 2: Tujuan & Alasan Pemindahan */}
                     <Card
                         judul="2. Tujuan dan alasan pemindahan"
                     >
@@ -580,7 +562,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                         </IsiKartu>
                     </Card>
 
-                    {/* Kartu 3: Dokumen Pendukung */}
                     <Card
                         judul="3. Dokumen persetujuan penerima / pendukung"
                     >
@@ -652,7 +633,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                         </IsiKartu>
                     </Card>
 
-                    {/* Tombol Aksi Bawah */}
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-kartu border border-line bg-white p-4">
                         <SecondaryButton
                             type="button"
@@ -682,9 +662,7 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                     </div>
                 </div>
 
-                {/* Kolom Kanan: Ringkasan & Info Unit (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
-                    {/* Ringkasan Perpindahan Dinamis */}
                     <Card judul="Ringkasan perpindahan aset">
                         <IsiKartu className="space-y-3 text-xs">
                             <div className="rounded-lg border border-brand-200 bg-brand-50/60 p-3 text-ink-900">
@@ -733,14 +711,12 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                                 ]}
                             />
 
-                            {/* Kotak Peringatan */}
                             <div className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-[11px] text-sky-900 leading-relaxed">
                                 <strong>Catatan Prosedur:</strong> Pengajuan mutasi ini tidak langsung mengubah lokasi fisik atau penempatan aset dalam database. Perpindahan penempatan aset baru akan efektif setelah disetujui <strong>Dekan</strong>, diverifikasi <strong>Wakil Dekan II</strong>, dikonfirmasi <strong>Kepala Kantor</strong>, didisposisikan <strong>Kasi Aset</strong>, dan dieksekusi oleh <strong>Operator Aset</strong>.
                             </div>
                         </IsiKartu>
                     </Card>
 
-                    {/* Informasi Pengusul */}
                     <Card judul="Informasi kepala unit">
                         <IsiKartu className="space-y-3">
                             <InfoList
@@ -756,7 +732,6 @@ export default function Create({ pemohon, daftarAset = [], daftarRuangan = [], d
                 </div>
             </div>
 
-            {/* Modal Pop-up Error Validasi Klien */}
             <Modal
                 show={modalErrorBuka}
                 onClose={() => setModalErrorBuka(false)}

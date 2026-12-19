@@ -5,10 +5,6 @@ const WARNA = {
     netral: 'bg-ink-500',
 };
 
-/**
- * Daftar batang proporsi (mis. kondisi inventaris).
- * item: [{ label, nilai: 'teks di kanan', persen: 0-100, nada: sukses|peringatan|bahaya|netral }]
- */
 export default function ProgressList({ item = [] }) {
     return (
         <ul className="space-y-5">

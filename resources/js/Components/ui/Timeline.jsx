@@ -1,7 +1,3 @@
-/**
- * Daftar kegiatan atau jadwal. ikon: 'selesai' (centang) | 'jadwal' (jam).
- * item: [{ ikon, judul, detail, waktu }]
- */
 export default function Timeline({ item = [], kosong = 'Belum ada data tercatat.' }) {
     if (!item || item.length === 0) {
         return <p className="text-sm text-ink-500">{kosong}</p>;

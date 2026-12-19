@@ -548,7 +548,6 @@ export default function Index({
                 </Card>
             </div>
 
-            {/* Bagian CRUD Referensi Gedung Fakultas */}
             <div ref={kartuGedungRef} className="mt-6">
                 <Card
                     judul="Referensi gedung lingkungan FTI"

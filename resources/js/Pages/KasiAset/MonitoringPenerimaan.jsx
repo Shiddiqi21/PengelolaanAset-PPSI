@@ -351,7 +351,6 @@ export default function MonitoringPenerimaan({ daftarPenerimaan, statistik = {},
                                         </Badge>
                                     </div>
 
-                                    {/* 4 Indikator Pemeriksaan Operator */}
                                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                         <div className="rounded border border-line bg-white p-2">
                                             <p className="text-[10px] uppercase tracking-wider text-ink-500">Kesesuaian Jumlah</p>
@@ -392,7 +391,6 @@ export default function MonitoringPenerimaan({ daftarPenerimaan, statistik = {},
                                             )}
                                         </div>
 
-                                        {/* Bukti Foto Barang */}
                                         <div className="shrink-0">
                                             {it.foto_url ? (
                                                 <button
@@ -510,7 +508,6 @@ export default function MonitoringPenerimaan({ daftarPenerimaan, statistik = {},
                 )}
             </Modal>
 
-            {/* Modal Perbesar Bukti Foto Barang */}
             <Modal show={Boolean(fotoPerbesar)} onClose={() => setFotoPerbesar(null)} maxWidth="2xl">
                 {fotoPerbesar && (
                     <div className="p-5 space-y-4">

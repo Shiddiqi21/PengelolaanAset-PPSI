@@ -3,10 +3,6 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 
-/**
- * Dialog pop-up konfirmasi sebelum aksi penting (nonaktifkan, hapus, setujui, kirim pengajuan, verifikasi).
- * nada: 'normal' | 'sukses' | 'peringatan' | 'bahaya'
- */
 export default function ConfirmDialog({
     show,
     judul,
@@ -51,7 +47,6 @@ export default function ConfirmDialog({
     return (
         <Modal show={show} onClose={memproses ? () => {} : onTutup} maxWidth="md">
             <div className="relative overflow-hidden rounded-xl bg-surface">
-                {/* Garis aksen tema FTI di bagian atas pop-up */}
                 <div className={`h-1.5 w-full bg-gradient-to-r ${tema.strip}`} />
 
                 <div className="p-6">

@@ -94,7 +94,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             'estimasi_anggaran' => 15000000,
         ]);
 
-        // 1. Kasi Aset membuka halaman Evaluasi Vendor
         $this->actingAs($kasiAset)
             ->get(route('kasi-aset.evaluasi-vendor'))
             ->assertOk()
@@ -103,7 +102,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
                 ->has('pengadaanMenunggu', 2)
             );
 
-        // 2a. Kandidat vendor ganda (vendor_id duplikat) ditolak oleh validasi backend
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.pemilihan'), [
                 'item_ids' => [$item1->id_item_pengadaan],
@@ -128,7 +126,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             ])
             ->assertSessionHasErrors('kandidat.1.id_vendor');
 
-        // 2. Tahap 1: Kasi Aset membandingkan 2 kandidat vendor (LS vs GU) untuk item lintas departemen + alasan pemilihan
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.pemilihan'), [
                 'item_ids' => [$item1->id_item_pengadaan, $item2->id_item_pengadaan],
@@ -162,7 +159,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
         $this->assertEquals($vendorA->id_vendor, $item1->fresh()->id_vendor);
         $this->assertEquals($vendorA->id_vendor, $item2->fresh()->id_vendor);
 
-        // 2b. Item yang sudah punya vendor ditolak jika dikirim ulang lewat form buat evaluasi baru
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.pemilihan'), [
                 'item_ids' => [$item1->id_item_pengadaan],
@@ -178,7 +174,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             ])
             ->assertSessionHasErrors('item_ids');
 
-        // 2c. Ubah Vendor pada riwayat Tahap 1 memperbarui vendor di item tanpa membuat duplikat riwayat
         $this->actingAs($kasiAset)
             ->put(route('kasi-aset.evaluasi-vendor.pemilihan.update', $evaluasi->id_evaluasi_vendor), [
                 'id_vendor_terpilih' => $vendorB->id_vendor,
@@ -207,7 +202,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
         $this->assertEquals($vendorB->id_vendor, $item1->fresh()->id_vendor);
         $this->assertEquals($vendorB->id_vendor, $item2->fresh()->id_vendor);
 
-        // Kembalikan ke vendorA sebelum lanjut ke Tahap 2
         $this->actingAs($kasiAset)
             ->put(route('kasi-aset.evaluasi-vendor.pemilihan.update', $evaluasi->id_evaluasi_vendor), [
                 'id_vendor_terpilih' => $vendorA->id_vendor,
@@ -224,7 +218,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             ])
             ->assertRedirect();
 
-        // 3. Tahap 2 (dalam rangkaian evaluasi yang sama): Saat barang tiba, Kasi Aset mengisi evaluasi penerimaan & meneruskan ke Operator
         $this->actingAs($kasiAset)
             ->post(route('kasi-aset.evaluasi-vendor.penerimaan', $evaluasi->id_evaluasi_vendor), [
                 'tanggal_diterima' => now()->format('Y-m-d'),
@@ -237,7 +230,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             ])
             ->assertRedirect();
 
-        // Setelah Tahap 2 selesai, Ubah Vendor harus ditolak
         $this->actingAs($kasiAset)
             ->put(route('kasi-aset.evaluasi-vendor.pemilihan.update', $evaluasi->id_evaluasi_vendor), [
                 'id_vendor_terpilih' => $vendorB->id_vendor,
@@ -258,7 +250,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
         $this->assertEquals('disetujui_pimpinan', $pengajuan1->fresh()->status);
         $this->assertEquals('disetujui_pimpinan', $pengajuan2->fresh()->status);
 
-        // 4. Operator kini melihat kedua pengajuan di /penerimaan dan Kasi melihat performa historis vendor
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()
@@ -287,7 +278,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             'masa_manfaat_tahun' => 4,
         ]);
 
-        // Pengadaan lama yang sudah selesai (diusulkan awal oleh Pegawai, lalu diajukan resmi oleh Kadep)
         $pengadaanSelesai = Pengajuan::query()->create([
             'id_pemohon' => $kadep->id_pengguna,
             'nomor_pengajuan' => 'PGD-2026-FB01',
@@ -305,12 +295,10 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             'waktu' => now()->subDays(10),
         ]);
 
-        // 1. Kadep mencoba membuka form pengadaan baru -> otomatis diarahkan ke halaman feedback
         $this->actingAs($kadep)
             ->get(route('pemohon.pengadaan'))
             ->assertRedirect(route('feedback-pengadaan.index'));
 
-        // 2. Pegawai mencoba mengirim usulan pengadaan baru -> otomatis diarahkan ke halaman feedback
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.pengadaan.store'), [
                 'perihal' => 'Usulan Baru Sebelum Feedback',
@@ -327,7 +315,6 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             ])
             ->assertRedirect(route('feedback-pengadaan.index'));
 
-        // 3. Kadep mengisi feedback di halaman feedback
         $this->actingAs($kadep)
             ->post(route('feedback-pengadaan.store', $pengadaanSelesai->id_pengajuan), [
                 'rating_kesesuaian' => 5,
@@ -338,13 +325,11 @@ class EvaluasiVendorDanFeedbackTest extends TestCase
             ])
             ->assertRedirect(route('feedback-pengadaan.index'));
 
-        // 4. Setelah isi feedback, Kadep kini bebas membuka halaman pengadaan baru
         $this->actingAs($kadep)
             ->get(route('pemohon.pengadaan'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Pengadaan/Create'));
 
-        // 5. Pegawai juga mengisi feedback -> setelah itu bisa mengirim usulan pengadaan berikutnya
         $this->actingAs($pegawai)
             ->post(route('feedback-pengadaan.store', $pengadaanSelesai->id_pengajuan), [
                 'rating_kesesuaian' => 5,

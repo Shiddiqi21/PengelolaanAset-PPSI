@@ -24,7 +24,6 @@ class UnitManagementTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Unit/Index'));
 
-        // Tambah unit baru
         $this->actingAs($operator)
             ->post('/unit', [
                 'nama_unit' => 'Departemen Sistem Informasi',
@@ -34,7 +33,6 @@ class UnitManagementTest extends TestCase
 
         $unitBaru = Unit::query()->where('nama_unit', 'Departemen Sistem Informasi')->firstOrFail();
 
-        // Ubah unit
         $this->actingAs($operator)
             ->put('/unit/'.$unitBaru->id_unit, [
                 'nama_unit' => 'Departemen Sistem Informasi FTI',
@@ -47,7 +45,6 @@ class UnitManagementTest extends TestCase
             'nama_unit' => 'Departemen Sistem Informasi FTI',
         ]);
 
-        // Tambah sub-unit di bawah unit baru
         $this->actingAs($operator)
             ->post('/sub-unit', [
                 'id_unit' => $unitBaru->id_unit,
@@ -58,12 +55,10 @@ class UnitManagementTest extends TestCase
 
         $subUnitBaru = SubUnit::query()->where('nama_sub_unit', 'Lab Sistem Enterprise')->firstOrFail();
 
-        // Unit yang masih punya sub-unit tidak boleh dihapus
         $this->actingAs($operator)
             ->delete('/unit/'.$unitBaru->id_unit)
             ->assertSessionHasErrors('status');
 
-        // Ubah sub-unit
         $this->actingAs($operator)
             ->put('/sub-unit/'.$subUnitBaru->id_sub_unit, [
                 'id_unit' => $unitBaru->id_unit,
@@ -72,7 +67,6 @@ class UnitManagementTest extends TestCase
             ])
             ->assertRedirect('/unit');
 
-        // Hapus sub-unit yang belum dipakai akun/ruangan, lalu hapus unitnya
         $this->actingAs($operator)
             ->delete('/sub-unit/'.$subUnitBaru->id_sub_unit)
             ->assertRedirect('/unit');
@@ -93,7 +87,6 @@ class UnitManagementTest extends TestCase
             'jenis_unit' => 'departemen',
         ]);
 
-        // Unit dan sub-unit milik operator sedang dipakai akun operator
         $this->actingAs($operator)
             ->delete('/unit/'.$operator->id_unit)
             ->assertSessionHasErrors('status');
@@ -122,9 +115,6 @@ class UnitManagementTest extends TestCase
         ])->assertForbidden();
     }
 
-    /**
-     * @param  array<string, mixed>  $atribut
-     */
     private function akun(string $namaPeran, array $atribut = []): User
     {
         $peran = Peran::query()->firstOrCreate(['nama_peran' => $namaPeran], ['deskripsi' => $namaPeran]);

@@ -10,19 +10,11 @@ use Illuminate\Validation\Validator;
 
 class StoreMutasiRequest extends FormRequest
 {
-    /**
-     * Tentukan apakah pengguna memiliki hak akses untuk mengajukan mutasi.
-     */
     public function authorize(): bool
     {
         return $this->user()?->hasRole('pemohon') ?? false;
     }
 
-    /**
-     * Aturan validasi pengajuan mutasi aset.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         $rules = [
@@ -50,9 +42,6 @@ class StoreMutasiRequest extends FormRequest
         return $rules;
     }
 
-    /**
-     * Validasi lanjutan: cegah duplikasi aset, bentrok pengajuan aktif, dan validasi ruangan/PJ tujuan.
-     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator) {
@@ -73,14 +62,12 @@ class StoreMutasiRequest extends FormRequest
                     continue;
                 }
 
-                // 1. Cek duplikasi aset dalam satu formulir
                 if (in_array($idAset, $asetIds, true)) {
                     $validator->errors()->add("items.{$idx}.id_aset", 'Aset ini telah ditambahkan lebih dari satu kali dalam daftar mutasi.');
                     continue;
                 }
                 $asetIds[] = $idAset;
 
-                // 2. Ambil data aset beserta penempatan aktif
                 $aset = Aset::with(['penempatanAktif.ruangan', 'penempatanAktif.penanggungJawab'])->find($idAset);
                 if (! $aset) {
                     continue;
@@ -97,13 +84,11 @@ class StoreMutasiRequest extends FormRequest
                     continue;
                 }
 
-                // 3. Cek kepemilikan unit (jika user memiliki id_unit)
                 if (! empty($user->id_unit) && $penempatanAktif->ruangan?->id_unit !== $user->id_unit) {
                     $validator->errors()->add("items.{$idx}.id_aset", "Aset \"{$aset->nama_barang}\" berada di luar unit kerja Anda.");
                     continue;
                 }
 
-                // 4. Cek bentrok pengajuan aktif (mutasi, perbaikan, atau penghapusan non-draft)
                 $alasanBentrok = \App\Support\AsetGuard::alasanTransaksiAktif((int) $idAset);
 
                 if ($alasanBentrok !== null) {
@@ -111,7 +96,6 @@ class StoreMutasiRequest extends FormRequest
                     continue;
                 }
 
-                // 5. Validasi kesesuaian ruangan/PJ tujuan terhadap posisi asal berdasarkan jenis_mutasi
                 $ruanganTujuan = $idRuanganTujuan
                     ? \App\Models\Ruangan::with('unit')->find($idRuanganTujuan)
                     : null;
@@ -130,11 +114,6 @@ class StoreMutasiRequest extends FormRequest
         });
     }
 
-    /**
-     * Pesan validasi dalam Bahasa Indonesia.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

@@ -1,6 +1,5 @@
 <?php
 
-// Terjemahan aturan yang dipakai aplikasi ini. Aturan lain otomatis memakai bahasa Inggris (fallback).
 return [
     'after_or_equal' => ':Attribute harus berupa tanggal yang sama dengan atau setelah :date.',
     'confirmed' => 'Konfirmasi :attribute tidak cocok.',

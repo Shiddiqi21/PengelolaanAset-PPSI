@@ -18,7 +18,7 @@ export default function PilihanTindakanTeknisiBertahap({
 
     const terkunciTotal = item.bisa_diproses === false;
     const belumJadwal = isPemeliharaan && item.bisa_dikerjakan === false;
-    const jalur = item.jalur_pengerjaan ?? null; // null | 'internal' | 'vendor'
+    const jalur = item.jalur_pengerjaan ?? null;
     const punyaVendor = Boolean(item.id_vendor || item.nama_vendor);
     const adaBarangMenghalangi = (item.kebutuhan_barang ?? []).some((kb) => kb.menghalangi_selesai);
     const perluAlasan = butuhKeterangan(form.data.aksi);
@@ -142,7 +142,6 @@ export default function PilihanTindakanTeknisiBertahap({
 
     return (
         <div className="space-y-4">
-            {/* 1. Ringkasan Jalur Pengerjaan Saat Ini */}
             <div className="rounded-lg border border-line bg-surface/60 p-3 text-xs space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-ink-900">
@@ -170,7 +169,6 @@ export default function PilihanTindakanTeknisiBertahap({
                 </div>
             )}
 
-            {/* 2. Kartu Menunggu Keputusan Kasi Aset (menyembunyikan tombol berulang) */}
             {terkunciTotal && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -220,7 +218,6 @@ export default function PilihanTindakanTeknisiBertahap({
                 </div>
             )}
 
-            {/* 3. Progressive Disclosure: ciutkan aksi utama saat form kebutuhan barang dibuka */}
             {!terkunciTotal && ciutkanAksi ? (
                 <div className="rounded-lg border border-dashed border-brand-300 bg-brand-50/40 px-3.5 py-2.5 text-xs text-brand-900">
                     Formulir kebutuhan barang tambahan sedang dibuka di bawah. Tutup atau kirim formulir untuk kembali memilih tindakan pekerjaan.
@@ -279,7 +276,6 @@ export default function PilihanTindakanTeknisiBertahap({
                             </Field>
                         )}
 
-                        {/* Bagian kendala / pembatalan diciutkan secara default */}
                         <div className="rounded-lg border border-line bg-surface/30 px-3 py-2">
                             <button
                                 type="button"

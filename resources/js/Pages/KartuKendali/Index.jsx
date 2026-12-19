@@ -20,7 +20,7 @@ export default function KartuKendaliIndex({
 }) {
     const { flash } = usePage().props;
     const [bukaDropdown, setBukaDropdown] = useState(false);
-    const [modeTabel, setModeTabel] = useState('dir'); // 'dir' (agregat resmi) | 'rinci' (per kode aset)
+    const [modeTabel, setModeTabel] = useState('dir');
     const [editIdentitas, setEditIdentitas] = useState(false);
     const dropdownRef = useRef(null);
 
@@ -144,7 +144,6 @@ export default function KartuKendaliIndex({
             `}</style>
 
             <div className="space-y-6">
-                {/* Header Halaman */}
                 <div className="no-print flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <p className="text-xs font-medium text-ink-500">
@@ -190,12 +189,10 @@ export default function KartuKendaliIndex({
                     </div>
                 )}
 
-                {/* Panel Kontrol Filter & Identitas UPB */}
                 <Card className="no-print p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <h2 className="text-sm font-bold text-ink-900">Pengaturan Lembar DIR</h2>
 
-                        {/* Toggle Mode Tabel */}
                         <div className="inline-flex rounded-lg border border-line bg-surface p-0.5 text-xs">
                             <button
                                 type="button"
@@ -223,7 +220,6 @@ export default function KartuKendaliIndex({
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                        {/* Pilih Ruangan */}
                         <div ref={dropdownRef} className="relative">
                             <div
                                 onClick={() => setBukaDropdown(!bukaDropdown)}
@@ -288,7 +284,6 @@ export default function KartuKendaliIndex({
                             )}
                         </div>
 
-                        {/* Tanggal Pengesahan / Riwayat DIR */}
                         <div className="rounded-xl border border-line bg-white p-3">
                             <div className="mb-0.5 flex items-center justify-between gap-2">
                                 <label htmlFor="tanggal_dir" className="block text-[11px] font-medium text-ink-500">
@@ -313,7 +308,6 @@ export default function KartuKendaliIndex({
                             />
                         </div>
 
-                        {/* Identitas UPB Ruangan */}
                         <div className="flex items-center justify-between rounded-xl border border-line bg-white p-3">
                             <div className="min-w-0">
                                 <p className="text-[11px] font-medium text-ink-500">Kode UPB &amp; Unit Pemakai</p>
@@ -333,7 +327,6 @@ export default function KartuKendaliIndex({
                         </div>
                     </div>
 
-                    {/* Form Edit Cepat Kode UPB & Unit Pemakai Barang */}
                     {editIdentitas && ruanganAktif && (
                         <form
                             onSubmit={simpanIdentitas}
@@ -388,13 +381,11 @@ export default function KartuKendaliIndex({
                     </div>
                 )}
 
-                {/* Lembar Dokumen Resmi DIR (Persis Struktur Foto Resmi FTI UNAND) */}
                 <div id="lembar-dir-wrapper" className="mx-auto max-w-4xl">
                     <div
                         className="rounded-2xl border border-line bg-white p-8 text-ink-900 shadow-xs lining-nums tabular-nums sm:p-12"
                         style={{ fontFamily: '"Times New Roman", Times, serif' }}
                     >
-                        {/* Kop Instansi dengan Logo FTI di Sebelah Kiri */}
                         <div className="relative flex items-center justify-center border-b-2 border-ink-900 pb-3">
                             <img
                                 src="/images/logo-fti-ikon.png"
@@ -409,12 +400,10 @@ export default function KartuKendaliIndex({
                             </div>
                         </div>
 
-                        {/* Judul DIR */}
                         <h2 className="my-4 text-center text-sm font-bold uppercase tracking-wide">
                             DAFTAR INVENTARIS RUANGAN (DIR) TAHUN {tahunDir}
                         </h2>
 
-                        {/* 4 Baris Identitas Ruangan */}
                         <div className="mb-3 space-y-0.5 text-xs">
                             <div className="grid grid-cols-12">
                                 <span className="col-span-4 uppercase sm:col-span-3">NAMA RUANGAN</span>
@@ -436,7 +425,6 @@ export default function KartuKendaliIndex({
                             </div>
                         </div>
 
-                        {/* Tabel DIR dengan Header 2 Tingkat */}
                         <div className="overflow-x-auto">
                             <table className="w-full border-collapse border border-ink-900 text-xs">
                                 <thead>
@@ -506,13 +494,11 @@ export default function KartuKendaliIndex({
                                 </tbody>
                             </table>
 
-                            {/* Kotak Peringatan Resmi UAKPB */}
                             <div className="border border-t-0 border-ink-900 px-3 py-2.5 text-xs leading-relaxed">
                                 Tidak dibenarkan memindahkan barang-barang yang ada pada daftar ini tanpa sepengetahuan penanggung jawab Unit Akuntansi Kuasa Pengguna Barang (UAKPB) dan penanggung jawab ruangan ini
                             </div>
                         </div>
 
-                        {/* Blok Pengesahan / Tanda Tangan Resmi */}
                         <div className="mt-8 grid grid-cols-2 gap-8 text-xs">
                             <div>
                                 <p>Padang, {tanggalPosisi}</p>

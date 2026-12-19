@@ -9,11 +9,6 @@ const bersihkan = (label) =>
         .replace('Next', 'Berikutnya')
         .trim();
 
-/**
- * Navigasi halaman untuk hasil paginate() Laravel.
- * Contoh: <Pagination links={data.links} from={data.from} to={data.to} total={data.total} />
- * Tanpa links, hanya teks "Menampilkan ..." yang tampil (untuk data contoh).
- */
 export default function Pagination({ links = [], from, to, total }) {
     if (!total) {
         return null;

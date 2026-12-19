@@ -44,8 +44,6 @@ class User extends Authenticatable
 
     protected static function booted(): void
     {
-        // Peran utama selalu ikut tercatat di daftar semua peran, termasuk untuk akun
-        // yang dibuat lewat factory atau seeder yang hanya mengisi id_peran.
         static::saved(function (self $user) {
             if ($user->id_peran) {
                 $user->semuaPeran()->syncWithoutDetaching([$user->id_peran]);
@@ -63,9 +61,6 @@ class User extends Authenticatable
         return $this->belongsTo(Peran::class, 'id_peran', 'id_peran');
     }
 
-    /**
-     * Semua peran akun ini (termasuk peran utama). Tabel pivot: pengguna_peran.
-     */
     public function semuaPeran()
     {
         return $this->belongsToMany(Peran::class, 'pengguna_peran', 'id_pengguna', 'id_peran');
@@ -126,11 +121,6 @@ class User extends Authenticatable
         return $this->hasMany(Dokumen::class, 'id_pengunggah', 'id_pengguna');
     }
 
-    /**
-     * Peran struktural wajib yang tidak boleh kosong (minimal 1 pengguna aktif).
-     *
-     * @var list<string>
-     */
     public const PERAN_KRITIS = [
         PeranNama::OPERATOR,
         PeranNama::PIMPINAN_1,
@@ -139,11 +129,6 @@ class User extends Authenticatable
         PeranNama::KASI_ASET,
     ];
 
-    /**
-     * Daftar peran kritis (model Peran) di mana akun ini adalah satu-satunya pemegang aktif.
-     *
-     * @return list<Peran>
-     */
     public function jabatanKritisTerakhir(): array
     {
         if (! $this->is_aktif) {
@@ -177,10 +162,6 @@ class User extends Authenticatable
         return $terakhir;
     }
 
-    /**
-     * Benar bila akun ini operator aktif satu-satunya. Dipakai agar sistem tidak
-     * kehilangan operator terakhir (dinonaktifkan atau diganti perannya).
-     */
     public function adalahOperatorAktifTerakhir(): bool
     {
         if (! $this->is_aktif || ! $this->isOperator()) {
@@ -199,11 +180,6 @@ class User extends Authenticatable
         return true;
     }
 
-    /**
-     * Nama semua peran akun, diurutkan: peran utama lebih dulu, lalu sisanya menurut abjad.
-     *
-     * @return list<string>
-     */
     public function namaSemuaPeran(): array
     {
         $utama = $this->peran?->nama_peran;
@@ -218,10 +194,6 @@ class User extends Authenticatable
         return array_values(array_filter([$utama, ...$lain]));
     }
 
-    /**
-     * Benar bila akun memiliki peran tersebut (peran utama atau tambahan).
-     * Boleh diberi slug (operator, pemohon, ...) atau nama peran lengkap.
-     */
     public function hasRole(string $slugOrName): bool
     {
         if ($slugOrName === 'pimpinan') {
@@ -234,9 +206,6 @@ class User extends Authenticatable
         return in_array($nama, $this->namaSemuaPeran(), true);
     }
 
-    /**
-     * Benar bila akun memiliki salah satu dari peran yang diberikan.
-     */
     public function hasAnyRole(string ...$slugOrNames): bool
     {
         foreach ($slugOrNames as $peran) {

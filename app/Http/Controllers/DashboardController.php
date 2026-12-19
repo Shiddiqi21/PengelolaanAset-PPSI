@@ -295,7 +295,6 @@ class DashboardController extends Controller
             ]
             : null;
 
-        // Grafik aktual 6 tahun terakhir: perolehan vs akumulasi penyusutan (dalam juta rupiah)
         $tahunSekarang = (int) now()->year;
         $tahunMulai = $tahunSekarang - 5;
         $semuaAset = Aset::query()
@@ -797,12 +796,6 @@ class DashboardController extends Controller
         return "{$salam}, {$nama}.";
     }
 
-    /**
-     * Format entri LogAktivitas untuk ditampilkan rapi pada kartu Timeline dashboard
-     * tanpa menampilkan JSON mentah atau nama tabel teknis.
-     *
-     * @return array{ikon: string, judul: string, detail: string, waktu: string}
-     */
     private function formatAktivitasDashboard(LogAktivitas $log, bool $sertakanPengguna): array
     {
         $rawDetail = trim((string) ($log->detail ?? ''));

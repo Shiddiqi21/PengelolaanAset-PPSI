@@ -100,19 +100,16 @@ class MutasiAsetTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $pegawai = $this->akun(PeranNama::PEGAWAI);
 
-        // Pemohon dapat membuka formulir pengajuan mutasi
         $this->actingAs($pemohon)
             ->get(route('pemohon.mutasi'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Mutasi/Create'));
 
-        // Operator dapat membuka meja kerja mutasi
         $this->actingAs($operator)
             ->get(route('mutasi.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Mutasi/Index'));
 
-        // Pegawai tidak dapat mengakses halaman mutasi pemohon/operator
         $this->actingAs($pegawai)
             ->get(route('pemohon.mutasi'))
             ->assertForbidden();
@@ -169,7 +166,6 @@ class MutasiAsetTest extends TestCase
         $ruanganTujuan = $this->buatRuangan('Ruang Dosen TI', 'DSN-201', $unit);
         $aset = $this->buatAsetAktif($ruanganAsal, $pemohon);
 
-        // 1. Gagal jika kirim (diajukan) tanpa berkas lampiran
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'diajukan',
@@ -186,7 +182,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertSessionHasErrors(['lampiran']);
 
-        // 2. Gagal jika ruangan tujuan sama dengan ruangan asal tanpa pergantian penanggung jawab
         Storage::fake('public');
         $berkas = UploadedFile::fake()->create('surat_persetujuan.pdf', 200, 'application/pdf');
 
@@ -201,14 +196,13 @@ class MutasiAsetTest extends TestCase
                 'items' => [
                     [
                         'id_aset' => $aset->id_aset,
-                        'id_ruangan_tujuan' => $ruanganAsal->id_ruangan, // Sama dengan asal!
+                        'id_ruangan_tujuan' => $ruanganAsal->id_ruangan,
                         'id_pengguna_pj_tujuan' => null,
                     ],
                 ],
             ])
             ->assertSessionHasErrors(['items.0.id_ruangan_tujuan']);
 
-        // 3. Berhasil jika lengkap berkas dan ruangan tujuan valid
         $response = $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'diajukan',
@@ -253,7 +247,6 @@ class MutasiAsetTest extends TestCase
         $ruanganTujuan = $this->buatRuangan('Ruang Server FTI', 'SRV-01', $unit);
         $aset = $this->buatAsetAktif($ruanganAsal, $pemohon);
 
-        // 1. Ketua Departemen Mengajukan Mutasi langsung ke Dekan
         $berkas = UploadedFile::fake()->create('memo_mutasi.pdf', 300, 'application/pdf');
 
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.mutasi.store'), [
@@ -275,7 +268,6 @@ class MutasiAsetTest extends TestCase
         $pengajuan = Pengajuan::where('id_pemohon', $pemohon->id_pengguna)->first();
         $this->assertEquals('diajukan', $pengajuan->status);
 
-        // 2. Dekan (Pimpinan 1) Menyetujui -> diarahkan ke Wakil Dekan II
         $this->actingAs($dekan)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'setujui',
             'catatan' => 'Disetujui Dekan, arahkan ke Wadek II',
@@ -284,7 +276,6 @@ class MutasiAsetTest extends TestCase
         $pengajuan->refresh();
         $this->assertEquals('disetujui_dekan', $pengajuan->status);
 
-        // 3. Wakil Dekan II (Pimpinan 2) Memverifikasi Diterima -> diteruskan ke Kepala Kantor
         $this->actingAs($wadek2)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'setujui',
             'catatan' => 'Diverifikasi diterima oleh Wadek II',
@@ -293,7 +284,6 @@ class MutasiAsetTest extends TestCase
         $pengajuan->refresh();
         $this->assertEquals('disetujui_wadek2', $pengajuan->status);
 
-        // 4. Kepala Kantor Mengonfirmasi & Meneruskan ke Kasi Aset
         $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'teruskan_kasi',
             'catatan' => 'Dikonfirmasi untuk diteruskan ke Kasi Aset',
@@ -302,7 +292,6 @@ class MutasiAsetTest extends TestCase
         $pengajuan->refresh();
         $this->assertEquals('diteruskan_kasi', $pengajuan->status);
 
-        // 5. Kasi Aset Mendisposisikan ke Operator
         $this->actingAs($kasiAset)->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
             'catatan' => 'Silakan segera dieksekusi pemindahannya oleh Operator',
         ]);
@@ -310,7 +299,6 @@ class MutasiAsetTest extends TestCase
         $pengajuan->refresh();
         $this->assertEquals('disetujui_pimpinan', $pengajuan->status);
 
-        // 6. Operator Mengeksekusi Mutasi di /mutasi/{pengajuan}/proses
         $itemMutasi = $pengajuan->itemMutasi->first();
         $tanggalEksekusi = now()->toDateString();
 
@@ -329,11 +317,9 @@ class MutasiAsetTest extends TestCase
 
         $response->assertRedirect(route('mutasi.index'));
 
-        // 7. Verifikasi Integritas Database Setelah Eksekusi
         $pengajuan->refresh();
         $this->assertEquals('selesai', $pengajuan->status);
 
-        // Penempatan lama harus berstatus selesai (tanggal_selesai != null)
         $penempatanLama = PenempatanAset::where('id_aset', $aset->id_aset)
             ->where('id_ruangan', $ruanganAsal->id_ruangan)
             ->first();
@@ -341,7 +327,6 @@ class MutasiAsetTest extends TestCase
         $this->assertNotNull($penempatanLama);
         $this->assertNotNull($penempatanLama->tanggal_selesai);
 
-        // Penempatan baru harus aktif (tanggal_selesai == null)
         $penempatanBaru = PenempatanAset::where('id_aset', $aset->id_aset)
             ->where('id_ruangan', $ruanganTujuan->id_ruangan)
             ->whereNull('tanggal_selesai')
@@ -364,7 +349,6 @@ class MutasiAsetTest extends TestCase
         $ruanganTujuanBaru = $this->buatRuangan('Ruang Sidang', 'RS-01', $unit);
         $aset = $this->buatAsetAktif($ruanganAsal, $pemohon);
 
-        // Simpan draf awal
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.mutasi.store'), [
             'aksi' => 'draft',
             'perihal' => 'Draf Usulan Awal',
@@ -381,13 +365,11 @@ class MutasiAsetTest extends TestCase
 
         $pengajuan = Pengajuan::where('id_pemohon', $pemohon->id_pengguna)->first();
 
-        // Pemohon membuka formulir edit
         $this->actingAs($pemohon)
             ->get(route('pemohon.mutasi.edit', $pengajuan->id_pengajuan))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Mutasi/Edit'));
 
-        // Pemohon memperbarui draf dan mengirimkan (diajukan) dengan melampirkan berkas
         $berkas = UploadedFile::fake()->create('dokumen_revisi.pdf', 250, 'application/pdf');
 
         $this->actingAs($pemohon)->put(route('pemohon.mutasi.update', $pengajuan->id_pengajuan), [
@@ -424,7 +406,7 @@ class MutasiAsetTest extends TestCase
             'id_pemohon' => $pemohon->id_pengguna,
             'nomor_pengajuan' => 'MTS-2026-0099',
             'jenis_pengajuan' => 'mutasi',
-            'status' => 'diajukan', // Belum disetujui_pimpinan!
+            'status' => 'diajukan',
             'keterangan' => 'Usulan mutasi baru diajukan',
             'tanggal_pengajuan' => now(),
         ]);
@@ -435,7 +417,6 @@ class MutasiAsetTest extends TestCase
             'id_ruangan_tujuan' => $ruanganTujuan->id_ruangan,
         ]);
 
-        // Coba eksekusi langsung saat masih diajukan -> harus ditolak (422)
         $this->actingAs($operator)
             ->post(route('mutasi.proses', $pengajuan->id_pengajuan), [
                 'tanggal_eksekusi' => now()->toDateString(),
@@ -448,7 +429,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertStatus(422);
 
-        // Ubah status ke disetujui_kadep -> tetap ditolak (422)
         $pengajuan->update(['status' => 'disetujui_kadep']);
 
         $this->actingAs($operator)
@@ -577,7 +557,6 @@ class MutasiAsetTest extends TestCase
         [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
             $this->siapkanDataValidasiJenisMutasi();
 
-        // Tolak jika ruangan tujuan sama dengan ruangan asal (label baru)
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'draft',
@@ -593,7 +572,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
 
-        // Tolak jika ruangan tujuan berada di unit BERBEDA
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'draft',
@@ -609,7 +587,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
 
-        // Lolos jika ruangan berbeda dalam unit yang sama (label baru)
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'draft',
@@ -625,7 +602,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertSessionHasNoErrors();
 
-        // Kompatibilitas label lama "Antarruangan dalam fakultas" tetap berlaku aturan yang sama
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.mutasi.store'), [
                 'perihal' => 'Usulan label lama beda unit',
@@ -646,7 +622,6 @@ class MutasiAsetTest extends TestCase
         [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
             $this->siapkanDataValidasiJenisMutasi();
 
-        // Tolak jika ruangan tujuan masih satu unit dengan ruangan asal
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.mutasi.store'), [
                 'perihal' => 'Usulan antarunit satu unit',
@@ -661,7 +636,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('items.0.id_ruangan_tujuan');
 
-        // Lolos jika ruangan tujuan di unit berbeda
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.mutasi.store'), [
                 'perihal' => 'Usulan antarunit valid',
@@ -682,7 +656,6 @@ class MutasiAsetTest extends TestCase
         [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
             $this->siapkanDataValidasiJenisMutasi();
 
-        // Tolak jika PJ baru kosong
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'draft',
@@ -698,7 +671,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('items.0.id_pengguna_pj_tujuan');
 
-        // Tolak jika PJ baru sama dengan PJ asal
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'draft',
@@ -714,7 +686,6 @@ class MutasiAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('items.0.id_pengguna_pj_tujuan');
 
-        // Lolos meskipun kirim ruangan berbeda / kosong -> otomatis disimpan sama dengan ruangan asal
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.mutasi.store'), [
                 'perihal' => 'Mutasi PJ valid',
@@ -780,7 +751,6 @@ class MutasiAsetTest extends TestCase
         [$unitA, $unitB, $ruanganA1, $ruanganA2, $ruanganB1, $pemohon, $pegawai, $pjBaru, $aset] =
             $this->siapkanDataValidasiJenisMutasi();
 
-        // 1. Buat Draf 1 (pindah ke Ruang A2) lengkap dengan lampiran
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'draft',
@@ -803,7 +773,6 @@ class MutasiAsetTest extends TestCase
             ->latest('id_pengajuan')
             ->firstOrFail();
 
-        // 2. Buat Pengajuan Baru 2 untuk aset yang sama dan langsung kirim (sedang proses di Dekan)
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.mutasi.store'), [
                 'aksi' => 'diajukan',
@@ -826,13 +795,11 @@ class MutasiAsetTest extends TestCase
             ->latest('id_pengajuan')
             ->firstOrFail();
 
-        // Saat Mutasi 2 masih proses di Dekan, klik Kirim pada Draf 1 WAJIB ditolak
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.kirim', $draftLama->id_pengajuan))
             ->assertSessionHasErrors('status');
         $this->assertSame('draft', $draftLama->fresh()->status);
 
-        // 3. Simulasikan Mutasi 2 selesai dieksekusi: aset kini sudah resmi berada di Ruang A2
         $mutasiAktif->update(['status' => 'selesai']);
         PenempatanAset::query()
             ->where('id_aset', $aset->id_aset)
@@ -847,7 +814,6 @@ class MutasiAsetTest extends TestCase
             'keterangan' => 'Hasil eksekusi mutasi aktif',
         ]);
 
-        // Klik Kirim langsung pada Draf 1 (yang tujuannya juga Ruang A2) tetap WAJIB ditolak
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.kirim', $draftLama->id_pengajuan))
             ->assertSessionHasErrors('status');
@@ -876,7 +842,6 @@ class MutasiAsetTest extends TestCase
             'id_pengguna_pj' => null,
         ]);
 
-        // Operator mencoba override ruangan tujuan kembali ke Ruang A1 (ruangan asal) -> wajib ditolak
         $this->actingAs($operator)
             ->post(route('mutasi.proses', $pengajuan->id_pengajuan), [
                 'tanggal_eksekusi' => now()->toDateString(),
@@ -891,7 +856,6 @@ class MutasiAsetTest extends TestCase
         $this->assertSame('disetujui_pimpinan', $pengajuan->fresh()->status);
         $this->assertSame($ruanganA1->id_ruangan, $aset->fresh()->penempatanAktif->id_ruangan);
 
-        // Eksekusi valid tanpa mengisi PJ baru -> ruangan pindah ke Ruang A2 dan PJ lama tetap dipertahankan di Master Aset
         $this->actingAs($operator)
             ->post(route('mutasi.proses', $pengajuan->id_pengajuan), [
                 'tanggal_eksekusi' => now()->toDateString(),

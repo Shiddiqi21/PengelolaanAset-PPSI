@@ -2,9 +2,6 @@
 
 namespace App\Support;
 
-/**
- * Konstanta status dan jenis tindak lanjut untuk tugas perbaikan & pemeliharaan aset.
- */
 final class StatusPekerjaanTeknisi
 {
     public const STATUS_DITUGASKAN = 'ditugaskan';
@@ -37,11 +34,6 @@ final class StatusPekerjaanTeknisi
 
     public const TINDAK_TIDAK_DAPAT_DIPERBAIKI = 'tidak_dapat_diperbaiki';
 
-    /**
-     * Seluruh status item perbaikan yang menandakan tiket perbaikan masih aktif.
-     *
-     * @var list<string>
-     */
     public const STATUS_PERBAIKAN_AKTIF = [
         'menunggu',
         'diperiksa',
@@ -54,11 +46,6 @@ final class StatusPekerjaanTeknisi
         'dalam_perbaikan',
     ];
 
-    /**
-     * Status item perbaikan yang sudah masuk ranah teknisi dan belum ditutup.
-     *
-     * @var list<string>
-     */
     public const STATUS_PERBAIKAN_TEKNISI_AKTIF = [
         self::STATUS_DITUGASKAN,
         self::STATUS_DALAM_PEMERIKSAAN,
@@ -69,11 +56,6 @@ final class StatusPekerjaanTeknisi
         'diperiksa',
     ];
 
-    /**
-     * Status pemeliharaan berkala yang masih aktif (belum selesai/dibatalkan).
-     *
-     * @var list<string>
-     */
     public const STATUS_PEMELIHARAAN_AKTIF = [
         self::STATUS_DITUGASKAN,
         'terjadwal',
@@ -84,11 +66,6 @@ final class StatusPekerjaanTeknisi
         'dalam_proses',
     ];
 
-    /**
-     * Status pemeliharaan yang mengunci jadwal agar tidak dapat dihapus.
-     *
-     * @var list<string>
-     */
     public const STATUS_PEMELIHARAAN_TERKUNCI_HAPUS = [
         self::STATUS_DALAM_PEMERIKSAAN,
         self::STATUS_DALAM_PENGERJAAN,
@@ -98,21 +75,11 @@ final class StatusPekerjaanTeknisi
         self::STATUS_SELESAI,
     ];
 
-    /**
-     * Status pekerjaan yang menunggu peninjauan / keputusan Kasi Aset.
-     *
-     * @var list<string>
-     */
     public const STATUS_MENUNGGU_KASI = [
         self::STATUS_MENUNGGU_TINDAK_LANJUT_KASI,
         self::STATUS_MENUNGGU_KEPUTUSAN_KASI,
     ];
 
-    /**
-     * Status saat teknisi diperbolehkan memperbarui pemeriksaan/pengerjaan/penyelesaian.
-     *
-     * @var list<string>
-     */
     public const STATUS_TEKNISI_DAPAT_PROSES = [
         self::STATUS_DITUGASKAN,
         'terjadwal',
@@ -123,11 +90,6 @@ final class StatusPekerjaanTeknisi
         'diperiksa',
     ];
 
-    /**
-     * Status terminal (ditutup) bagi item perbaikan.
-     *
-     * @var list<string>
-     */
     public const STATUS_PERBAIKAN_TERMINAL = [
         self::STATUS_SELESAI,
         self::STATUS_TIDAK_DAPAT_DIPERBAIKI,
@@ -135,11 +97,6 @@ final class StatusPekerjaanTeknisi
         'ditolak',
     ];
 
-    /**
-     * Label dan nada badge konsisten untuk status perbaikan/pemeliharaan.
-     *
-     * @return array{label: string, nada: string}
-     */
     public static function metaStatus(?string $status): array
     {
         return match ($status) {
@@ -162,11 +119,6 @@ final class StatusPekerjaanTeknisi
         };
     }
 
-    /**
-     * Label status ringkas & ramah pengguna untuk Pemohon dan Pegawai (tanpa istilah internal Kasi/vendor).
-     *
-     * @return array{label: string, nada: string}
-     */
     public static function metaStatusPublik(?string $status): array
     {
         return match ($status) {

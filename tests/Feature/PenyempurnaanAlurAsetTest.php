@@ -116,7 +116,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $asetUnitA = $this->buatAsetDiRuangan($ruangA1, $pemohon);
         $asetUnitB = $this->buatAsetDiRuangan($ruangB, $pjUnitB);
 
-        // Tutup penempatan lama & buat penempatan hasil mutasi resmi
         PenempatanAset::query()->where('id_aset', $asetUnitA->id_aset)->update(['tanggal_selesai' => now()->subDay()]);
 
         $pengajuanMutasi = Pengajuan::query()->create([
@@ -145,7 +144,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
             'keterangan' => 'Mutasi resmi ke Lab SI Baru',
         ]);
 
-        // Akses halaman utama
         $this->actingAs($pemohon)
             ->get(route('pemohon.riwayat-perpindahan'))
             ->assertOk()
@@ -157,7 +155,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
                 $this->assertNotContains($asetUnitB->kode_aset, $kodeList);
             });
 
-        // Filter status aktif & pencarian nomor mutasi
         $this->actingAs($pemohon)
             ->get(route('pemohon.riwayat-perpindahan', ['status' => 'aktif', 'q' => 'MTS-2026-0001']))
             ->assertOk()
@@ -185,19 +182,16 @@ class PenyempurnaanAlurAsetTest extends TestCase
             'status' => 'terjadwal',
         ]);
 
-        // Operator: perlu verifikasi = 0, perbaikan aktif = 0, jadwal pemeliharaan = 1
         $this->actingAs($operator)->get('/operator')->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('kpi.1.nilai', '0')
                 ->where('kpi.2.nilai', '0')
                 ->where('kpi.3.nilai', '1'));
 
-        // Pimpinan: perlu persetujuan = 0 (tidak fallback ke 3)
         $this->actingAs($pimpinan)->get('/pimpinan')->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('kpi.2.nilai', '0'));
 
-        // Pemohon saat pengajuan saya tidak kosong tapi aset unit = 0 -> KPI aset unit tampil 0
         [$unitKosong] = [$this->buatUnitDanRuangan('Unit Kosong', '999')[0]];
         $pemohonKosong = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unitKosong->id_unit]);
         Pengajuan::query()->create([
@@ -213,7 +207,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('kpi.0.nilai', '0'));
 
-        // Teknisi memiliki riwayat selesai tanpa tugas aktif -> tugas aktif tampil 0
         $pengajuanSelesai = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
             'nomor_pengajuan' => 'PRB-2026-0001',
@@ -276,7 +269,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $pemohon = $this->akun(PeranNama::PEMOHON, ['id_unit' => $unit->id_unit]);
         $operator = $this->akun(PeranNama::OPERATOR);
 
-        // Jalur sharing_internal
         $asetBaik = $this->buatAsetDiRuangan($ruangan, $pemohon, 'baik');
         $pengajuanSharing = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
@@ -300,7 +292,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $this->assertEquals('dihapus', $asetBaik->status_aset);
         $this->assertEquals('baik', $asetBaik->kondisi);
 
-        // Jalur hibah_luar mempertahankan kondisi kurang_baik
         $asetKurangBaik = $this->buatAsetDiRuangan($ruangan, $pemohon, 'kurang_baik');
         $pengajuanHibah = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
@@ -342,14 +333,12 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $asetA = $this->buatAsetDiRuangan($ruangA, $pemohonA);
         $asetB = $this->buatAsetDiRuangan($ruangB, null);
 
-        // 1. Pemohon unit A tidak dapat mengajukan perbaikan aset unit B
         $this->actingAs($pemohonA)->post(route('pemohon.perbaikan.store'), [
             'id_aset' => $asetB->id_aset,
             'tingkat_kerusakan' => 'kurang_baik',
             'deskripsi_kerusakan' => 'Mati total',
         ])->assertSessionHasErrors('id_aset');
 
-        // 2. Pemohon unit A berhasil mengajukan perbaikan aset A
         $this->actingAs($pemohonA)->post(route('pemohon.perbaikan.store'), [
             'id_aset' => $asetA->id_aset,
             'tingkat_kerusakan' => 'kurang_baik',
@@ -358,18 +347,15 @@ class PenyempurnaanAlurAsetTest extends TestCase
 
         $itemPerbaikan = ItemPerbaikan::query()->where('id_aset', $asetA->id_aset)->firstOrFail();
 
-        // 3. Pengajuan kedua untuk aset A yang masih memiliki tiket aktif ditolak
         $this->actingAs($pemohonA)->post(route('pemohon.perbaikan.store'), [
             'id_aset' => $asetA->id_aset,
             'tingkat_kerusakan' => 'rusak_berat',
             'deskripsi_kerusakan' => 'Tiket ganda',
         ])->assertSessionHasErrors('id_aset');
 
-        // Simulasikan persetujuan pimpinan sehingga status_perbaikan = 'disetujui'
         $itemPerbaikan->update(['status_perbaikan' => 'disetujui']);
         $itemPerbaikan->pengajuan->update(['status' => 'disetujui_pimpinan']);
 
-        // 4. Operator menugaskan Teknisi internal terlebih dahulu (alur baru: keputusan vendor ditentukan teknisi setelah pemeriksaan)
         $this->actingAs($operator)->post(route('perbaikan.tugaskan', $itemPerbaikan->id_item_perbaikan), [
             'jenis_pelaksana' => 'teknisi',
             'id_teknisi' => $teknisi->id_pengguna,
@@ -381,7 +367,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $this->assertEquals($teknisi->id_pengguna, $itemPerbaikan->id_teknisi);
         $this->assertEquals('dalam_perbaikan', $asetA->status_aset);
 
-        // 4b. Teknisi memeriksa dan melaporkan butuh bantuan vendor + melampirkan bukti bon/dokumen
         Storage::fake('public');
         $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $itemPerbaikan->id_item_perbaikan), [
             'aksi' => 'butuh_vendor',
@@ -390,7 +375,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
             'bukti_pemeriksaan' => UploadedFile::fake()->create('bukti_panel.jpg', 50, 'image/jpeg'),
         ])->assertRedirect(route('teknisi.tugas', ['tab' => 'perbaikan']));
 
-        // 4c. Kasi Aset mencatat penawaran & menetapkan vendor lewat alur Evaluasi Vendor Perbaikan
         $kasiAset = $this->akun(PeranNama::KASI_ASET);
         $this->actingAs($kasiAset)->post(route('kasi-aset.evaluasi-vendor.penawaran.store', [
             'tipe' => 'perbaikan',
@@ -418,7 +402,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $this->assertTrue((bool) $itemPerbaikan->perlu_vendor);
         $this->assertEquals($vendor->id_vendor, $itemPerbaikan->id_vendor);
 
-        // 5. Teknisi Penanggung Jawab menginputkan hasil perbaikan vendor di halaman teknisi
         $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $itemPerbaikan->id_item_perbaikan), [
             'aksi' => 'selesai',
             'status_perbaikan' => 'selesai',
@@ -461,7 +444,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
             'jalur_pengerjaan' => 'internal',
         ]);
 
-        // Kasus A: Teknisi menyatakan tidak ekonomis diperbaiki -> kondisi_akhir = rusak_berat
         $this->actingAs($teknisi)->post(route('teknisi.tugas.update', $ip1->id_item_perbaikan), [
             'aksi' => 'selesai',
             'status_perbaikan' => 'selesai',
@@ -474,7 +456,6 @@ class PenyempurnaanAlurAsetTest extends TestCase
         $this->assertEquals('aktif', $aset1->status_aset);
         $this->assertEquals('rusak_berat', $aset1->kondisi);
 
-        // Kasus B: Teknisi memperbaiki parsial -> kondisi_akhir = kurang_baik
         $p2 = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
             'nomor_pengajuan' => 'PRB-2026-0102',

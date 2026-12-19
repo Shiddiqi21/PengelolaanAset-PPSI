@@ -32,10 +32,6 @@ class EvaluasiVendorController extends Controller
         $this->statusService = $statusService ?? app(PengajuanStatusService::class);
     }
 
-    /**
-     * Tambahkan penawaran vendor ke rangkaian evaluasi pekerjaan (perbaikan atau pemeliharaan).
-     * Status pekerjaan tetap menunggu_tindak_lanjut_kasi selama penetapan belum dikonfirmasi.
-     */
     public function simpanPenawaran(Request $request, string $tipe, int $id): RedirectResponse
     {
         $konteks = $this->resolveKonteks($tipe, $id);
@@ -135,9 +131,6 @@ class EvaluasiVendorController extends Controller
         return back()->with('status', 'Penawaran vendor berhasil ditambahkan ke daftar evaluasi transaksi ini.');
     }
 
-    /**
-     * Hapus penawaran draft sebelum vendor ditetapkan oleh Kasi Aset.
-     */
     public function hapusPenawaran(Request $request, PenawaranVendor $penawaranVendor): RedirectResponse
     {
         $penawaranVendor->loadMissing('evaluasiVendor');
@@ -165,10 +158,6 @@ class EvaluasiVendorController extends Controller
         return back()->with('status', 'Penawaran draft berhasil dihapus.');
     }
 
-    /**
-     * Kasi Aset menetapkan vendor terpilih dari penawaran yang masuk dan melanjutkan pekerjaan ke teknisi.
-     * Status perbaikan berubah menjadi dalam_perbaikan; pemeliharaan menjadi dalam_proses.
-     */
     public function tetapkanVendor(Request $request, string $tipe, int $id): RedirectResponse
     {
         $konteks = $this->resolveKonteks($tipe, $id);
@@ -238,7 +227,6 @@ class EvaluasiVendorController extends Controller
             $namaVendor = $penawaranTerpilih->vendor?->nama_vendor ?? 'Vendor terpilih';
 
             if ($tipe === 'perbaikan') {
-                /** @var ItemPerbaikan $entitas */
                 $entitas->update([
                     'id_vendor' => $penawaranTerpilih->id_vendor,
                     'perlu_vendor' => true,
@@ -260,7 +248,6 @@ class EvaluasiVendorController extends Controller
                     ]);
                 }
             } else {
-                /** @var PemeliharaanAset $entitas */
                 $entitas->update([
                     'id_vendor' => $penawaranTerpilih->id_vendor,
                     'catatan_kasi' => $validated['catatan_kasi'],
@@ -280,9 +267,6 @@ class EvaluasiVendorController extends Controller
         return back()->with('status', "Vendor {$penawaranTerpilih->vendor?->nama_vendor} berhasil ditetapkan dan pekerjaan diteruskan ke teknisi.");
     }
 
-    /**
-     * Kasi Aset mengisi evaluasi hasil pekerjaan vendor setelah pekerjaan diselesaikan oleh teknisi.
-     */
     public function simpanEvaluasiHasil(Request $request, EvaluasiVendor $evaluasiVendor): RedirectResponse
     {
         $evaluasiVendor->loadMissing(['itemPerbaikan', 'pemeliharaan', 'vendorTerpilih', 'evaluasiHasil']);
@@ -377,9 +361,6 @@ class EvaluasiVendorController extends Controller
         return back()->with('status', 'Evaluasi hasil pekerjaan vendor berhasil disimpan sebagai riwayat transaksi.');
     }
 
-    /**
-     * Sajikan dokumen penawaran vendor secara terotorisasi.
-     */
     public function lihatDokumenPenawaran(Request $request, PenawaranVendor $penawaranVendor): BinaryFileResponse|StreamedResponse
     {
         $penawaranVendor->loadMissing('evaluasiVendor');
@@ -391,9 +372,6 @@ class EvaluasiVendorController extends Controller
         );
     }
 
-    /**
-     * Sajikan bukti hasil pekerjaan pada evaluasi vendor secara terotorisasi.
-     */
     public function lihatBuktiHasil(Request $request, EvaluasiHasilVendor $evaluasiHasil): BinaryFileResponse|StreamedResponse
     {
         $evaluasiHasil->loadMissing('evaluasiVendor');
@@ -405,11 +383,6 @@ class EvaluasiVendorController extends Controller
         );
     }
 
-    /**
-     * Format satu objek evaluasi vendor (penawaran + terpilih + evaluasi hasil) untuk Inertia.
-     *
-     * @return array<string, mixed>|null
-     */
     public static function formatEvaluasi(?EvaluasiVendor $evaluasi, ?string $statusPekerjaan = null): ?array
     {
         if (! $evaluasi) {
@@ -484,11 +457,6 @@ class EvaluasiVendorController extends Controller
         ];
     }
 
-    /**
-     * Ambil seluruh riwayat transaksi vendor historis sebagai referensi Kasi Aset pada transaksi baru.
-     *
-     * @return list<array<string, mixed>>
-     */
     public static function ambilRiwayatVendorReferensi(): array
     {
         return EvaluasiVendor::query()
@@ -553,9 +521,6 @@ class EvaluasiVendorController extends Controller
             ->all();
     }
 
-    /**
-     * @return array{entitas: ItemPerbaikan|PemeliharaanAset, id: int, status: string, id_teknisi: int|null}
-     */
     private function resolveKonteks(string $tipe, int $id): array
     {
         if ($tipe === 'perbaikan') {
@@ -659,9 +624,6 @@ class EvaluasiVendorController extends Controller
         };
     }
 
-    /**
-     * Halaman Evaluasi & Perbandingan Vendor Kasi Aset (1 rangkaian 2 tahap + riwayat performa vendor).
-     */
     public function index(Request $request): Response
     {
         $daftarVendor = Vendor::query()
@@ -746,7 +708,6 @@ class EvaluasiVendorController extends Controller
             ];
         })->values();
 
-        // Ringkasan performa historis per vendor untuk bahan perbandingan pemesanan berikutnya
         $semuaEvaluasi = EvaluasiVendor::query()
             ->with('vendorTerpilih')
             ->whereIn('status_evaluasi', ['pemilihan', 'selesai'])
@@ -776,7 +737,6 @@ class EvaluasiVendorController extends Controller
             ->sortByDesc('rata_skor')
             ->values();
 
-        // Item pengadaan menunggu Kasi Aset (tetap tampilkan pengajuan yang masih memiliki item tanpa vendor)
         $pengadaanMenunggu = Pengajuan::query()
             ->with(['pemohon.unit', 'itemPengadaan.vendor', 'itemPengadaan.kategori'])
             ->where('jenis_pengajuan', 'pengadaan')
@@ -827,10 +787,6 @@ class EvaluasiVendorController extends Controller
         ]);
     }
 
-    /**
-     * Tahap 1 Rangkaian Evaluasi: Simpan perbandingan kandidat vendor + alasan pemilihan,
-     * sekaligus menetapkan vendor terpilih ke item-item pengadaan yang dicakup.
-     */
     public function storePemilihan(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -869,7 +825,6 @@ class EvaluasiVendorController extends Controller
             ]);
         }
 
-        // Tolak jika ada item yang sudah memiliki vendor aktif agar tidak duplikat evaluasi
         $itemSudahBervendor = $items->first(fn ($it) => ! empty($it->id_vendor));
         if ($itemSudahBervendor) {
             $namaVendorLama = $itemSudahBervendor->vendor?->nama_vendor ?? 'vendor terpilih';
@@ -942,10 +897,6 @@ class EvaluasiVendorController extends Controller
         );
     }
 
-    /**
-     * Ubah Vendor & Perbandingan Kandidat pada riwayat evaluasi yang masih di Tahap 1
-     * (belum masuk Tahap 2 / belum diteruskan ke Operator) tanpa membuat duplikat riwayat.
-     */
     public function updatePemilihan(Request $request, EvaluasiVendor $evaluasiVendor): RedirectResponse
     {
         if ($evaluasiVendor->status_evaluasi !== 'pemilihan') {
@@ -1048,10 +999,6 @@ class EvaluasiVendorController extends Controller
         return back()->with('status', "Pilihan vendor pada riwayat evaluasi berhasil diperbarui menjadi {$namaVendor}.");
     }
 
-    /**
-     * Tahap 2 Rangkaian Evaluasi: Evaluasi kinerja vendor saat barang diterima oleh Kasi Aset,
-     * sekaligus meneruskan pengajuan terkait ke Operator untuk pengecekan fisik & distribusi.
-     */
     public function storePenerimaan(Request $request, EvaluasiVendor $evaluasiVendor): RedirectResponse
     {
         if ($evaluasiVendor->status_evaluasi !== 'pemilihan') {
@@ -1087,7 +1034,6 @@ class EvaluasiVendorController extends Controller
         $teruskan = $request->boolean('teruskan_ke_operator', true);
         $diteruskanCount = 0;
 
-        // Validasi tegas: input Barang Diterima (Tahap 2) terkunci sampai 100% item pengajuan terkait memiliki vendor
         $idsCek = collect($evaluasiVendor->pengajuan_ids ?: ($evaluasiVendor->id_pengajuan ? [$evaluasiVendor->id_pengajuan] : []))
             ->map(fn ($id) => (int) $id)
             ->unique()
@@ -1146,7 +1092,6 @@ class EvaluasiVendorController extends Controller
                 'waktu_evaluasi_penerimaan' => now(),
             ]);
 
-            // Tandai item milik vendor terpilih pada pengajuan terkait sudah diterima Kasi Aset
             $updateItemPayload = [
                 'tanggal_diterima_kasi' => $validated['tanggal_diterima'],
                 'diteruskan_operator_at' => $teruskan ? now() : null,
@@ -1179,7 +1124,6 @@ class EvaluasiVendorController extends Controller
                     . "[Barang Diterima Kasi & Evaluasi Vendor: {$namaVendor}, Skor {$validated['skor_vendor']}/5, Pengiriman: {$validated['ketepatan_pengiriman']}]";
 
                 foreach ($daftarPengajuan as $pengajuan) {
-                    // Jangan pindahkan status pengajuan keluar dari 'diteruskan_kasi' bila masih ada item lain yang belum punya vendor
                     $pengajuan->loadMissing('itemPengadaan');
                     $adaItemBelumVendor = $pengajuan->itemPengadaan
                         ->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak')
@@ -1214,9 +1158,6 @@ class EvaluasiVendorController extends Controller
         return back()->with('status', $pesan);
     }
 
-    /**
-     * Tampilkan file Nota / Faktur Pembelian yang diunggah pada Evaluasi Vendor (Tahap 2).
-     */
     public function lihatNota(EvaluasiVendor $evaluasiVendor): BinaryFileResponse
     {
         if (! $evaluasiVendor->nota_path || ! Storage::disk('public')->exists($evaluasiVendor->nota_path)) {

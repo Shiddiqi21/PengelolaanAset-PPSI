@@ -14,11 +14,6 @@ class MenuDanHalamanTest extends TestCase
 {
     use RefreshDatabase;
 
-    /**
-     * Menu tiap peran mengikuti desain Figma.
-     *
-     * @return array<string, array{0: string, 1: string, 2: list<string>}>
-     */
     public static function peranDanMenu(): array
     {
         return [
@@ -49,9 +44,6 @@ class MenuDanHalamanTest extends TestCase
         ];
     }
 
-    /**
-     * @param  list<string>  $menuDiharapkan
-     */
     #[DataProvider('peranDanMenu')]
     public function test_each_role_sees_its_own_dashboard_and_menu(string $namaPeran, string $beranda, array $menuDiharapkan): void
     {

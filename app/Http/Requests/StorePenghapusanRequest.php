@@ -10,19 +10,11 @@ use Illuminate\Validation\Validator;
 
 class StorePenghapusanRequest extends FormRequest
 {
-    /**
-     * Tentukan apakah pengguna memiliki hak akses untuk mengajukan penghapusan aset.
-     */
     public function authorize(): bool
     {
         return $this->user()?->hasRole('pemohon') ?? false;
     }
 
-    /**
-     * Aturan validasi pengajuan penghapusan aset baru.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         $rules = [
@@ -43,9 +35,6 @@ class StorePenghapusanRequest extends FormRequest
         return $rules;
     }
 
-    /**
-     * Validasi lanjutan: cegah duplikasi aset, aset non-aktif, dan bentrok pengajuan aktif lain.
-     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator) {
@@ -63,14 +52,12 @@ class StorePenghapusanRequest extends FormRequest
                     continue;
                 }
 
-                // 1. Cek duplikasi aset dalam formulir
                 if (in_array($idAset, $asetIds, true)) {
                     $validator->errors()->add("items.{$idx}.id_aset", 'Aset ini telah ditambahkan lebih dari satu kali dalam daftar penghapusan.');
                     continue;
                 }
                 $asetIds[] = $idAset;
 
-                // 2. Cek status aset
                 $aset = Aset::with(['penempatanAktif.ruangan'])->find($idAset);
                 if (! $aset) {
                     continue;
@@ -81,14 +68,12 @@ class StorePenghapusanRequest extends FormRequest
                     continue;
                 }
 
-                // 3. Cek kepemilikan unit kerja pemohon
                 $penempatanAktif = $aset->penempatanAktif;
                 if (! empty($user->id_unit) && $penempatanAktif && $penempatanAktif->ruangan?->id_unit !== $user->id_unit) {
                     $validator->errors()->add("items.{$idx}.id_aset", "Aset \"{$aset->nama_barang}\" berada di luar unit kerja Anda.");
                     continue;
                 }
 
-                // 4. Cek bentrok pengajuan aktif (mutasi, penghapusan, atau perbaikan non-draft)
                 $alasanBentrok = \App\Support\AsetGuard::alasanTransaksiAktif((int) $idAset);
 
                 if ($alasanBentrok !== null) {
@@ -99,11 +84,6 @@ class StorePenghapusanRequest extends FormRequest
         });
     }
 
-    /**
-     * Pesan validasi dalam Bahasa Indonesia.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

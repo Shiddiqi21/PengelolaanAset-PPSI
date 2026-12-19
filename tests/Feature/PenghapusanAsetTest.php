@@ -99,19 +99,16 @@ class PenghapusanAsetTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $pegawai = $this->akun(PeranNama::PEGAWAI);
 
-        // 1. Pemohon dapat membuka formulir buat usulan penghapusan
         $this->actingAs($pemohon)
             ->get(route('pemohon.penghapusan'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Penghapusan/Create'));
 
-        // 2. Operator dapat membuka meja kerja pemrosesan penghapusan
         $this->actingAs($operator)
             ->get(route('penghapusan.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Penghapusan/Index'));
 
-        // 3. Pegawai tidak berhak membuka formulir penghapusan pemohon / meja kerja operator (403)
         $this->actingAs($pegawai)
             ->get(route('pemohon.penghapusan'))
             ->assertForbidden();
@@ -161,7 +158,6 @@ class PenghapusanAsetTest extends TestCase
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // 1. Tanpa berkas ditolak jika aksi === 'diajukan'
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.penghapusan.store'), [
                 'aksi' => 'diajukan',
@@ -174,7 +170,6 @@ class PenghapusanAsetTest extends TestCase
             ])
             ->assertSessionHasErrors(['lampiran']);
 
-        // 2. Dengan berkas berhasil diajukan
         $berkas = UploadedFile::fake()->create('foto_kondisi_rusak.jpg', 300, 'image/jpeg');
 
         $response = $this->actingAs($pemohon)
@@ -207,7 +202,6 @@ class PenghapusanAsetTest extends TestCase
         $aset1 = $this->buatAsetAktif($ruangan, $pemohon);
         $aset2 = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // Buat draf awal
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.penghapusan.store'), [
             'aksi' => 'draft',
             'perihal' => 'Draf Usulan Awal',
@@ -221,12 +215,10 @@ class PenghapusanAsetTest extends TestCase
         $pengajuan = Pengajuan::query()->where('id_pemohon', $pemohon->id_pengguna)->first();
         $this->assertEquals('draft', $pengajuan->status);
 
-        // Buka halaman edit
         $this->actingAs($pemohon)
             ->get(route('pemohon.penghapusan.edit', $pengajuan->id_pengajuan))
             ->assertOk();
 
-        // Update draf menjadi diajukan dengan menambah aset2 dan melampirkan berkas
         $berkas = UploadedFile::fake()->create('surat_usulan.pdf', 200, 'application/pdf');
 
         $this->actingAs($pemohon)
@@ -256,7 +248,6 @@ class PenghapusanAsetTest extends TestCase
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // Buat draf tanpa dokumen
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.penghapusan.store'), [
             'aksi' => 'draft',
             'perihal' => 'Draf Tanpa Dokumen',
@@ -270,7 +261,6 @@ class PenghapusanAsetTest extends TestCase
         $pengajuan = Pengajuan::query()->where('id_pemohon', $pemohon->id_pengguna)->first();
         $this->assertEquals('draft', $pengajuan->status);
 
-        // Coba kirim via kirimDraft endpoint
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.kirim', $pengajuan->id_pengajuan))
             ->assertSessionHasErrors(['status']);
@@ -294,7 +284,6 @@ class PenghapusanAsetTest extends TestCase
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // 1. Pengajuan pengembalian oleh Ketua Departemen ke Dekan
         $berkas = UploadedFile::fake()->create('usulan_sharing.pdf', 300, 'application/pdf');
         $this->actingAs($pemohon)->post(route('pemohon.pengajuan.penghapusan.store'), [
             'aksi' => 'diajukan',
@@ -309,25 +298,21 @@ class PenghapusanAsetTest extends TestCase
 
         $pengajuan = Pengajuan::query()->where('id_pemohon', $pemohon->id_pengguna)->first();
 
-        // 2. Persetujuan Dekan -> diarahkan ke Wadek II
         $this->actingAs($dekan)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'setujui',
             'catatan' => 'Disetujui Dekan untuk ditindaklanjuti Fakultas.',
         ]);
 
-        // 3. Verifikasi Wakil Dekan II -> diteruskan ke Kepala Kantor
         $this->actingAs($wadek2)->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'setujui',
             'catatan' => 'Diverifikasi diterima oleh Wadek II.',
         ]);
 
-        // 4. Konfirmasi Kepala Kantor -> diteruskan ke Kasi Aset
         $this->actingAs($kepalaKantor)->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
             'keputusan' => 'teruskan_kasi',
             'catatan' => 'Dikonfirmasi untuk diteruskan ke Kasi Aset.',
         ]);
 
-        // 5. Disposisi Kasi Aset -> Operator
         $this->actingAs($kasiAset)->post(route('kasi-aset.disposisi.proses', $pengajuan->id_pengajuan), [
             'catatan' => 'Silakan dieksekusi oleh Operator.',
         ]);
@@ -335,14 +320,12 @@ class PenghapusanAsetTest extends TestCase
         $pengajuan->refresh();
         $this->assertEquals('disetujui_pimpinan', $pengajuan->status);
 
-        // 5. Validasi: Operator eksekusi sharing internal tanpa pihak_penerima harus gagal
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'jalur_penghapusan' => 'sharing_internal',
             'tanggal_penghapusan' => now()->toDateString(),
             'pihak_penerima' => '',
         ])->assertSessionHasErrors(['pihak_penerima']);
 
-        // 6. Eksekusi sukses dengan pihak_penerima
         $skRektor = UploadedFile::fake()->create('sk_sharing.pdf', 250, 'application/pdf');
 
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
@@ -357,18 +340,15 @@ class PenghapusanAsetTest extends TestCase
         $pengajuan->refresh();
         $this->assertEquals('selesai', $pengajuan->status);
 
-        // Cek data item_penghapusan
         $item = ItemPenghapusan::query()->where('id_pengajuan', $pengajuan->id_pengajuan)->first();
         $this->assertEquals('sharing_internal', $item->jalur_penghapusan);
         $this->assertEquals('Laboratorium Komputer Dasar FMIPA UNAND', $item->pihak_penerima);
         $this->assertStringContainsString('89/UN16.R/TU/2026', $item->catatan_tim_penilai);
 
-        // Cek master aset
         $aset->refresh();
         $this->assertEquals('dihapus', $aset->status_aset);
         $this->assertEquals('rusak_berat', $aset->kondisi);
 
-        // Cek penempatan aset lama ditutup
         $penempatan = PenempatanAset::query()->where('id_aset', $aset->id_aset)->first();
         $this->assertNotNull($penempatan->tanggal_selesai);
     }
@@ -384,7 +364,6 @@ class PenghapusanAsetTest extends TestCase
         $ruangan = $this->buatRuangan('Lab Jaringan', 'LAB-301', $unit);
         $aset = $this->buatAsetAktif($ruangan, $pemohon);
 
-        // Buat pengajuan langsung disetujui_pimpinan
         $pengajuan = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
             'nomor_pengajuan' => 'HPS-2026-0099',
@@ -399,7 +378,6 @@ class PenghapusanAsetTest extends TestCase
             'id_aset' => $aset->id_aset,
         ]);
 
-        // Eksekusi Operator via jalur hibah_luar
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'jalur_penghapusan' => 'hibah_luar',
             'tanggal_penghapusan' => now()->toDateString(),
@@ -441,7 +419,6 @@ class PenghapusanAsetTest extends TestCase
             'id_aset' => $aset->id_aset,
         ]);
 
-        // 1. Validasi: Form lelang wajib catatan peneliti, penilai, dan nilai taksiran
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'jalur_penghapusan' => 'penjualan_lelang',
             'tanggal_penghapusan' => now()->toDateString(),
@@ -450,7 +427,6 @@ class PenghapusanAsetTest extends TestCase
             'nilai_taksiran' => '',
         ])->assertSessionHasErrors(['catatan_tim_peneliti', 'catatan_tim_penilai', 'nilai_taksiran']);
 
-        // 2. Berhasil dieksekusi dengan kelengkapan data lelang
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'jalur_penghapusan' => 'penjualan_lelang',
             'tanggal_penghapusan' => now()->toDateString(),
@@ -568,7 +544,6 @@ class PenghapusanAsetTest extends TestCase
         $ruangan = $this->buatRuangan('Lab AI', 'LAI-201', $unit);
         $gudang = $this->buatRuangan('Gudang Aset Fakultas', 'GDG-001', $unit);
 
-        // 1. Tindak Lanjut 1: DIHAPUS
         $asetHapus = $this->buatAsetAktif($ruangan, $pemohon);
         $p1 = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
@@ -589,7 +564,6 @@ class PenghapusanAsetTest extends TestCase
         $this->assertEquals('dihapus', $asetHapus->fresh()->status_aset);
         $this->assertEquals('selesai', $p1->fresh()->status);
 
-        // 2. Tindak Lanjut 2: DIPERBAIKI (otomatis masuk antrean perbaikan Fakultas)
         $asetPerbaiki = $this->buatAsetAktif($ruangan, $pemohon);
         $p2 = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
@@ -613,7 +587,6 @@ class PenghapusanAsetTest extends TestCase
             'status_perbaikan' => 'disetujui',
         ]);
 
-        // 3. Tindak Lanjut 3: DISIMPAN DI GUDANG
         $asetGudang = $this->buatAsetAktif($ruangan, $pemohon, 'baik');
         $p3 = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
@@ -639,7 +612,6 @@ class PenghapusanAsetTest extends TestCase
             'tanggal_selesai' => null,
         ]);
 
-        // 4. Tindak Lanjut 4: DILELANG (cukup status dilelang & harga lelang, tanpa penaksiran Rektorat di sistem)
         $asetLelang = $this->buatAsetAktif($ruangan, $pemohon);
         $p4 = Pengajuan::query()->create([
             'id_pemohon' => $pemohon->id_pengguna,
@@ -651,13 +623,11 @@ class PenghapusanAsetTest extends TestCase
         ]);
         ItemPenghapusan::query()->create(['id_pengajuan' => $p4->id_pengajuan, 'id_aset' => $asetLelang->id_aset]);
 
-        // Gagal jika harga_lelang kosong
         $this->actingAs($operator)->post(route('penghapusan.proses', $p4->id_pengajuan), [
             'jalur_penghapusan' => 'dilelang',
             'tanggal_penghapusan' => now()->toDateString(),
         ])->assertSessionHasErrors(['nilai_taksiran']);
 
-        // Berhasil hanya dengan harga_lelang (permohonan & penaksiran Rektorat di luar sistem)
         $this->actingAs($operator)->post(route('penghapusan.proses', $p4->id_pengajuan), [
             'jalur_penghapusan' => 'dilelang',
             'tanggal_penghapusan' => now()->toDateString(),
@@ -673,7 +643,6 @@ class PenghapusanAsetTest extends TestCase
             'nilai_penjualan' => 3500000,
         ]);
 
-        // 5. Buat BAST Pengembalian & BAST Lelang dengan Pihak Kedua diketik manual + cek PDF
         $this->actingAs($operator)->post(route('bast.store'), [
             'jenis_bast' => 'pengembalian',
             'id_pengajuan' => $p3->id_pengajuan,
@@ -795,13 +764,11 @@ class PenghapusanAsetTest extends TestCase
 
         $this->assertEquals('selesai', $pengajuan->fresh()->status);
 
-        // 1. Cek status masing-masing aset
         $this->assertEquals('dihapus', $asetHapus->fresh()->status_aset);
         $this->assertEquals('dalam_perbaikan', $asetPerbaiki->fresh()->status_aset);
         $this->assertEquals('disimpan_gudang', $asetGudang->fresh()->status_aset);
         $this->assertEquals('dilelang', $asetLelang->fresh()->status_aset);
 
-        // 2. Cek item_penghapusan masing-masing aset
         $this->assertDatabaseHas('item_penghapusan', [
             'id_item_penghapusan' => $itemHapus->id_item_penghapusan,
             'jalur_penghapusan' => 'dihapus',
@@ -827,7 +794,6 @@ class PenghapusanAsetTest extends TestCase
             'pihak_penerima' => null,
         ]);
 
-        // Field umum tersimpan di item & dokumen pendukung terunggah sekali untuk PKB ini
         $this->assertStringContainsString('155/UN16.15/TU/2026', $itemLelang->fresh()->catatan_tim_penilai);
         $this->assertStringContainsString('Keputusan tindak lanjut ditetapkan', $itemHapus->fresh()->catatan_tim_penilai);
         $this->assertEquals(1, Dokumen::query()
@@ -835,13 +801,11 @@ class PenghapusanAsetTest extends TestCase
             ->where('jenis_dokumen', 'surat_persetujuan')
             ->count());
 
-        // 3. Seluruh penempatan aktif asal di departemen otomatis ditutup
         foreach ($penempatanAwalIds as $penempatanId) {
             $penempatan = PenempatanAset::query()->findOrFail($penempatanId);
             $this->assertNotNull($penempatan->tanggal_selesai);
         }
 
-        // Aset disimpan_gudang mendapat penempatan baru di gudang, aset lain tidak punya penempatan aktif
         $this->assertDatabaseHas('penempatan_aset', [
             'id_aset' => $asetGudang->id_aset,
             'id_ruangan' => $ruanganGudang->id_ruangan,
@@ -851,7 +815,6 @@ class PenghapusanAsetTest extends TestCase
         $this->assertEquals(0, PenempatanAset::query()->where('id_aset', $asetPerbaiki->id_aset)->whereNull('tanggal_selesai')->count());
         $this->assertEquals(0, PenempatanAset::query()->where('id_aset', $asetLelang->id_aset)->whereNull('tanggal_selesai')->count());
 
-        // 4. Hanya aset yang dipilih Diperbaiki Fakultas yang masuk antrean modul Perbaikan Fakultas
         $this->assertDatabaseHas('item_perbaikan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'id_aset' => $asetPerbaiki->id_aset,
@@ -870,7 +833,6 @@ class PenghapusanAsetTest extends TestCase
             'id_aset' => $asetLelang->id_aset,
         ]);
 
-        // Pastikan aset perbaikan tampil di antrean /perbaikan
         $this->actingAs($operator)
             ->get(route('perbaikan.index', ['tab' => 'antrean']))
             ->assertOk()
@@ -882,7 +844,6 @@ class PenghapusanAsetTest extends TestCase
                 $this->assertEquals('disetujui', $ditemukan['status_perbaikan']);
             });
 
-        // 5. Pastikan riwayat pada /penghapusan menampilkan seluruh item dengan jalur masing-masing
         $this->actingAs($operator)
             ->get(route('penghapusan.index', ['tab' => 'riwayat']))
             ->assertOk()
@@ -930,7 +891,6 @@ class PenghapusanAsetTest extends TestCase
         ]);
         $itemLain = ItemPenghapusan::query()->create(['id_pengajuan' => $pengajuanLain->id_pengajuan, 'id_aset' => $asetLain->id_aset]);
 
-        // 1. Gagal jika aset kedua memilih dilelang tanpa mengisi harga_lelang
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'tanggal_penghapusan' => now()->toDateString(),
             'items' => [
@@ -951,7 +911,6 @@ class PenghapusanAsetTest extends TestCase
         $this->assertEquals('aktif', $aset1->fresh()->status_aset);
         $this->assertEquals('aktif', $aset2->fresh()->status_aset);
 
-        // 2. Gagal jika tidak semua aset pada PKB dikirimkan
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'tanggal_penghapusan' => now()->toDateString(),
             'items' => [
@@ -962,7 +921,6 @@ class PenghapusanAsetTest extends TestCase
             ],
         ])->assertSessionHasErrors(['items']);
 
-        // 3. Gagal jika mengirim id_item_penghapusan milik pengajuan lain
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'tanggal_penghapusan' => now()->toDateString(),
             'items' => [
@@ -977,7 +935,6 @@ class PenghapusanAsetTest extends TestCase
             ],
         ])->assertSessionHasErrors(['items.1.id_item_penghapusan']);
 
-        // 4. Berhasil jika kedua aset dilelang dengan harga lelang berbeda masing-masing
         $this->actingAs($operator)->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
             'tanggal_penghapusan' => now()->toDateString(),
             'items' => [
@@ -1022,7 +979,6 @@ class PenghapusanAsetTest extends TestCase
             'id_aset' => $aset->id_aset,
         ]);
 
-        // 1. Tolak sharing_internal kembali ke unit asal sendiri (mode items array)
         $this->actingAs($operator)
             ->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [
                 'tanggal_penghapusan' => now()->toDateString(),
@@ -1034,7 +990,6 @@ class PenghapusanAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('items.0.pihak_penerima');
 
-        // 2. Tolak eksekusi jika aset sudah tidak berstatus aktif
         $aset->update(['status_aset' => 'dihapus']);
         $this->actingAs($operator)
             ->post(route('penghapusan.proses', $pengajuan->id_pengajuan), [

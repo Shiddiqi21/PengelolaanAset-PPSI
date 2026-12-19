@@ -15,9 +15,6 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 
-/**
- * Format ukuran berkas menjadi teks yang mudah dibaca.
- */
 function formatUkuranBerkas(bytes) {
     if (!bytes || bytes === 0) return '0 B';
     const k = 1024;
@@ -34,9 +31,6 @@ const itemTemplate = {
     foto_kerusakan: null,
 };
 
-/**
- * Normalisasi label dan nada badge status dari controller pengajuanPemohon.
- */
 function formatStatusPengajuanPerbaikan(rawStatus = '', fallbackNada = 'peringatan') {
     const key = String(rawStatus).trim().toLowerCase().replace(/\s+/g, '_');
 
@@ -67,7 +61,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
         keterangan: '',
     });
 
-    // Kumpulan ID aset yang sudah dipilih agar tidak dipilih ganda
     const asetTerpilihIds = useMemo(() => {
         return data.items.map((it) => String(it.id_aset)).filter(Boolean);
     }, [data.items]);
@@ -84,12 +77,10 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
     const hapusItem = (index) => {
         if (data.items.length <= 1) return;
 
-        // Bersihkan preview URL
         if (previews[index]?.url) {
             URL.revokeObjectURL(previews[index].url);
         }
 
-        // Susun ulang state previews berdasarkan indeks baru
         setPreviews((prev) => {
             const next = {};
             let newIdx = 0;
@@ -158,7 +149,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
         return errors[`items.${index}.${field}`] || (index === 0 ? errors[field] : null);
     };
 
-    // Kirim formulir pengajuan perbaikan ke backend
     const kirimPengajuan = (e) => {
         e.preventDefault();
 
@@ -175,7 +165,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
         });
     };
 
-    // Kolom tabel riwayat pengajuan
     const kolomRiwayat = [
         {
             kunci: 'nomor_pengajuan',
@@ -248,7 +237,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
             </PageHeader>
 
             <div className="space-y-6">
-                {/* Banner Alur Pengajuan */}
                 <Alert nada="info">
                     <span className="font-semibold">Alur Pengajuan Perbaikan:</span> Pengajuan dari Ketua Departemen diteruskan kepada{' '}
                     <strong>Dekan</strong>, diverifikasi oleh <strong>Wakil Dekan II</strong>, dikonfirmasi oleh{' '}
@@ -267,10 +255,8 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                     </Alert>
                 )}
 
-                {/* Form Utama */}
                 <Card>
                     <form onSubmit={kirimPengajuan} className="space-y-8 p-6">
-                        {/* 1. Ringkasan Pengusul & Tanggal */}
                         <div>
                             <h3 className="text-base font-semibold text-ink-900">1. Data Kepala Unit & Pengajuan</h3>
 
@@ -301,7 +287,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
 
                         <hr className="border-line" />
 
-                        {/* 2. Daftar Barang / Aset yang Diajukan */}
                         <div className="space-y-4">
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                 <div>
@@ -325,7 +310,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                 <div className="text-xs font-medium text-bahaya-600">{errors.items}</div>
                             )}
 
-                            {/* Daftar Kartu Per Barang */}
                             <div className="space-y-6">
                                 {data.items.map((item, idx) => {
                                     const asetItem = getAsetById(item.id_aset);
@@ -336,7 +320,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                             key={idx}
                                             className="rounded-xl border border-line bg-surface/50 p-5 shadow-sm space-y-5 transition-all"
                                         >
-                                            {/* Baris Judul Barang & Tombol Hapus */}
                                             <div className="flex items-center justify-between border-b border-line pb-3">
                                                 <div className="flex items-center gap-2">
                                                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
@@ -366,7 +349,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                 )}
                                             </div>
 
-                                            {/* Pemilihan Aset */}
                                             <div className="space-y-3">
                                                 <Field
                                                     label={`Pilih Aset Tetap #${idx + 1}`}
@@ -400,7 +382,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                     </SelectInput>
                                                 </Field>
 
-                                                {/* Pratinjau Detail Aset Terpilih */}
                                                 {asetItem && (
                                                     <div className="rounded-lg border border-brand-500/30 bg-brand-50/40 p-4 transition-all">
                                                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
@@ -444,7 +425,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                 )}
                                             </div>
 
-                                            {/* Rincian Kerusakan */}
                                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                                 <Field
                                                     label="Perkiraan Tingkat Kerusakan"
@@ -498,7 +478,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                                 </Field>
                                             </div>
 
-                                            {/* Bukti Foto Kerusakan */}
                                             <div>
                                                 <label className="block text-sm font-medium text-ink-900 mb-1">
                                                     Bukti Foto Kerusakan Barang #{idx + 1} (Opsional)
@@ -576,7 +555,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                                 })}
                             </div>
 
-                            {/* Tombol Tambah Barang Bawah */}
                             <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-lg border border-dashed border-brand-300 bg-brand-50/30 p-4">
                                 <div className="text-xs text-ink-600">
                                     Memiliki barang lain di unit Anda yang juga membutuhkan perbaikan? Tambahkan ke dalam tiket ini.
@@ -596,7 +574,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
 
                         <hr className="border-line" />
 
-                        {/* 3. Catatan Tambahan (Opsional) */}
                         <div>
                             <h3 className="text-base font-semibold text-ink-900 mb-1">3. Catatan Tambahan & Kontak Narahubung</h3>
                             <Field
@@ -615,7 +592,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                             </Field>
                         </div>
 
-                        {/* Tombol Simpan & Batal */}
                         <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
                             <TombolLink href={route('pemohon.dashboard')} varian="sekunder">
                                 Batal
@@ -629,7 +605,6 @@ export default function Pengajuan({ pemohon, daftarAset = [], riwayatPengajuan =
                     </form>
                 </Card>
 
-                {/* Tabel Riwayat Pengajuan Perbaikan Terakhir */}
                 <Card
                     judul="Riwayat Pengajuan Perbaikan Terakhir"
                 >

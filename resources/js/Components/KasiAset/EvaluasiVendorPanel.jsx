@@ -185,7 +185,6 @@ export default function EvaluasiVendorPanel({
 
     return (
         <div className="space-y-5">
-            {/* 1. Referensi Riwayat Evaluasi Vendor Sebelumnya (Accordion, default tertutup) */}
             {(bolehKelolaPenawaran || riwayatVendor.length > 0) && (
                 <div className="rounded-xl border border-line bg-white overflow-hidden">
                     <button
@@ -266,7 +265,6 @@ export default function EvaluasiVendorPanel({
                 </div>
             )}
 
-            {/* 2. Fokus Utama: Penawaran Vendor Transaksi Ini */}
             <div className="rounded-xl border border-line bg-white p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
                     <div>
@@ -397,7 +395,6 @@ export default function EvaluasiVendorPanel({
                     </div>
                 )}
 
-                {/* Form Input Penawaran Calon Vendor — 4 Kelompok Terstruktur */}
                 {bolehKelolaPenawaran && tampilFormPenawaran && (
                     <form onSubmit={kirimPenawaran} className="mt-4 rounded-xl border border-brand-200 bg-surface/60 p-5 space-y-5">
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
@@ -416,7 +413,6 @@ export default function EvaluasiVendorPanel({
                             </button>
                         </div>
 
-                        {/* Kelompok A: Identitas dan Harga Penawaran */}
                         <div className="rounded-lg border border-line bg-white p-4 space-y-3">
                             <h6 className="text-[11px] font-bold uppercase tracking-wider text-ink-700">
                                 A. Identitas dan Harga Penawaran
@@ -454,7 +450,6 @@ export default function EvaluasiVendorPanel({
                             </div>
                         </div>
 
-                        {/* Kelompok B: Ruang Lingkup Pekerjaan */}
                         <div className="rounded-lg border border-line bg-white p-4 space-y-3">
                             <h6 className="text-[11px] font-bold uppercase tracking-wider text-ink-700">
                                 B. Ruang Lingkup Pekerjaan
@@ -485,7 +480,6 @@ export default function EvaluasiVendorPanel({
                             </Field>
                         </div>
 
-                        {/* Kelompok C: Ketentuan Layanan dan Garansi */}
                         <div className="rounded-lg border border-line bg-white p-4 space-y-3">
                             <h6 className="text-[11px] font-bold uppercase tracking-wider text-ink-700">
                                 C. Ketentuan Layanan dan Garansi
@@ -549,7 +543,6 @@ export default function EvaluasiVendorPanel({
                             </div>
                         </div>
 
-                        {/* Kelompok D: Ketersediaan, Masa Berlaku, dan Dokumen */}
                         <div className="rounded-lg border border-line bg-white p-4 space-y-3">
                             <h6 className="text-[11px] font-bold uppercase tracking-wider text-ink-700">
                                 D. Ketersediaan dan Masa Berlaku
@@ -625,7 +618,6 @@ export default function EvaluasiVendorPanel({
                 )}
             </div>
 
-            {/* 3. Pemilihan Vendor dan Keputusan Kasi Aset */}
             {bolehKelolaPenawaran && penawaranList.length > 0 && (
                 <form onSubmit={kirimPenetapan} className="rounded-xl border border-brand-300 bg-brand-50/40 p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-200/70 pb-3">
@@ -691,7 +683,6 @@ export default function EvaluasiVendorPanel({
                 </form>
             )}
 
-            {/* Ringkasan Penetapan Jika Sudah Ditetapkan */}
             {ev && ev.status_evaluasi !== 'draft_penawaran' && (
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/70 pb-2">
@@ -711,7 +702,6 @@ export default function EvaluasiVendorPanel({
                 </div>
             )}
 
-            {/* 4. Form Evaluasi Hasil Pekerjaan Vendor (Hanya Setelah Pekerjaan Selesai) */}
             {ev?.bisa_evaluasi_hasil && (
                 <form onSubmit={kirimEvaluasiHasil} className="rounded-xl border border-brand-300 bg-white p-5 space-y-4">
                     <div className="border-b border-line pb-3">
@@ -875,7 +865,6 @@ export default function EvaluasiVendorPanel({
                 </form>
             )}
 
-            {/* 5. Tampilan Read-Only Evaluasi Hasil Jika Sudah Selesai Dievaluasi */}
             {ev?.evaluasi_hasil && (
                 <div className="rounded-xl border border-line bg-surface p-4 text-xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">

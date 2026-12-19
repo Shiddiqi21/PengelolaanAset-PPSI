@@ -1,7 +1,6 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 
-/** @type {import('tailwindcss').Config} */
 export default {
     content: [
         './vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php',
@@ -16,10 +15,7 @@ export default {
                 sans: ['Inter', ...defaultTheme.fontFamily.sans],
             },
 
-            // Palet mengikuti desain Figma "SIM Aset FTI". Seluruh tampilan memakai nama warna di bawah
-            // (bukan kode hex), jadi cukup ubah di sini bila palet berubah.
             colors: {
-                // hijau utama: judul, tombol, tautan, item menu aktif
                 brand: {
                     50: '#eaf4ee',
                     100: '#d3e8db',
@@ -32,16 +28,14 @@ export default {
                     800: '#104833',
                     900: '#0b3625',
                 },
-                // teks: 900 judul dan isi, 600 teks pendukung, 500 teks redup, 400 placeholder
                 ink: {
                     900: '#13302a',
                     600: '#4f625c',
                     500: '#6b7c76',
                     400: '#93a19b',
                 },
-                surface: '#f4f6f5', // latar halaman
-                line: '#e2e8e4', // garis dan border
-                // status: peringatan (kuning), bahaya (merah), info (biru)
+                surface: '#f4f6f5',
+                line: '#e2e8e4',
                 warn: { 50: '#fef3dd', 600: '#a16a1a', 700: '#8a5a14' },
                 bahaya: { 50: '#fbebea', 600: '#b03a36' },
                 info: { 50: '#e8f1f7', 600: '#2f6a93' },

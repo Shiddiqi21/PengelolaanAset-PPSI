@@ -25,7 +25,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
 
     const listRuangan = Array.isArray(opsiRuangan) ? opsiRuangan : [];
 
-    // Default pilih 4 aset pertama agar tampilan awal langsung rapi terisi
     const [idTerpilih, setIdTerpilih] = useState(() => {
         if (dataAsetSemua && dataAsetSemua.length > 0) {
             return dataAsetSemua.slice(0, 4).map((a) => a.id_aset);
@@ -36,7 +35,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
     const [ruanganTerpilih, setRuanganTerpilih] = useState('');
     const [ukuranLabel, setUkuranLabel] = useState(OPSI_UKURAN_LABEL[0]);
 
-    // Custom Dropdowns
     const [bukaDropdownUkuran, setBukaDropdownUkuran] = useState(false);
     const [bukaDropdownRuanganModal, setBukaDropdownRuanganModal] = useState(false);
     const dropdownUkuranRef = useRef(null);
@@ -46,7 +44,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
         return aset.url_scan_lokal || `${window.location.origin}/aset-qr/${encodeURIComponent(aset.kode_aset)}`;
     };
 
-    // State Modal Pilih Aset
     const [tampilModalPilih, setTampilModalPilih] = useState(false);
     const [pencarianModal, setPencarianModal] = useState('');
 
@@ -63,7 +60,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    // Filter aset di dalam modal
     const asetTersaringModal = useMemo(() => {
         return dataAsetSemua.filter((aset) => {
             if (!aset) return false;
@@ -79,7 +75,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
         });
     }, [dataAsetSemua, ruanganTerpilih, pencarianModal]);
 
-    // Daftar aset terpilih untuk dicetak
     const asetDipilih = useMemo(() => {
         return dataAsetSemua.filter((a) => a && idTerpilih.includes(a.id_aset));
     }, [dataAsetSemua, idTerpilih]);
@@ -119,7 +114,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
         <AuthenticatedLayout>
             <Head title="Cetak label aset" />
 
-            {/* CSS Print Khusus Otomatis A4 */}
             <style>{`
                 @page {
                     size: A4 portrait;
@@ -164,7 +158,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
             `}</style>
 
             <div className="space-y-6">
-                {/* Header Sesuai Desain Figma */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <p className="text-xs font-medium text-ink-500">FTI / Cetak label aset</p>
@@ -198,13 +191,10 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                     </PrimaryButton>
                 </div>
 
-                {/* Card 1: Pengaturan Label */}
                 <Card className="p-6">
                     <h2 className="text-base font-bold text-ink-900">Pengaturan label</h2>
 
-                    {/* Dua Kotak Pengaturan Berdampingan */}
                     <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                        {/* Box Kiri: Pilihan Aset */}
                         <div
                             onClick={() => setTampilModalPilih(true)}
                             className="group flex cursor-pointer items-center justify-between rounded-xl border border-line bg-white p-3.5 transition-all hover:border-brand-500 hover:bg-brand-50/20 hover:shadow-xs"
@@ -228,7 +218,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                             </span>
                         </div>
 
-                        {/* Box Kanan: Ukuran Label (Custom Dropdown) */}
                         <div ref={dropdownUkuranRef} className="relative">
                             <div
                                 onClick={() => setBukaDropdownUkuran(!bukaDropdownUkuran)}
@@ -295,7 +284,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </div>
                     </div>
 
-                    {/* Tabel Ringkasan Pengaturan */}
                     <div className="mt-5 overflow-x-auto rounded-lg border border-line">
                         <table className="min-w-full text-left text-xs">
                             <thead className="bg-surface text-[11px] font-semibold uppercase tracking-wider text-ink-500">
@@ -335,7 +323,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                     </div>
                 </Card>
 
-                {/* Card 2: Pratinjau Label Inventaris */}
                 <Card className="p-6">
                     <div className="flex items-center justify-between border-b border-line pb-4">
                         <h2 className="text-base font-bold text-ink-900">
@@ -346,7 +333,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </span>
                     </div>
 
-                    {/* Area Grid Label Stiker */}
                     <div id="area-pratinjau-cetak" className="py-5">
                         {asetDipilih.length === 0 ? (
                             <div className="rounded-xl border border-dashed border-line py-12 text-center bg-surface/30">
@@ -372,7 +358,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                         className="kotak-label-cetak flex flex-col justify-between rounded-xl border border-line bg-white p-4 shadow-xs transition hover:border-brand-400 hover:shadow-sm"
                                     >
                                         <div className="flex items-start gap-3.5">
-                                            {/* Kotak QR Code di Sisi Kiri (Dapat Diklik Langsung untuk Membuka Hasil Scan) */}
                                             <Link
                                                 href={aset.url_scan || `/aset-qr/${encodeURIComponent(aset.kode_aset)}`}
                                                 title="Klik QR Code untuk melihat hasil scan & riwayat lengkap aset"
@@ -382,7 +367,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                                 <QrCode value={nilaiQrAset(aset)} size={84} />
                                             </Link>
 
-                                            {/* Teks Identitas di Sisi Kanan Sesuai Desain */}
                                             <div className="min-w-0 flex-1 space-y-1">
                                                 <p className="text-[10px] font-bold tracking-wider text-brand-700 uppercase">
                                                     UNIVERSITAS ANDALAS • FTI
@@ -405,7 +389,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                                             </div>
                                         </div>
 
-                                        {/* Baris Info Riwayat & Tombol Simulasi Scan QR (Hanya di Layar, Tidak Ikut Tercetak di Stiker) */}
                                         <div className="tidak-cetak mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5 text-[11px]">
                                             <span className="text-ink-500 truncate">
                                                 Kondisi: <strong className="text-ink-800">{aset.kondisi_label || aset.kondisi}</strong> • Perbaikan: <strong className="text-ink-800">{aset.perbaikan_terakhir || 'Tidak ada'}</strong>
@@ -425,7 +408,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         )}
                     </div>
 
-                    {/* Footer Keterangan Sesuai Desain */}
                     <div className="border-t border-line pt-3 flex items-center justify-between">
                         <p className="text-[11px] font-medium tracking-wider text-ink-500 uppercase">
                             QR CODE AKTIF (ISO/IEC 18004) • Pindai kode QR untuk melihat identitas, status perbaikan, pemeliharaan, dan riwayat lokasi aset.
@@ -441,10 +423,8 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                 </Card>
             </div>
 
-            {/* Modal Pilih Aset yang Rapi dan Modern */}
             <Modal show={tampilModalPilih} onClose={() => setTampilModalPilih(false)} maxWidth="2xl">
                 <div className="p-6">
-                    {/* Header Modal */}
                     <div className="flex items-center justify-between border-b border-line pb-4">
                         <div>
                             <h3 className="text-lg font-bold text-ink-900">Pilih Aset untuk Dicetak</h3>
@@ -457,7 +437,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </Badge>
                     </div>
 
-                    {/* Filter dan Pencarian di Modal */}
                     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <SearchInput
                             value={pencarianModal}
@@ -465,7 +444,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                             placeholder="Cari kode atau nama aset..."
                         />
 
-                        {/* Custom Dropdown Filter Ruangan di Modal */}
                         <div ref={dropdownRuanganModalRef} className="relative">
                             <button
                                 type="button"
@@ -541,7 +519,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </div>
                     </div>
 
-                    {/* Quick Selection Toolbar */}
                     <div className="mt-3 flex items-center justify-between text-xs border-b border-line pb-2.5">
                         <div className="flex items-center gap-2">
                             <button
@@ -564,7 +541,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         </span>
                     </div>
 
-                    {/* Daftar Aset Checkbox Berbentuk Kartu Rapi */}
                     <div className="mt-3 max-h-72 divide-y divide-line/60 overflow-y-auto rounded-xl border border-line bg-surface/20">
                         {asetTersaringModal.length === 0 ? (
                             <div className="p-8 text-center">
@@ -614,7 +590,6 @@ export default function Index({ daftarAset, opsiKategori = [], opsiRuangan = [],
                         )}
                     </div>
 
-                    {/* Tombol Aksi Modal */}
                     <div className="mt-5 flex items-center justify-end gap-3 border-t border-line pt-4">
                         <SecondaryButton onClick={() => setTampilModalPilih(false)}>
                             Batal

@@ -6,10 +6,6 @@ const NADA = {
     info: 'bg-info-50 text-info-600',
 };
 
-/**
- * Label status berbentuk pil. nada: netral | sukses | peringatan | bahaya | info.
- * Contoh: <Badge nada="sukses">Aktif</Badge>
- */
 export default function Badge({ nada = 'netral', className = '', children }) {
     return (
         <span

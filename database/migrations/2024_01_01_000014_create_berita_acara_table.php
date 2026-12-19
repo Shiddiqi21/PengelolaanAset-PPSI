@@ -14,7 +14,6 @@ return new class extends Migration
             $table->unsignedBigInteger('id_penerimaan')->nullable();
             $table->unsignedBigInteger('id_dokumen')->unique();
             $table->string('nomor_bast', 50)->unique();
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('jenis_bast', ['penerimaan', 'mutasi', 'penghapusan', 'serah_terima']);
             $table->date('tanggal_bast');
             $table->string('pihak_pertama', 150);

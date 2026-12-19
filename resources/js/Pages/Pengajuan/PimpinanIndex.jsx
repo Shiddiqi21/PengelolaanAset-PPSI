@@ -44,7 +44,6 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
         );
     };
 
-    // Live search dengan debounce ~350ms
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
@@ -139,7 +138,6 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
             />
 
             <div className="space-y-4">
-                {/* Tab Kategori Persetujuan */}
                 <TabNav
                     tab={[
                         {
@@ -172,7 +170,6 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
                     ]}
                 />
 
-                {/* Filter dan Pencarian */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <form onSubmit={handleSearch} className="w-full sm:max-w-xs">
                         <SearchInput
@@ -211,7 +208,6 @@ export default function PimpinanIndex({ daftarPersetujuan, tabAktif = 'menunggu'
                     </div>
                 </div>
 
-                {/* Tabel Persetujuan */}
                 <Card>
                     <DataTable
                         kolom={kolom}

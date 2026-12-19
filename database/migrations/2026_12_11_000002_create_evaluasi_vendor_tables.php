@@ -12,8 +12,7 @@ return new class extends Migration
             Schema::create('evaluasi_vendor', function (Blueprint $table) {
                 $table->id('id_evaluasi_vendor');
 
-                // Konteks Perbaikan & Pemeliharaan (mendukung multi-siklus)
-                $table->string('jenis_pekerjaan', 20)->nullable(); // 'perbaikan' | 'pemeliharaan'
+                $table->string('jenis_pekerjaan', 20)->nullable();
                 $table->unsignedInteger('nomor_siklus')->default(1);
                 $table->unsignedBigInteger('id_item_perbaikan')->nullable();
                 $table->unsignedBigInteger('id_pemeliharaan')->nullable();
@@ -25,32 +24,29 @@ return new class extends Migration
                 $table->unsignedBigInteger('id_penawaran_terpilih')->nullable();
                 $table->timestamp('ditetapkan_pada')->nullable();
 
-                // Konteks Pengadaan Barang
                 $table->unsignedBigInteger('id_pengajuan')->nullable();
                 $table->json('pengajuan_ids')->nullable();
                 $table->json('kandidat_vendor')->nullable();
                 $table->decimal('harga_penawaran_terpilih', 15, 2)->nullable()->default(0);
                 $table->string('lama_garansi', 100)->nullable();
-                $table->string('metode_pembayaran', 20)->nullable(); // LS | GU | langsung | gu | utang
+                $table->string('metode_pembayaran', 20)->nullable();
                 $table->unsignedInteger('estimasi_hari_pengiriman')->nullable()->default(1);
                 $table->timestamp('tanggal_pemilihan')->nullable();
                 $table->date('tanggal_diterima')->nullable();
-                $table->string('ketepatan_pengiriman', 30)->nullable(); // tepat_waktu | terlambat
-                $table->string('kesesuaian_spesifikasi', 30)->nullable(); // sesuai | kurang_sesuai | tidak_sesuai
-                $table->string('kelengkapan_dokumen', 30)->nullable(); // lengkap | tidak_lengkap
-                $table->unsignedTinyInteger('skor_vendor')->nullable(); // 1-5
+                $table->string('ketepatan_pengiriman', 30)->nullable();
+                $table->string('kesesuaian_spesifikasi', 30)->nullable();
+                $table->string('kelengkapan_dokumen', 30)->nullable();
+                $table->unsignedTinyInteger('skor_vendor')->nullable();
                 $table->text('catatan_penerimaan')->nullable();
                 $table->timestamp('waktu_evaluasi_penerimaan')->nullable();
 
-                // Kolom Bersama (Perbaikan, Pemeliharaan, & Pengadaan)
                 $table->unsignedBigInteger('id_kasi_aset')->nullable();
                 $table->unsignedInteger('id_vendor_terpilih')->nullable();
                 $table->text('alasan_pemilihan')->nullable();
                 $table->text('catatan_kasi')->nullable();
-                $table->string('status_evaluasi', 30)->default('draft_penawaran'); // draft_penawaran | vendor_ditetapkan | selesai_dievaluasi | pemilihan | selesai
+                $table->string('status_evaluasi', 30)->default('draft_penawaran');
                 $table->timestamps();
 
-                // Unique gabungan berbasis siklus agar 1 item/pemeliharaan dapat memiliki beberapa siklus evaluasi
                 $table->unique(['id_item_perbaikan', 'nomor_siklus'], 'evaluasi_vendor_item_siklus_unique');
                 $table->unique(['id_pemeliharaan', 'nomor_siklus'], 'evaluasi_vendor_pmh_siklus_unique');
 
@@ -73,7 +69,7 @@ return new class extends Migration
                 $table->text('rincian_pekerjaan');
                 $table->string('garansi_pekerjaan', 150)->nullable();
                 $table->string('garansi_suku_cadang', 150)->nullable();
-                $table->string('metode_pembayaran', 20); // langsung | gu | utang
+                $table->string('metode_pembayaran', 20);
                 $table->string('estimasi_waktu_pengerjaan', 100)->nullable();
                 $table->string('estimasi_waktu_pengiriman', 100)->nullable();
                 $table->string('ketersediaan_suku_cadang', 150)->nullable();
@@ -94,11 +90,11 @@ return new class extends Migration
                 $table->unsignedBigInteger('id_evaluasi_vendor')->unique();
                 $table->unsignedInteger('id_vendor');
                 $table->unsignedBigInteger('id_evaluator');
-                $table->string('kesesuaian_kebutuhan', 40); // sesuai | sebagian_sesuai | tidak_sesuai
-                $table->string('kualitas_pekerjaan', 40); // sangat_baik | baik | cukup | kurang
-                $table->string('ketepatan_waktu', 40); // lebih_cepat | tepat_waktu | terlambat
+                $table->string('kesesuaian_kebutuhan', 40);
+                $table->string('kualitas_pekerjaan', 40);
+                $table->string('ketepatan_waktu', 40);
                 $table->decimal('biaya_aktual', 15, 2)->nullable();
-                $table->string('kesesuaian_biaya', 40); // sesuai_penawaran | lebih_hemat | melebihi_penawaran
+                $table->string('kesesuaian_biaya', 40);
                 $table->string('kesesuaian_material', 150)->nullable();
                 $table->string('garansi_realisasi', 150)->nullable();
                 $table->text('kelebihan_vendor')->nullable();

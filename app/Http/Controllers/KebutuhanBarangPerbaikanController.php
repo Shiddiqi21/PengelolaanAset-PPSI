@@ -18,17 +18,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class KebutuhanBarangPerbaikanController extends Controller
 {
-    /**
-     * Teknisi mengajukan kebutuhan barang tambahan pada item perbaikan.
-     */
     public function store(Request $request, ItemPerbaikan $itemPerbaikan): RedirectResponse
     {
         return $this->simpanPengajuan($request, $itemPerbaikan, isPerbaikan: true);
     }
 
-    /**
-     * Teknisi mengajukan kebutuhan barang tambahan pada jadwal pemeliharaan berkala.
-     */
     public function storePemeliharaan(Request $request, PemeliharaanAset $pemeliharaan): RedirectResponse
     {
         return $this->simpanPengajuan($request, $pemeliharaan, isPerbaikan: false);
@@ -155,9 +149,6 @@ class KebutuhanBarangPerbaikanController extends Controller
         return back()->with('status', 'Pengajuan kebutuhan barang tambahan berhasil dikirim ke Kasi Aset untuk persetujuan.');
     }
 
-    /**
-     * Teknisi memperbaiki / melengkapi pengajuan kebutuhan barang yang diminta revisi oleh Kasi Aset.
-     */
     public function perbaiki(Request $request, KebutuhanBarangPerbaikan $kebutuhanBarang): RedirectResponse
     {
         $user = $request->user();
@@ -226,9 +217,6 @@ class KebutuhanBarangPerbaikanController extends Controller
         return back()->with('status', 'Perbaikan pengajuan barang berhasil dikirim ulang ke Kasi Aset.');
     }
 
-    /**
-     * Kasi Aset memproses persetujuan, penolakan, permintaan revisi, atau status ketersediaan barang tambahan.
-     */
     public function prosesKasi(Request $request, KebutuhanBarangPerbaikan $kebutuhanBarang): RedirectResponse
     {
         $kebutuhanBarang->loadMissing(['itemPerbaikan.aset', 'itemPerbaikan.pengajuan', 'pemeliharaan.aset', 'vendor']);
@@ -382,9 +370,6 @@ class KebutuhanBarangPerbaikanController extends Controller
         return back()->with('status', 'Keputusan kebutuhan barang tambahan berhasil disimpan.');
     }
 
-    /**
-     * Sajikan dokumen pendukung kebutuhan barang secara terotorisasi.
-     */
     public function lihatDokumen(Request $request, KebutuhanBarangPerbaikan $kebutuhanBarang): BinaryFileResponse|StreamedResponse
     {
         $kebutuhanBarang->loadMissing(['itemPerbaikan', 'pemeliharaan']);
@@ -413,9 +398,6 @@ class KebutuhanBarangPerbaikanController extends Controller
         ], 'inline');
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function validasiInputBarang(Request $request): array
     {
         return $request->validate([
@@ -460,12 +442,6 @@ class KebutuhanBarangPerbaikanController extends Controller
         return null;
     }
 
-    /**
-     * Format daftar kebutuhan barang untuk dikirim ke frontend.
-     *
-     * @param  iterable<KebutuhanBarangPerbaikan>  $daftar
-     * @return list<array<string, mixed>>
-     */
     public static function formatDaftar(iterable $daftar): array
     {
         $hasil = [];
@@ -520,9 +496,6 @@ class KebutuhanBarangPerbaikanController extends Controller
         return $hasil;
     }
 
-    /**
-     * @return array{label: string, nada: string}
-     */
     public static function metaStatus(?string $status): array
     {
         return match ($status) {

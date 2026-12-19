@@ -11,7 +11,6 @@ class EvaluasiVendor extends Model
     protected $primaryKey = 'id_evaluasi_vendor';
 
     protected $fillable = [
-        // Perbaikan & Pemeliharaan (termasuk multi-siklus)
         'jenis_pekerjaan',
         'nomor_siklus',
         'id_item_perbaikan',
@@ -23,7 +22,6 @@ class EvaluasiVendor extends Model
         'diminta_pada',
         'id_penawaran_terpilih',
         'ditetapkan_pada',
-        // Pengadaan
         'id_pengajuan',
         'pengajuan_ids',
         'kandidat_vendor',
@@ -40,7 +38,6 @@ class EvaluasiVendor extends Model
         'catatan_penerimaan',
         'nota_path',
         'waktu_evaluasi_penerimaan',
-        // Bersama (Perbaikan, Pemeliharaan, & Pengadaan)
         'id_kasi_aset',
         'id_vendor_terpilih',
         'alasan_pemilihan',

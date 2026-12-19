@@ -6,19 +6,11 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class ProsesMutasiRequest extends FormRequest
 {
-    /**
-     * Hanya operator yang dapat memproses dan mengeksekusi mutasi aset.
-     */
     public function authorize(): bool
     {
         return $this->user()?->hasAnyRole('operator', 'kasi-aset') ?? false;
     }
 
-    /**
-     * Aturan validasi eksekusi mutasi.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
         return [
@@ -32,11 +24,6 @@ class ProsesMutasiRequest extends FormRequest
         ];
     }
 
-    /**
-     * Pesan validasi dalam Bahasa Indonesia.
-     *
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

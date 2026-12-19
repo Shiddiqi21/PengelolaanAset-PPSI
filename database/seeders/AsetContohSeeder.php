@@ -14,10 +14,6 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * Aset contoh supaya anggota tim yang mengerjakan modul aset, pemeliharaan, dan
- * laporan punya data untuk dicoba. Hanya berjalan di environment local.
- */
 class AsetContohSeeder extends Seeder
 {
     public function run(): void
@@ -193,7 +189,6 @@ class AsetContohSeeder extends Seeder
             'FTI-2022-0065' => 'Sandaran jaring, tinggi dapat diatur',
         ];
 
-        // Aset di bawah tanggung jawab pribadi akun pegawai (Dr. Maya Sari).
         $kodeMilikPegawai = ['FTI-2024-0001', 'FTI-2024-0010', 'FTI-2023-0071', 'FTI-2022-0065'];
 
         foreach ($daftarContoh as [$kode, $kodeKategori, $nama, $merek, $nomorSeri, $tahun, $harga, $kondisi, $status, $namaRuangan, $tglPerolehan, $sumberDana, $noDok, $fotoPath]) {
@@ -348,10 +343,6 @@ class AsetContohSeeder extends Seeder
         $this->buatBerkasDokumenContoh();
     }
 
-    /**
-     * Membuat berkas PDF contoh untuk setiap baris tabel dokumen yang berkasnya belum ada,
-     * supaya tautan dokumen yang dibaca dari database benar-benar dapat dibuka.
-     */
     private function buatBerkasDokumenContoh(): void
     {
         $disk = Storage::disk('public');
@@ -385,9 +376,6 @@ class AsetContohSeeder extends Seeder
             });
     }
 
-    /**
-     * @param  list<string>  $baris
-     */
     private function susunPdf(array $baris): string
     {
         $esc = fn (string $s) => str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $s);

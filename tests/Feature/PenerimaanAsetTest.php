@@ -116,7 +116,6 @@ class PenerimaanAsetTest extends TestCase
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
         $pimpinan = $this->akun(PeranNama::PIMPINAN);
 
-        // Operator & Kasi Aset diizinkan
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk();
@@ -125,7 +124,6 @@ class PenerimaanAsetTest extends TestCase
             ->get(route('penerimaan.index'))
             ->assertOk();
 
-        // Peran lain dilarang (403)
         $this->actingAs($pemohon)
             ->get(route('penerimaan.index'))
             ->assertForbidden();
@@ -138,7 +136,6 @@ class PenerimaanAsetTest extends TestCase
             ->get(route('penerimaan.index'))
             ->assertForbidden();
 
-        // Tamu diarahkan ke login
         auth()->logout();
         $this->get(route('penerimaan.index'))
             ->assertRedirect(route('login'));
@@ -185,7 +182,6 @@ class PenerimaanAsetTest extends TestCase
         $response->assertRedirect(route('penerimaan.index'));
         $response->assertSessionHas('status');
 
-        // Pastikan tabel penerimaan_aset tercatat termasuk metode_perolehan & rencana penempatan (menunggu BAST)
         $this->assertDatabaseHas('penerimaan_aset', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'id_vendor' => $vendor->id_vendor,
@@ -197,7 +193,6 @@ class PenerimaanAsetTest extends TestCase
             'status_monitoring_kasi' => 'menunggu',
         ]);
 
-        // Pastikan item_penerimaan tercatat
         $this->assertDatabaseHas('item_penerimaan', [
             'id_penerimaan' => $penerimaan->id_penerimaan,
             'id_item_pengadaan' => $item->id_item_pengadaan,
@@ -205,8 +200,6 @@ class PenerimaanAsetTest extends TestCase
             'hasil_verifikasi' => 'sesuai',
         ]);
 
-        // Pastikan unit aset didaftarkan sebanyak jumlah_diterima (2 unit) dengan format FTI-YYYY-XXXX
-        // Namun penempatan_aset BELUM dibuat sebelum BAST disusun
         $unitAset = Aset::where('nama_barang', 'PC All-in-One Core i7')->get();
         $this->assertCount(2, $unitAset);
         $this->assertEquals(0, PenempatanAset::count());
@@ -218,7 +211,6 @@ class PenerimaanAsetTest extends TestCase
             $this->assertNull($aset->penempatanAktif);
         }
 
-        // Saat BAST dibuat (meskipun Pihak Kedua adalah Kepala Unit), lokasi & PJ pengusul asli (Pegawai) masuk otomatis
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'jenis_bast' => 'penerimaan',
@@ -247,14 +239,12 @@ class PenerimaanAsetTest extends TestCase
             ]);
         }
 
-        // Pastikan status pengajuan berubah menjadi selesai
         $this->assertEquals('selesai', $pengajuan->fresh()->status);
         $this->assertDatabaseHas('riwayat_status_pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'status_baru' => 'selesai',
         ]);
 
-        // Pastikan log aktivitas tercatat
         $this->assertDatabaseHas('log_aktivitas', [
             'aksi' => 'verifikasi_penerimaan',
             'nama_tabel' => 'penerimaan_aset',
@@ -271,7 +261,6 @@ class PenerimaanAsetTest extends TestCase
         $pengajuan = $this->buatPengadaan($pemohon, 'disetujui_pimpinan', 3);
         $item = $pengajuan->itemPengadaan->first();
 
-        // 1. Uji validasi gagal jika catatan_kekurangan kosong saat hasil_verifikasi !== 'sesuai'
         $responseGagal = $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -285,14 +274,13 @@ class PenerimaanAsetTest extends TestCase
                         'jumlah_diterima' => 1,
                         'spesifikasi_diterima' => 'Intel Core i7',
                         'hasil_verifikasi' => 'kurang',
-                        'catatan_kekurangan' => '', // Kosong -> harus ditolak
+                        'catatan_kekurangan' => '',
                     ],
                 ],
             ]);
 
         $responseGagal->assertSessionHasErrors('items.0.catatan_kekurangan');
 
-        // 2. Uji kirim dengan catatan_kekurangan yang valid
         $responseSukses = $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -316,10 +304,8 @@ class PenerimaanAsetTest extends TestCase
         $penerimaanParsial = PenerimaanAset::where('nomor_nota', 'SJ-PARSIAL-001')->firstOrFail();
         $responseSukses->assertRedirect(route('penerimaan.index'));
 
-        // Karena hasil_verifikasi adalah 'kurang', unit aset tidak didaftarkan (hanya didaftarkan bila 'sesuai')
         $this->assertEquals(0, Aset::count());
 
-        // Status pengajuan harus diperbarui menjadi 'diproses'
         $this->assertEquals('diproses', $pengajuan->fresh()->status);
         $this->assertDatabaseHas('riwayat_status_pengajuan', [
             'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -358,10 +344,8 @@ class PenerimaanAsetTest extends TestCase
         $penerimaanReject = PenerimaanAset::where('nomor_nota', 'SJ-REJECT-001')->firstOrFail();
         $response->assertRedirect(route('penerimaan.index'));
 
-        // Tidak ada unit aset didaftarkan untuk barang yang tidak sesuai
         $this->assertEquals(0, Aset::count());
 
-        // Status pengajuan tetap / menjadi diproses
         $this->assertEquals('diproses', $pengajuan->fresh()->status);
     }
 
@@ -374,7 +358,6 @@ class PenerimaanAsetTest extends TestCase
         $pengajuan = $this->buatPengadaan($pemohon, 'disetujui_pimpinan', 2);
         $item = $pengajuan->itemPengadaan->first();
 
-        // Pengiriman Tahap 1: 1 unit diterima sesuai, 1 unit belum
         $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -394,11 +377,9 @@ class PenerimaanAsetTest extends TestCase
                 ],
             ]);
 
-        // Status masih diproses karena baru 1 dari 2
         $this->assertEquals('diproses', $pengajuan->fresh()->status);
         $this->assertEquals(1, Aset::count());
 
-        // Pengiriman Tahap 2: 1 unit sisa diterima sesuai
         $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'id_pengajuan' => $pengajuan->id_pengajuan,
@@ -418,7 +399,6 @@ class PenerimaanAsetTest extends TestCase
                 ],
             ]);
 
-        // Status menjadi selesai karena total diterima sesuai sudah 2 dari 2
         $this->assertEquals('selesai', $pengajuan->fresh()->status);
         $this->assertEquals(2, Aset::count());
     }
@@ -433,7 +413,6 @@ class PenerimaanAsetTest extends TestCase
         $pengajuan = $this->buatPengadaan($pemohon, 'disetujui_pimpinan', 1);
         $item = $pengajuan->itemPengadaan->first();
 
-        // Simpan penerimaan 1
         $this->actingAs($operator)->post(route('penerimaan.store'), [
             'id_pengajuan' => $pengajuan->id_pengajuan,
             'id_vendor' => $vendor1->id_vendor,
@@ -452,7 +431,6 @@ class PenerimaanAsetTest extends TestCase
             ],
         ]);
 
-        // Simpan penerimaan 2
         $pengajuan2 = $this->buatPengadaan($pemohon, 'disetujui_pimpinan', 1);
         $item2 = $pengajuan2->itemPengadaan->first();
 
@@ -474,12 +452,10 @@ class PenerimaanAsetTest extends TestCase
             ],
         ]);
 
-        // Cari dengan query nota
         $responseQ = $this->actingAs($operator)
             ->get(route('penerimaan.index', ['q' => 'SOLUSI']));
         $responseQ->assertOk();
 
-        // Filter dengan hasil_verifikasi
         $responseHasil = $this->actingAs($operator)
             ->get(route('penerimaan.index', ['hasil_verifikasi' => 'kurang']));
         $responseHasil->assertOk();
@@ -497,7 +473,7 @@ class PenerimaanAsetTest extends TestCase
             ->post(route('penerimaan.store'), [
                 'id_pengajuan' => $pengajuan->id_pengajuan,
                 'id_vendor' => $vendor->id_vendor,
-                'metode_perolehan' => '', // Kosong -> wajib gagal validasi
+                'metode_perolehan' => '',
                 'tanggal_terima' => '2026-03-25',
                 'nomor_nota' => 'SJ-NO-METODE',
                 'items' => [
@@ -523,7 +499,6 @@ class PenerimaanAsetTest extends TestCase
             ['nama_kategori' => 'Peralatan Laboratorium', 'masa_manfaat_tahun' => 5]
         );
 
-        // 1. Input barang hibah langsung melalui menu Penerimaan TANPA pengajuan & TANPA vendor
         $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'jenis_penerimaan' => 'hibah',
@@ -558,11 +533,9 @@ class PenerimaanAsetTest extends TestCase
         $this->assertEquals('Ikatan Alumni FTI Universitas Andalas', $penerimaan->pemberi_barang);
         $this->assertEquals('menunggu', $penerimaan->status_monitoring_kasi);
 
-        // Pastikan 2 unit aset hibah otomatis terdaftar di Master Aset
         $asetHibah = Aset::where('nama_barang', 'Router Mikrotik CCR2004')->get();
         $this->assertCount(2, $asetHibah);
 
-        // 2. Kasi Aset memonitor & memverifikasi hasil input penerimaan hibah
         $this->actingAs($kasiAset)
             ->get(route('kasi-aset.monitoring-penerimaan'))
             ->assertOk();
@@ -578,7 +551,6 @@ class PenerimaanAsetTest extends TestCase
         $this->assertEquals('terverifikasi', $penerimaan->status_monitoring_kasi);
         $this->assertEquals($kasiAset->id_pengguna, $penerimaan->id_kasi_pemeriksa);
 
-        // 3. Buat BAST Hibah tanpa vendor (Pihak Pertama & Pihak Kedua diketik manual) dan unduh PDF
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'jenis_bast' => 'hibah',
@@ -624,7 +596,6 @@ class PenerimaanAsetTest extends TestCase
         $pengajuan = $this->buatPengadaan($pemohon, 'disetujui_pimpinan', 1);
         $item = $pengajuan->itemPengadaan->first();
 
-        // 1. Validasi gagal jika format berkas bukan PDF/JPG/PNG
         $berkasSalah = UploadedFile::fake()->create('nota.txt', 100, 'text/plain');
         $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
@@ -646,7 +617,6 @@ class PenerimaanAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('bukti_nota');
 
-        // 2. Unggah bukti nota PDF yang valid pada mode Penerimaan Pengadaan
         $berkasNota = UploadedFile::fake()->create('surat_jalan_vendor.pdf', 512, 'application/pdf');
         $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
@@ -679,7 +649,6 @@ class PenerimaanAsetTest extends TestCase
         $this->assertStringStartsWith("penerimaan/penerimaan-{$penerimaan->id_penerimaan}-", $dokumen->path_file);
         Storage::disk('public')->assertExists($dokumen->path_file);
 
-        // 3. Pastikan bukti nota muncul pada riwayat penerimaan & dapat diakses melalui route dokumen.unduh
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()
@@ -731,7 +700,6 @@ class PenerimaanAsetTest extends TestCase
             'estimasi_anggaran' => 15000000,
         ]);
 
-        // Kepala Kantor gagal jika tidak memilih satu pun barang
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'teruskan_kasi',
@@ -740,7 +708,6 @@ class PenerimaanAsetTest extends TestCase
             ])
             ->assertSessionHasErrors('item_disetujui');
 
-        // Kepala Kantor hanya menyetujui Server Rack Mount (item 1) dan tidak memilih Drone (item 2)
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'teruskan_kasi',
@@ -752,7 +719,6 @@ class PenerimaanAsetTest extends TestCase
         $this->assertEquals('disetujui', $itemDisetujui->fresh()->status_persetujuan);
         $this->assertEquals('ditolak', $itemDitolak->fresh()->status_persetujuan);
 
-        // Sebelum Kasi Aset menekan "Barang Diterima & Teruskan ke Operator", Operator belum melihat pengadaan di /penerimaan
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()
@@ -761,7 +727,6 @@ class PenerimaanAsetTest extends TestCase
                 ->has('daftarPengajuan', 0)
             );
 
-        // Kasi Aset menetapkan vendor & mencatat penerimaan tahap 1 lalu meneruskan ke Operator
         $kasiAset = $this->akun(PeranNama::KASI_ASET);
         $vendorDisposisi = $this->buatVendor('CV Mitra Server FTI');
         $itemDisetujui->update(['id_vendor' => $vendorDisposisi->id_vendor]);
@@ -787,7 +752,6 @@ class PenerimaanAsetTest extends TestCase
             ])
             ->assertRedirect(route('kasi-aset.disposisi'));
 
-        // Setelah Kasi Aset konfirmasi barang diterima, Operator melihat pengadaan di /penerimaan (hanya item yang disetujui Fakultas)
         $this->actingAs($operator)
             ->get(route('penerimaan.index'))
             ->assertOk()
@@ -842,7 +806,6 @@ class PenerimaanAsetTest extends TestCase
             'status_persetujuan' => 'disetujui',
         ]);
 
-        // Tahap 1: Vendor A hanya mengirim 6 unit Laptop (Meja dikirim 0 / tidak dicentang)
         $resVendorA = $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'jenis_penerimaan' => 'pengadaan',
@@ -871,12 +834,10 @@ class PenerimaanAsetTest extends TestCase
         $penerimaanA = PenerimaanAset::where('nomor_nota', 'NOTA-VENDOR-A-01')->firstOrFail();
         $resVendorA->assertRedirect(route('penerimaan.index'));
 
-        // Hanya 1 baris item_penerimaan tercipta untuk Vendor A (Laptop saja), 6 aset laptop teregistrasi, pengajuan masih 'diproses'
         $this->assertEquals(1, $penerimaanA->itemPenerimaan()->count());
         $this->assertEquals(6, Aset::where('nama_barang', 'Laptop Lab SI')->count());
         $this->assertEquals('diproses', $pengajuan->fresh()->status);
 
-        // Tahap 2: Vendor B mengirim 4 unit Meja Kerja Lab -> seluruh kebutuhan 10 unit terpenuhi -> pengajuan 'selesai'
         $resVendorB = $this->actingAs($operator)
             ->post(route('penerimaan.store'), [
                 'jenis_penerimaan' => 'pengadaan',
@@ -976,7 +937,6 @@ class PenerimaanAsetTest extends TestCase
             'estimasi_anggaran' => 6000000,
         ]);
 
-        // 1. Kepala Kantor menetapkan Vendor A untuk item1 & item2, dan Vendor B untuk item3
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.tetapkan-vendor'), [
                 'item_ids' => [$item1->id_item_pengadaan, $item2->id_item_pengadaan],
@@ -995,7 +955,6 @@ class PenerimaanAsetTest extends TestCase
         $this->assertEquals($vendorA->id_vendor, $item2->fresh()->id_vendor);
         $this->assertEquals($vendorB->id_vendor, $item3->fresh()->id_vendor);
 
-        // 2. Filter daftar pengajuan Kepala Kantor berdasarkan Vendor A hanya menampilkan pengajuan1 & pengajuan2
         $this->actingAs($kepalaKantor)
             ->get(route('kepala-kantor.pengajuan', ['vendor' => $vendorA->id_vendor]))
             ->assertOk()
@@ -1004,7 +963,6 @@ class PenerimaanAsetTest extends TestCase
                 ->has('daftarPengajuan.data', 2)
             );
 
-        // 3. Disposisi massal grup Vendor A -> pengajuan1 & pengajuan2 diteruskan ke Kasi Aset, pengajuan3 tetap menunggu
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.disposisi-vendor'), [
                 'id_vendor' => $vendorA->id_vendor,

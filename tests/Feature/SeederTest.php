@@ -34,7 +34,6 @@ class SeederTest extends TestCase
         $this->assertSame('Kepala Departemen IF', User::where('username', 'kadep_if')->first()->nama_lengkap);
         $this->assertTrue(\Hash::check('password123', User::where('username', 'operator')->first()->password_hash));
 
-        // Akun Kepala Unit ('kadep_si') berperan tunggal Kepala Unit (menu aset pribadi sudah tersedia untuk semua peran).
         $this->assertSame(
             ['Kepala Unit'],
             User::where('username', 'kadep_si')->first()->namaSemuaPeran()
@@ -79,9 +78,6 @@ class SeederTest extends TestCase
         $this->assertTrue(\Hash::check('Rahasia-awal-1', User::first()->password_hash));
     }
 
-    /**
-     * Perintah db:seed menolak berjalan di production tanpa --force, jadi seeder dipanggil langsung.
-     */
     private function jalankanSeeder(): void
     {
         $this->app->make(DatabaseSeeder::class)->setContainer($this->app)->__invoke();

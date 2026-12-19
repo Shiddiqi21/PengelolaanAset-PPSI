@@ -23,8 +23,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'aktif' => \App\Http\Middleware\EnsureAccountIsActive::class,
         ]);
 
-        //
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
     })->create();

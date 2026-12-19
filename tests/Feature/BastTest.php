@@ -92,13 +92,11 @@ class BastTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $pegawai = $this->akun(PeranNama::PEGAWAI);
 
-        // Operator dapat membuka meja kerja BAST
         $this->actingAs($operator)
             ->get(route('bast.index'))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->component('Bast/Index'));
 
-        // Pegawai tidak diizinkan mengakses meja kerja BAST (403)
         $this->actingAs($pegawai)
             ->get(route('bast.index'))
             ->assertForbidden();
@@ -155,7 +153,6 @@ class BastTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $penerimaan = $this->buatPenerimaanLengkap($pemohon, $operator);
 
-        // Susun draf BAST
         $response = $this->actingAs($operator)->post(route('bast.store'), [
             'jenis_bast' => 'penerimaan',
             'id_penerimaan' => $penerimaan->id_penerimaan,
@@ -175,12 +172,10 @@ class BastTest extends TestCase
 
         $bast = BeritaAcara::query()->where('id_penerimaan', $penerimaan->id_penerimaan)->first();
 
-        // 1. Stream PDF
         $responseStream = $this->actingAs($operator)->get(route('bast.pdf', $bast->id_bast));
         $responseStream->assertOk();
         $this->assertStringContainsString('application/pdf', $responseStream->headers->get('Content-Type'));
 
-        // 2. Unduh PDF
         $responseUnduh = $this->actingAs($operator)->get(route('bast.pdf', ['beritaAcara' => $bast->id_bast, 'mode' => 'unduh']));
         $responseUnduh->assertOk();
         $this->assertStringContainsString('attachment', $responseUnduh->headers->get('Content-Disposition') ?? '');
@@ -194,7 +189,6 @@ class BastTest extends TestCase
         $operator = $this->akun(PeranNama::OPERATOR);
         $penerimaan = $this->buatPenerimaanLengkap($pemohon, $operator);
 
-        // Susun draf BAST
         $response = $this->actingAs($operator)->post(route('bast.store'), [
             'jenis_bast' => 'penerimaan',
             'id_penerimaan' => $penerimaan->id_penerimaan,
@@ -216,7 +210,6 @@ class BastTest extends TestCase
         $this->assertEquals('draft', $bast->status);
         $this->assertNull($bast->id_dokumen);
 
-        // Unggah scan PDF bertanda tangan
         $scanFile = UploadedFile::fake()->create('bast_bertandatangan_resmi.pdf', 500, 'application/pdf');
 
         $response = $this->actingAs($operator)->post(route('bast.arsipkan', $bast->id_bast), [
@@ -327,7 +320,6 @@ class BastTest extends TestCase
     {
         $operator = $this->akun(PeranNama::OPERATOR);
 
-        // 1. Format 1: BAST Wadek II -> Ketua Departemen (seperti BAST Wadek ke Kadep.pdf)
         $this->actingAs($operator)->post(route('bast.store'), [
             'nomor_bast' => '32/UN16.15.WDII/PL.15/2026',
             'jenis_bast' => 'penerimaan',
@@ -365,7 +357,6 @@ class BastTest extends TestCase
         $this->assertEquals('2026', $bastWadek->items->first()->tahun_pembuatan);
         $this->actingAs($operator)->get(route('bast.pdf', $bastWadek->id_bast))->assertOk();
 
-        // 2. Format 1 (Arah Terbalik): Barang Hibah Masuk -> Penerimanya Wakil Dekan II
         $this->actingAs($operator)->post(route('bast.store'), [
             'jenis_bast' => 'hibah',
             'format_template' => 'serah_terima',
@@ -396,7 +387,6 @@ class BastTest extends TestCase
         $this->assertEquals('Husnil Kamil, M.T.', $bastHibah->pihak_kedua);
         $this->actingAs($operator)->get(route('bast.pdf', $bastHibah->id_bast))->assertOk();
 
-        // 3. Format 2: Transfer Keluar FTI ke Luar FTI (seperti BAST Barang FTI Ke Luar FTI.pdf)
         $this->actingAs($operator)->post(route('bast.store'), [
             'nomor_bast' => '1069/UN16.15.D/PL.9/2026',
             'jenis_bast' => 'transfer_keluar',
@@ -454,7 +444,6 @@ class BastTest extends TestCase
 
         $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-EDIT-01')->firstOrFail();
 
-        // Edit draf dengan nomor_bast yang sama + ubah rincian & daftar barang
         $this->actingAs($operator)->put(route('bast.update', $bast->id_bast), [
             'nomor_bast' => 'BAST-2026-EDIT-01',
             'jenis_bast' => 'pengembalian',
@@ -486,7 +475,6 @@ class BastTest extends TestCase
         $this->assertCount(2, $bast->items);
         $this->assertEquals('Proyektor Epson EB-X51', $bast->items->first()->nama_barang);
 
-        // Hapus draf BAST
         $this->actingAs($operator)->delete(route('bast.destroy', $bast->id_bast))
             ->assertRedirect(route('bast.index'))
             ->assertSessionHas('status');
@@ -517,7 +505,6 @@ class BastTest extends TestCase
 
         $bast = BeritaAcara::where('nomor_bast', 'BAST-2026-LOCK-01')->firstOrFail();
 
-        // Finalisasi arsip -> status menjadi 'selesai'
         $scanFile = UploadedFile::fake()->create('bast_final.pdf', 200, 'application/pdf');
         $this->actingAs($operator)->post(route('bast.arsipkan', $bast->id_bast), [
             'file_bast' => $scanFile,
@@ -526,7 +513,6 @@ class BastTest extends TestCase
         $bast->refresh();
         $this->assertEquals('selesai', $bast->status);
 
-        // Coba edit -> ditolak
         $this->actingAs($operator)->put(route('bast.update', $bast->id_bast), [
             'nomor_bast' => 'BAST-2026-LOCK-01',
             'jenis_bast' => 'manual',
@@ -546,7 +532,6 @@ class BastTest extends TestCase
         $bast->refresh();
         $this->assertEquals('Husnil Kamil, M.T.', $bast->pihak_pertama);
 
-        // Coba hapus -> ditolak
         $this->actingAs($operator)->delete(route('bast.destroy', $bast->id_bast))
             ->assertRedirect(route('bast.index'))
             ->assertSessionHas('error');
@@ -592,7 +577,6 @@ class BastTest extends TestCase
             'status_aset' => 'aktif',
         ]);
 
-        // 1. Pastikan GET /bast mengirim prop daftarAset lengkap dengan field auto-fill tanpa JSON mentah
         $this->actingAs($operator)
             ->get(route('bast.index'))
             ->assertOk()
@@ -621,7 +605,6 @@ class BastTest extends TestCase
                 $this->assertEquals('kurang_baik', $second['kondisi']);
             });
 
-        // 2. Simpan draf BAST dengan 1 baris dari Master Aset (diedit manual) + 1 baris manual penuh (tanpa id_aset)
         $this->actingAs($operator)->post(route('bast.store'), [
             'nomor_bast' => 'BAST-2026-MIX-01',
             'jenis_bast' => 'transfer_keluar',
@@ -675,7 +658,6 @@ class BastTest extends TestCase
             'kondisi' => 'baik',
         ]];
 
-        // 1. Tolak jika nama Pihak Pertama dan Pihak Kedua sama (abaikan huruf besar/kecil & spasi ganda)
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'jenis_bast' => 'manual',
@@ -686,7 +668,6 @@ class BastTest extends TestCase
             ])
             ->assertSessionHasErrors('pihak_kedua');
 
-        // 2. Tolak jika NIP Pihak Pertama dan Pihak Kedua sama meskipun penulisan nama berbeda
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'jenis_bast' => 'manual',
@@ -699,7 +680,6 @@ class BastTest extends TestCase
             ])
             ->assertSessionHasErrors('pihak_kedua_nip');
 
-        // 3. Lolos jika para pihak berbeda, lalu tolak saat di-update menjadi pihak yang sama
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'nomor_bast' => 'BAST-2026-BEDA-01',
@@ -726,7 +706,6 @@ class BastTest extends TestCase
             ])
             ->assertSessionHasErrors('pihak_kedua');
 
-        // 4. Jika tampilkan_mengetahui = true, Pejabat Mengetahui wajib diisi dan tidak boleh sama dengan Pihak 1 atau Pihak 2
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'jenis_bast' => 'manual',
@@ -742,7 +721,6 @@ class BastTest extends TestCase
             ])
             ->assertSessionHasErrors('mengetahui_nama');
 
-        // 5. Jika tampilkan_mengetahui = false, isi mengetahui_nama yang sama tidak memicu error
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'nomor_bast' => 'BAST-2026-TANPA-MENGETAHUI',
@@ -756,7 +734,6 @@ class BastTest extends TestCase
             ])
             ->assertSessionHasNoErrors();
 
-        // 6. Jika tampilkan_mengetahui = true dengan pejabat ketiga (Dekan), lolos
         $this->actingAs($operator)
             ->post(route('bast.store'), [
                 'nomor_bast' => 'BAST-2026-TIGA-PIHAK',
@@ -774,7 +751,6 @@ class BastTest extends TestCase
             ])
             ->assertSessionHasNoErrors();
 
-        // 7. Tolak jika satu kode/id aset master yang sama dipilih dua kali dalam satu BAST
         $kategori = KategoriAset::query()->firstOrCreate(
             ['kode_kategori' => 'KAT-ELK'],
             ['nama_kategori' => 'Elektronik', 'masa_manfaat_tahun' => 4]

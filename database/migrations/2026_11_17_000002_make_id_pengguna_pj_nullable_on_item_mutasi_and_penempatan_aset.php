@@ -6,10 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Jadikan kolom id_pengguna_pj pada item_mutasi dan penempatan_aset nullable
-     * sesuai Class Diagram 2 (penanggungJawabTujuan [0..1]) dan Frame Figma 8.
-     */
     public function up(): void
     {
         Schema::table('item_mutasi', function (Blueprint $table) {

@@ -29,7 +29,6 @@ export default function Index({ daftarKategori = [], daftarGedung = [] }) {
         keterangan: '',
     });
 
-    // --- Kategori Aset Handlers ---
     const mulaiEditKategori = (k) => {
         setKategoriEdit(k);
         formKategori.clearErrors();
@@ -60,7 +59,6 @@ export default function Index({ daftarKategori = [], daftarGedung = [] }) {
         });
     };
 
-    // --- Gedung Handlers ---
     const mulaiEditGedung = (g) => {
         setGedungEdit(g);
         formGedung.clearErrors();
@@ -91,7 +89,6 @@ export default function Index({ daftarKategori = [], daftarGedung = [] }) {
         });
     };
 
-    // --- Hapus Handler ---
     const konfirmasiHapus = () => {
         if (!targetHapus) return;
         setMemprosesHapus(true);
@@ -241,7 +238,6 @@ export default function Index({ daftarKategori = [], daftarGedung = [] }) {
             <Tabs aktif="referensi" />
 
             <div className="space-y-6">
-                {/* 1. CRUD KATEGORI ASET */}
                 <Card
                     judul="Daftar kategori aset"
                 >
@@ -299,7 +295,6 @@ export default function Index({ daftarKategori = [], daftarGedung = [] }) {
                     />
                 </Card>
 
-                {/* 3. CRUD GEDUNG */}
                 <Card
                     judul="Daftar gedung lingkungan FTI"
                 >

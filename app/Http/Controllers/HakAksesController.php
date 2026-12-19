@@ -8,10 +8,6 @@ use App\Support\MenuPeran;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/**
- * Halaman baca-saja: daftar peran, jumlah akun, dan menu yang tersedia untuk tiap peran.
- * Aturan akses diubah lewat kode (MenuPeran dan middleware role:), bukan lewat halaman ini.
- */
 class HakAksesController extends Controller
 {
     public function index(): Response

@@ -33,9 +33,6 @@ class PenerimaanController extends Controller
         $this->statusService = $statusService ?? app(PengajuanStatusService::class);
     }
 
-    /**
-     * Tampilkan halaman utama verifikasi penerimaan aset (Pengadaan & Barang Hibah Langsung) beserta riwayat.
-     */
     public function index(Request $request): Response
     {
         $ruanganByNomor = Ruangan::query()->pluck('id_ruangan', 'nomor_ruangan');
@@ -76,7 +73,6 @@ class PenerimaanController extends Controller
                         if (($item->status_persetujuan ?? 'disetujui') === 'ditolak') {
                             return false;
                         }
-                        // Bila Kasi Aset meneruskan secara per item, Operator hanya melihat item yang sudah diteruskan
                         if (! $isKasiAset && ($pengajuan->status === 'diteruskan_kasi' || $punyaPenerusanPerItem)) {
                             return ! empty($item->diteruskan_operator_at);
                         }
@@ -246,10 +242,6 @@ class PenerimaanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan hasil verifikasi penerimaan barang (Pengadaan maupun Barang Hibah langsung tanpa pengajuan)
-     * dan daftarkan unit aset baru.
-     */
     public function store(StorePenerimaanRequest $request): RedirectResponse
     {
         $user = $request->user();
@@ -271,7 +263,6 @@ class PenerimaanController extends Controller
                     abort(422, 'Barang pengadaan harus dikonfirmasi diterima oleh Kasi Aset terlebih dahulu sebelum dapat diperiksa oleh Operator.');
                 }
 
-                // Jika Kasi Aset mencatat penerimaan langsung pada status diteruskan_kasi, pastikan vendor sudah ditetapkan
                 if ($user->isKasiAset() && $pengajuan->status === 'diteruskan_kasi') {
                     $itemAktifCek = $pengajuan->itemPengadaan->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak');
                     if ($itemAktifCek->contains(fn ($it) => empty($it->id_vendor))) {
@@ -304,7 +295,6 @@ class PenerimaanController extends Controller
                 $idPenggunaPj = $user->id_pengguna;
             }
 
-            // Auto-resolve id_vendor dari item pengadaan bila tidak dikirim (karena bagian Sumber Penyerah dihapus di Operator)
             $idVendor = $request->filled('id_vendor') ? (int) $request->id_vendor : null;
             if (! $isHibah && ! $idVendor && $pengajuan) {
                 $idVendor = $pengajuan->itemPengadaan
@@ -341,7 +331,6 @@ class PenerimaanController extends Controller
 
             $tahunTerima = (int) date('Y', strtotime($tanggalTerima));
 
-            // ALUR A: PENERIMAAN LANGSUNG BARANG HIBAH (TANPA PENGAJUAN)
             if ($isHibah) {
                 foreach ($request->items as $idx => $itemData) {
                     $jumlahDiterima = (int) ($itemData['jumlah_diterima'] ?? 1);
@@ -403,7 +392,6 @@ class PenerimaanController extends Controller
                     }
                 }
 
-                // Simpan dokumen bukti surat hibah / serah terima bila diunggah pada Mode 2 (Hibah)
                 if ($request->hasFile('bukti_nota')) {
                     $file = $request->file('bukti_nota');
                     $ekstensi = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
@@ -432,7 +420,6 @@ class PenerimaanController extends Controller
                 return $penerimaan;
             }
 
-            // ALUR B: PENERIMAAN BERDASARKAN PENGAJUAN PENGADAAN
             $itemPengadaanDisetujui = $pengajuan->itemPengadaan
                 ->filter(fn ($item) => ($item->status_persetujuan ?? 'disetujui') !== 'ditolak');
             $daftarItemPengadaan = $itemPengadaanDisetujui->keyBy('id_item_pengadaan');
@@ -450,19 +437,16 @@ class PenerimaanController extends Controller
                 $spesifikasiDiterima = $itemData['spesifikasi_diterima'] ?? $itemPengadaan->spesifikasi;
                 $catatanKekurangan = $itemData['catatan_kekurangan'] ?? null;
 
-                // Lewati item yang tidak dikirim pada nota/vendor ini (penerimaan multi-vendor / bertahap)
                 if ($jumlahDiterima <= 0 && $hasilVerifikasi === 'sesuai') {
                     continue;
                 }
 
-                // Cegah Operator menerima item yang belum diteruskan oleh Kasi Aset
                 if ($wajibCekTeruskanPerItem && empty($itemPengadaan->diteruskan_operator_at)) {
                     throw ValidationException::withMessages([
                         "items.{$idx}.id_item_pengadaan" => "Barang \"{$itemPengadaan->nama_barang}\" belum diteruskan ke Operator oleh Kasi Aset.",
                     ]);
                 }
 
-                // Cegah double-receive / over-receive melebihi sisa kuota pesanan
                 if ($jumlahDiterima > 0) {
                     $sudahDiterimaSesuai = (int) ItemPenerimaan::query()
                         ->where('id_item_pengadaan', $itemPengadaan->id_item_pengadaan)
@@ -489,7 +473,6 @@ class PenerimaanController extends Controller
                         "item-{$penerimaan->id_penerimaan}-{$itemPengadaan->id_item_pengadaan}-" . Str::uuid() . ".{$ext}",
                         'public'
                     );
-                    // Simpan juga path foto ke kolom item_pengadaan.foto_barang_path
                     $itemPengadaan->update(['foto_barang_path' => $fotoPath]);
                 }
 
@@ -566,7 +549,6 @@ class PenerimaanController extends Controller
                 );
             }
 
-            // Simpan dokumen bukti nota / surat jalan khusus Mode 1 (Penerimaan Pengadaan) bila diunggah
             if ($request->hasFile('bukti_nota')) {
                 $file = $request->file('bukti_nota');
                 $ekstensi = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'bin');
@@ -604,9 +586,6 @@ class PenerimaanController extends Controller
             ->with('status', $pesanSukses);
     }
 
-    /**
-     * Tampilkan file foto barang hasil pemeriksaan Operator pada item penerimaan.
-     */
     public function lihatFotoItem(ItemPenerimaan $itemPenerimaan): BinaryFileResponse
     {
         $path = $itemPenerimaan->foto_barang_path ?: $itemPenerimaan->itemPengadaan?->foto_barang_path;
@@ -617,9 +596,6 @@ class PenerimaanController extends Controller
         return response()->file(Storage::disk('public')->path($path));
     }
 
-    /**
-     * Halaman Monitoring Hasil Input Penerimaan Barang khusus Kasi Aset.
-     */
     public function monitoringKasi(Request $request): Response
     {
         $query = PenerimaanAset::query()
@@ -687,9 +663,6 @@ class PenerimaanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan hasil monitoring Kasi Aset terhadap input penerimaan barang Operator.
-     */
     public function verifikasiMonitoringKasi(Request $request, PenerimaanAset $penerimaan): RedirectResponse
     {
         $validated = $request->validate([
@@ -722,9 +695,6 @@ class PenerimaanController extends Controller
         return redirect()->back()->with('status', "Hasil monitoring penerimaan ({$penerimaan->nomor_nota}) berhasil disimpan.");
     }
 
-    /**
-     * Pasangkan referensi dokumen bukti nota / surat jalan (dari tabel dokumen) ke tiap baris penerimaan.
-     */
     private function sematkanDokumenBukti($paginator): void
     {
         $ids = $paginator->getCollection()->pluck('id_penerimaan')->filter()->values();
@@ -762,9 +732,6 @@ class PenerimaanController extends Controller
         });
     }
 
-    /**
-     * Pasangkan URL bukti foto barang pada setiap item_penerimaan agar dapat ditampilkan di Operator & Kasi Aset.
-     */
     private function sematkanFotoItem($paginator): void
     {
         $paginator->getCollection()->each(function ($penerimaan) {

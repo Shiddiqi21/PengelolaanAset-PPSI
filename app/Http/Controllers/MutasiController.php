@@ -35,14 +35,10 @@ class MutasiController extends Controller
         $this->statusService = $statusService ?? app(PengajuanStatusService::class);
     }
 
-    /**
-     * Tampilkan formulir pengajuan mutasi aset baru untuk Pemohon.
-     */
     public function create(Request $request): Response
     {
         $user = $request->user()->load(['unit', 'subUnit']);
 
-        // Ambil daftar aset aktif yang memiliki penempatan aktif di unit pemohon dan tidak bentrok transaksi aktif (non-draft)
         $asetIdsBentrok = array_values(array_unique(array_merge(
             \App\Support\AsetGuard::asetIdsPerbaikanAktif(),
             \App\Support\AsetGuard::asetIdsMutasiAktif(),
@@ -123,9 +119,6 @@ class MutasiController extends Controller
         ]);
     }
 
-    /**
-     * Simpan pengajuan mutasi aset baru (draf atau diajukan).
-     */
     public function store(StoreMutasiRequest $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -148,7 +141,6 @@ class MutasiController extends Controller
             ];
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Simpan tabel pengajuan
             $pengajuan = Pengajuan::create([
                 'id_pemohon' => $user->id_pengguna,
                 'nomor_pengajuan' => $nomorPengajuan,
@@ -158,7 +150,6 @@ class MutasiController extends Controller
                 'status' => $status,
             ]);
 
-            // 2. Simpan item_mutasi
             $isPerubahanPj = $request->input('jenis_mutasi') === \App\Support\AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ;
             $itemsInput = $request->input('items', []);
             $asetMap = $isPerubahanPj
@@ -181,7 +172,6 @@ class MutasiController extends Controller
                 ]);
             }
 
-            // 3. Simpan berkas lampiran
             if ($request->hasFile('lampiran')) {
                 foreach ($request->file('lampiran') as $file) {
                     if (! $file->isValid()) {
@@ -203,7 +193,6 @@ class MutasiController extends Controller
                 }
             }
 
-            // 4. Catat riwayat status
             $catatanRiwayat = $status === 'draft'
                 ? 'Draf pengajuan mutasi disimpan'
                 : 'Pengajuan mutasi dikirim oleh pemohon';
@@ -216,7 +205,6 @@ class MutasiController extends Controller
                 'waktu' => now(),
             ]);
 
-            // 5. Audit log
             ActivityLogger::record(
                 $status === 'draft' ? 'simpan_draft_mutasi' : 'kirim_pengajuan_mutasi',
                 'pengajuan',
@@ -239,9 +227,6 @@ class MutasiController extends Controller
             ->with('status', $pesanStatus);
     }
 
-    /**
-     * Cek apakah Kepala Unit berhak mengedit pengajuan mutasi ini (milik sendiri atau usulan pegawai di unitnya).
-     */
     protected function berhakAksesMutasi(User $user, Pengajuan $pengajuan): bool
     {
         if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
@@ -262,9 +247,6 @@ class MutasiController extends Controller
         return ! $pembuat->hasRole('pemohon');
     }
 
-    /**
-     * Tampilkan formulir edit mutasi aset (untuk status 'draft' / perlu revisi).
-     */
     public function edit(Request $request, Pengajuan $pengajuan): Response
     {
         $user = $request->user();
@@ -291,7 +273,6 @@ class MutasiController extends Controller
             'riwayatStatus.pengguna',
         ]);
 
-        // Ekstraksi data keterangan
         $perihal = '';
         if (preg_match('/^Perihal:\s*(.*)$/m', $pengajuan->keterangan, $m)) {
             $perihal = trim($m[1]);
@@ -328,7 +309,6 @@ class MutasiController extends Controller
             $catatanRevisiTerakhir = $riwayatRevisi?->catatan;
         }
 
-        // Ambil daftar aset yang dapat dipilih (aset unit + aset yang sudah ada dalam pengajuan ini)
         $asetTerpilihIds = $pengajuan->itemMutasi->pluck('id_aset')->all();
 
         $queryAset = Aset::query()
@@ -344,7 +324,6 @@ class MutasiController extends Controller
             });
         }
 
-        // Kecualikan aset yang ada di pengajuan lain yang aktif
         $queryAset->where(function ($q) use ($pengajuan, $asetTerpilihIds) {
             $q->whereIn('id_aset', $asetTerpilihIds)
                 ->orWhere(function ($sub) use ($pengajuan) {
@@ -452,9 +431,6 @@ class MutasiController extends Controller
         ]);
     }
 
-    /**
-     * Perbarui pengajuan mutasi aset draf/revisi.
-     */
     public function update(UpdateMutasiRequest $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -489,7 +465,6 @@ class MutasiController extends Controller
 
             $keterangan = implode("\n", $keteranganParts);
 
-            // 1. Update tabel pengajuan
             $updatePayload = [
                 'keterangan' => $keterangan,
             ];
@@ -498,7 +473,6 @@ class MutasiController extends Controller
             }
             $pengajuan->update($updatePayload);
 
-            // 2. Sync item_mutasi
             ItemMutasi::where('id_pengajuan', $pengajuan->id_pengajuan)->delete();
             $isPerubahanPj = $request->input('jenis_mutasi') === \App\Support\AsetGuard::JENIS_MUTASI_PERUBAHAN_PJ;
             $itemsInput = $request->input('items', []);
@@ -522,7 +496,6 @@ class MutasiController extends Controller
                 ]);
             }
 
-            // 3. Hapus dokumen yang ditandai hapus
             if ($request->filled('hapus_dokumen')) {
                 $dokumenDihapus = Dokumen::where('id_pengajuan', $pengajuan->id_pengajuan)
                     ->whereIn('id_dokumen', $request->input('hapus_dokumen'))
@@ -534,7 +507,6 @@ class MutasiController extends Controller
                 }
             }
 
-            // 4. Unggah berkas dokumen baru
             if ($request->hasFile('lampiran')) {
                 foreach ($request->file('lampiran') as $file) {
                     if (! $file->isValid()) {
@@ -556,7 +528,6 @@ class MutasiController extends Controller
                 }
             }
 
-            // 5. Update status & lini masa
             if ($statusTujuan === 'diajukan') {
                 $this->statusService->kirimDraft($pengajuan, $user->id_pengguna);
 
@@ -568,7 +539,6 @@ class MutasiController extends Controller
                     $user->id_pengguna
                 );
             } else {
-                // Jangan menambah baris riwayat baru jika tetap draf
                 $riwayatDraftTerakhir = RiwayatStatusPengajuan::where('id_pengajuan', $pengajuan->id_pengajuan)
                     ->where('status_baru', 'draft')
                     ->orderByDesc('id_riwayat_status')
@@ -597,12 +567,8 @@ class MutasiController extends Controller
             ->with('status', $pesanStatus);
     }
 
-    /**
-     * Tampilkan meja kerja Operator untuk pemrosesan dan riwayat mutasi aset.
-     */
     public function indexOperator(Request $request): Response
     {
-        // 1. Antrean mutasi yang siap dieksekusi
         $antreanMutasi = Pengajuan::query()
             ->where('jenis_pengajuan', 'mutasi')
             ->whereIn('status', ['diteruskan_kasi', 'disetujui_pimpinan'])
@@ -620,7 +586,6 @@ class MutasiController extends Controller
             ->get()
             ->map(function (Pengajuan $p) {
                 $p->mutasi_meta = $this->ekstrakMutasiMeta($p);
-                // Pasang ruanganAsal dan penanggungJawabAsal pada setiap itemMutasi
                 $p->itemMutasi->each(function (ItemMutasi $item) {
                     $penempatan = $item->aset?->penempatanAktif;
                     $ruanganAsal = $penempatan?->ruangan;
@@ -634,7 +599,6 @@ class MutasiController extends Controller
                 return $p;
             });
 
-        // 2. Riwayat mutasi yang telah selesai dieksekusi (status: selesai)
         $queryRiwayat = Pengajuan::query()
             ->where('jenis_pengajuan', 'mutasi')
             ->where('status', 'selesai')
@@ -689,7 +653,6 @@ class MutasiController extends Controller
                 return $p;
             });
 
-        // 3. Referensi Ruangan dan Pengguna
         $daftarRuangan = Ruangan::query()
             ->with(['gedung', 'unit'])
             ->orderBy('nama_ruangan')
@@ -700,7 +663,6 @@ class MutasiController extends Controller
             ->orderBy('nama_lengkap')
             ->get(['id_pengguna', 'nama_lengkap', 'nip', 'email']);
 
-        // 4. Statistik Meja Kerja Operator Mutasi
         $statistik = [
             'siap_diproses' => Pengajuan::where('jenis_pengajuan', 'mutasi')->where('status', 'disetujui_pimpinan')->count(),
             'menunggu_persetujuan' => Pengajuan::where('jenis_pengajuan', 'mutasi')->whereIn('status', ['diajukan', 'disetujui_kadep'])->count(),
@@ -720,9 +682,6 @@ class MutasiController extends Controller
         ]);
     }
 
-    /**
-     * Eksekusi pemindahan aset dan pembaruan penempatan oleh Operator.
-     */
     public function proses(ProsesMutasiRequest $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user();
@@ -812,12 +771,10 @@ class MutasiController extends Controller
                     : $item->id_pengguna_pj;
                 $pjTujuanFinal = ! empty($pjInput) ? (int) $pjInput : $pjAsalAktif;
 
-                // 1. Tutup penempatan lama yang masih aktif
                 PenempatanAset::where('id_aset', $item->id_aset)
                     ->whereNull('tanggal_selesai')
                     ->update(['tanggal_selesai' => $tanggalEksekusi]);
 
-                // 2. Buat penempatan baru
                 $keteranganPenempatan = "Penempatan mutasi berdasarkan pengajuan {$pengajuan->nomor_pengajuan}";
                 if ($nomorDisposisi) {
                     $keteranganPenempatan .= " (Disposisi: {$nomorDisposisi})";
@@ -836,7 +793,6 @@ class MutasiController extends Controller
                     'keterangan' => $keteranganPenempatan,
                 ]);
 
-                // Perbarui item_mutasi jika ada penyesuaian ruangan/PJ dari operator
                 if ($ruanganTujuanFinal !== $item->id_ruangan_tujuan || $pjTujuanFinal !== $item->id_pengguna_pj) {
                     $item->update([
                         'id_ruangan_tujuan' => $ruanganTujuanFinal,
@@ -845,7 +801,6 @@ class MutasiController extends Controller
                 }
             }
 
-            // 3. Ubah status pengajuan menjadi selesai
             $catatanStatus = 'Mutasi aset telah selesai dieksekusi oleh Operator.';
             if ($catatanEksekusi) {
                 $catatanStatus .= " Catatan: {$catatanEksekusi}";
@@ -858,7 +813,6 @@ class MutasiController extends Controller
                 $catatanStatus
             );
 
-            // 4. Audit log
             ActivityLogger::record(
                 'eksekusi_mutasi',
                 'pengajuan',
@@ -873,9 +827,6 @@ class MutasiController extends Controller
             ->with('status', "Mutasi aset untuk pengajuan {$pengajuan->nomor_pengajuan} berhasil diproses dan penempatan baru telah diperbarui.");
     }
 
-    /**
-     * Generate nomor pengajuan unik dengan format MTS-YYYY-XXXX.
-     */
     protected function generateNomorPengajuan(): string
     {
         $tahun = date('Y');
@@ -901,11 +852,6 @@ class MutasiController extends Controller
         return $nomor;
     }
 
-    /**
-     * Ekstrak metadata usulan mutasi dari teks pengajuan->keterangan.
-     *
-     * @return array{perihal: string, jenis_mutasi: string, tanggal_mutasi: string, alasan_mutasi: string}
-     */
     private function ekstrakMutasiMeta(Pengajuan $pengajuan): array
     {
         $jenisMutasi = 'Antarruangan dalam departemen/unit';

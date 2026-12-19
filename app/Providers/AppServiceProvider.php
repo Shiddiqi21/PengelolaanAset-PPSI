@@ -31,17 +31,10 @@ use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         if ($this->app->environment('production')) {
@@ -50,7 +43,6 @@ class AppServiceProvider extends ServiceProvider
 
         Vite::prefetch(concurrency: 3);
 
-        // Aturan kata sandi untuk seluruh aplikasi: minimal 8 karakter, ada huruf dan angka.
         Password::defaults(fn () => Password::min(8)->letters()->numbers());
 
         foreach ([

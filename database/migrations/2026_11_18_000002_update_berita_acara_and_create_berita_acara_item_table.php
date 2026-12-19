@@ -10,7 +10,6 @@ return new class extends Migration
     {
         $driver = Schema::getConnection()->getDriverName();
 
-        // 1. Perbarui tabel berita_acara
         Schema::table('berita_acara', function (Blueprint $table) use ($driver) {
             if ($driver === 'mysql') {
                 $table->dropForeign('berita_acara_id_dokumen_foreign');
@@ -36,7 +35,6 @@ return new class extends Migration
             }
         });
 
-        // 2. Buat tabel berita_acara_item jika belum ada
         if (! Schema::hasTable('berita_acara_item')) {
             Schema::create('berita_acara_item', function (Blueprint $table) {
                 $table->id('id_item_bast');

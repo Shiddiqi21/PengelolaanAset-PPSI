@@ -5,22 +5,8 @@ namespace App\Services;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
 
-/**
- * Generator berkas Microsoft Excel (.xlsx / OOXML) murni tanpa dependensi eksternal.
- * Menghasilkan workbook rapi dengan kop judul, header berwarna FTI, lebar kolom otomatis,
- * border tipis, zebra striping, format angka Rupiah (#,##0), freeze panes, auto-filter,
- * dan baris total otomatis (=SUM).
- */
 class ExcelXlsxExporter
 {
-    /**
-     * @param  string  $judul  Judul utama di baris 1
-     * @param  string  $subjudul  Subjudul/keterangan tanggal & total di baris 2
-     * @param  string  $namaSheet  Nama lembar kerja (maks 31 karakter)
-     * @param  list<array{label: string, tipe?: 'text'|'int'|'currency', width?: float, sum?: bool}>  $kolom
-     * @param  list<list<mixed>>  $baris
-     * @param  string  $namaBerkas  Nama file .xlsx
-     */
     public static function download(
         string $judul,
         string $subjudul,
@@ -39,10 +25,6 @@ class ExcelXlsxExporter
         ]);
     }
 
-    /**
-     * @param  list<array{label: string, tipe?: 'text'|'int'|'currency', width?: float, sum?: bool}>  $kolom
-     * @param  list<list<mixed>>  $baris
-     */
     public static function buildXlsxBinary(
         string $judul,
         string $subjudul,
@@ -97,16 +79,11 @@ class ExcelXlsxExporter
         return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
-    /**
-     * @param  list<array{label: string, tipe?: 'text'|'int'|'currency', width?: float, sum?: bool}>  $kolom
-     * @param  list<list<mixed>>  $baris
-     */
     private static function sheetXml(string $judul, string $subjudul, array $kolom, array $baris): string
     {
         $numCols = count($kolom);
         $lastCol = self::colLetter($numCols - 1);
 
-        // Hitung lebar kolom otomatis dari panjang header & isi data
         $widths = [];
         foreach ($kolom as $ci => $meta) {
             $maxLen = mb_strlen($meta['label']) + 4;
@@ -135,20 +112,16 @@ class ExcelXlsxExporter
 
         $rowsXml = '';
 
-        // Baris 1: Judul Utama (merged)
         $rowsXml .= '<row r="1" ht="26" customHeight="1">'
             . '<c r="A1" t="inlineStr" s="1"><is><t>' . self::esc($judul) . '</t></is></c>'
             . '</row>';
 
-        // Baris 2: Subjudul / Tanggal cetak (merged)
         $rowsXml .= '<row r="2" ht="18" customHeight="1">'
             . '<c r="A2" t="inlineStr" s="2"><is><t>' . self::esc($subjudul) . '</t></is></c>'
             . '</row>';
 
-        // Baris 3: Spasi kosong
         $rowsXml .= '<row r="3" ht="8" customHeight="1"/>';
 
-        // Baris 4: Header Tabel
         $rowsXml .= '<row r="4" ht="24" customHeight="1">';
         foreach ($kolom as $ci => $meta) {
             $ref = self::colLetter($ci) . '4';
@@ -156,7 +129,6 @@ class ExcelXlsxExporter
         }
         $rowsXml .= '</row>';
 
-        // Baris Data (mulai baris 5)
         $startDataRow = 5;
         $curRow = $startDataRow;
         foreach ($baris as $ri => $row) {
@@ -185,7 +157,6 @@ class ExcelXlsxExporter
 
         $endDataRow = max($startDataRow, $curRow - 1);
 
-        // Baris Total jika ada kolom bertanda sum => true
         $punyaTotal = false;
         foreach ($kolom as $meta) {
             if (! empty($meta['sum'])) {
@@ -231,22 +202,6 @@ class ExcelXlsxExporter
             . '</worksheet>';
     }
 
-    /**
-     * Style index map:
-     * 0 = Default
-     * 1 = Title (Bold 13pt, dark emerald)
-     * 2 = Subtitle (Italic 9.5pt, muted gray)
-     * 3 = Table Header (Bold 10pt white on #1B4D3E, centered, wrap, border)
-     * 4 = Data Text (white bg, border, left, wrap)
-     * 5 = Data Currency (#,##0, white bg, border, right)
-     * 6 = Data Integer (0, white bg, border, center)
-     * 7 = Data Text Zebra (#F4F7F5 bg, border, left, wrap)
-     * 8 = Data Currency Zebra (#,##0, #F4F7F5 bg, border, right)
-     * 9 = Data Integer Zebra (0, #F4F7F5 bg, border, center)
-     * 10 = Total Label (Bold, #E6EFEA bg, border, left)
-     * 11 = Total Currency (Bold, #,##0, #E6EFEA bg, border, right)
-     * 12 = Total Integer (Bold, 0, #E6EFEA bg, border, center)
-     */
     private static function stylesXml(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -335,12 +290,6 @@ class ExcelXlsxExporter
             . '</workbook>';
     }
 
-    /**
-     * Membaca seluruh baris dari sheet pertama berkas Microsoft Excel (.xlsx)
-     * tanpa dependensi eksternal (mendukung sharedStrings maupun inlineStr).
-     *
-     * @return list<list<string>>
-     */
     public static function readRows(string $filePath): array
     {
         $zip = new ZipArchive();
@@ -348,7 +297,6 @@ class ExcelXlsxExporter
             throw new \RuntimeException('Berkas Excel (.xlsx) tidak valid atau rusak.');
         }
 
-        // 1. Baca sharedStrings.xml bila ada (digunakan Microsoft Excel / LibreOffice / Google Sheets)
         $sharedStrings = [];
         $ssXml = $zip->getFromName('xl/sharedStrings.xml');
         if (is_string($ssXml) && $ssXml !== '') {
@@ -364,7 +312,6 @@ class ExcelXlsxExporter
             }
         }
 
-        // 2. Temukan sheet pertama (xl/worksheets/sheet1.xml)
         $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
         if (! is_string($sheetXml) || $sheetXml === '') {
             for ($i = 0; $i < $zip->numFiles; $i++) {

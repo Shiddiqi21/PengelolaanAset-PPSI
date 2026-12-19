@@ -73,7 +73,6 @@ class PemeliharaanDanDraftCrudTest extends TestCase
             'status' => 'selesai',
         ]);
 
-        // Status terjadwal -> boleh dihapus
         $this->actingAs($operator)
             ->delete(route('pemeliharaan.destroy', $jadwalTerjadwal->id_pemeliharaan))
             ->assertRedirect(route('pemeliharaan.index'))
@@ -83,7 +82,6 @@ class PemeliharaanDanDraftCrudTest extends TestCase
             'id_pemeliharaan' => $jadwalTerjadwal->id_pemeliharaan,
         ]);
 
-        // Status selesai -> ditolak demi menjaga riwayat aset
         $this->actingAs($operator)
             ->delete(route('pemeliharaan.destroy', $jadwalSelesai->id_pemeliharaan))
             ->assertRedirect(route('pemeliharaan.index'))
@@ -131,7 +129,6 @@ class PemeliharaanDanDraftCrudTest extends TestCase
             'status' => 'diajukan',
         ]);
 
-        // Draf murni -> boleh dihapus beserta item-nya
         $this->actingAs($pemohon)
             ->delete(route('pemohon.pengajuan.destroy', $draft->id_pengajuan))
             ->assertRedirect(route('pemohon.pengajuan'))
@@ -140,7 +137,6 @@ class PemeliharaanDanDraftCrudTest extends TestCase
         $this->assertDatabaseMissing('pengajuan', ['id_pengajuan' => $draft->id_pengajuan]);
         $this->assertDatabaseMissing('item_pengadaan', ['id_pengajuan' => $draft->id_pengajuan]);
 
-        // Sudah diajukan -> ditolak
         $this->actingAs($pemohon)
             ->delete(route('pemohon.pengajuan.destroy', $diajukan->id_pengajuan))
             ->assertRedirect(route('pemohon.pengajuan'))

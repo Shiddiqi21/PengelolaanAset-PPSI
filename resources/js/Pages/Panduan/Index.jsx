@@ -130,7 +130,6 @@ export default function Index({ daftarPanduan = [], peranAktifDefault = 'operato
                 )}
             </PageHeader>
 
-            {/* Ringkasan Alur Persetujuan Berjenjang */}
             <div className="mb-6">
                 <Alert nada="info">
                     <strong>Alur Persetujuan &amp; Disposisi Resmi FTI UNAND:</strong>{' '}
@@ -139,7 +138,6 @@ export default function Index({ daftarPanduan = [], peranAktifDefault = 'operato
             </div>
 
             <div className="grid gap-6 lg:grid-cols-12">
-                {/* Daftar 8 Peran */}
                 <div className="lg:col-span-4">
                     <Card judul="Pilih panduan peran">
                         <div className="divide-y divide-line px-3 pb-3 pt-2">
@@ -172,7 +170,6 @@ export default function Index({ daftarPanduan = [], peranAktifDefault = 'operato
                     </Card>
                 </div>
 
-                {/* Isi Panduan Peran Terpilih */}
                 <div className="lg:col-span-8">
                     {panduanAktif && (
                         <Card>
@@ -242,7 +239,6 @@ export default function Index({ daftarPanduan = [], peranAktifDefault = 'operato
                 </div>
             </div>
 
-            {/* Modal Edit Panduan (Khusus Operator) */}
             <Modal show={modalEditBuka} onClose={() => setModalEditBuka(false)} maxWidth="3xl">
                 {panduanAktif && (
                     <form onSubmit={simpanPerubahan} className="p-6">

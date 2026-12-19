@@ -125,7 +125,6 @@ class GuardProsesBisnisTest extends TestCase
 
         Storage::fake('public');
 
-        // Kirim melebihi kuota (2 > 1) -> ditolak
         $this->actingAs($this->operator)
             ->post(route('penerimaan.store'), [
                 'jenis_penerimaan' => 'pengadaan',
@@ -213,12 +212,10 @@ class GuardProsesBisnisTest extends TestCase
             'status_perbaikan' => 'dalam_perbaikan',
         ]);
 
-        // Blokir destroy
         $this->actingAs($this->operator)
             ->delete(route('aset.destroy', $aset->id_aset))
             ->assertSessionHasErrors('aset');
 
-        // Blokir bypass status dihapus lewat edit Master Aset
         $this->actingAs($this->operator)
             ->put(route('aset.update', $aset->id_aset), [
                 'id_kategori' => $this->kategori->id_kategori,
@@ -237,7 +234,6 @@ class GuardProsesBisnisTest extends TestCase
         $asetHapus->update(['status_aset' => 'dihapus']);
         $asetHapus->penempatanAktif()->update(['tanggal_selesai' => now()]);
 
-        // BAST arsip permanen tidak dapat diarsipkan ulang
         $bast = BeritaAcara::create([
             'nomor_bast' => 'BAST-2026-9006',
             'jenis_bast' => 'penerimaan',
@@ -255,7 +251,6 @@ class GuardProsesBisnisTest extends TestCase
             ->assertRedirect(route('bast.index'))
             ->assertSessionHas('error');
 
-        // Aset berstatus dihapus tidak memicu selisih rekonsiliasi
         $this->actingAs($this->operator)
             ->get(route('laporan.index'))
             ->assertOk()
@@ -266,7 +261,6 @@ class GuardProsesBisnisTest extends TestCase
 
     public function test_guard_8_kirim_draft_pengadaan_wajib_feedback_sebelumnya(): void
     {
-        // Pengadaan lama sudah selesai tanpa feedback
         Pengajuan::create([
             'id_pemohon' => $this->kadepSi->id_pengguna,
             'nomor_pengajuan' => 'PGD-2026-9008-OLD',
@@ -334,7 +328,6 @@ class GuardProsesBisnisTest extends TestCase
     {
         $aset = $this->buatAsetAktif('FTI-TST-9010-2026');
 
-        // Pengajuan perbaikan berstatus draft (Perlu Revisi)
         $draftPrb = Pengajuan::create([
             'id_pemohon' => $this->kadepSi->id_pengguna,
             'nomor_pengajuan' => 'PRB-2026-9010',
@@ -351,7 +344,6 @@ class GuardProsesBisnisTest extends TestCase
             'status_perbaikan' => 'menunggu',
         ]);
 
-        // Aset tetap harus muncul di dropdown form mutasi
         $this->actingAs($this->kadepSi)
             ->get(route('pemohon.mutasi'))
             ->assertOk()

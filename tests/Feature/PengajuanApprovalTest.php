@@ -73,10 +73,6 @@ class PengajuanApprovalTest extends TestCase
         return $pengajuan;
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 1. PEMOHON
-    // ─────────────────────────────────────────────────────────────
-
     public function test_pemohon_can_view_proposal_list(): void
     {
         $pemohon = $this->akun(PeranNama::PEMOHON);
@@ -122,7 +118,6 @@ class PengajuanApprovalTest extends TestCase
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $pengajuan = $this->buatPengajuan($pemohon, 'draft');
 
-        // Pengajuan draf tanpa dokumen lampiran ditolak
         $this->actingAs($pemohon)
             ->post(route('pemohon.pengajuan.kirim', $pengajuan->id_pengajuan))
             ->assertRedirect(route('pemohon.pengajuan.show', $pengajuan->id_pengajuan))
@@ -173,10 +168,6 @@ class PengajuanApprovalTest extends TestCase
             ->post(route('pemohon.pengajuan.kirim', $pengajuan->id_pengajuan))
             ->assertStatus(422);
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // 2. KASI ASET & OPERATOR ASET FAKULTAS (Disposisi & Eksekusi)
-    // ─────────────────────────────────────────────────────────────
 
     public function test_operator_can_view_pemeriksaan_index(): void
     {
@@ -297,10 +288,6 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 3. KEPALA KANTOR (Konfirmasi Penerusan ke Kasi Aset / Pengembalian ke Kadep)
-    // ─────────────────────────────────────────────────────────────
-
     public function test_kepala_kantor_can_view_proposals_and_detail(): void
     {
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
@@ -365,7 +352,6 @@ class PengajuanApprovalTest extends TestCase
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
 
-        // 1. Kembalikan ke Ketua Departemen untuk revisi
         $pengajuanRevisi = $this->buatPengajuan($pemohon, 'ditolak_wadek2');
 
         $this->actingAs($kepalaKantor)
@@ -381,7 +367,6 @@ class PengajuanApprovalTest extends TestCase
             'status' => 'draft',
         ]);
 
-        // 2. Konfirmasi penolakan final ke Ketua Departemen
         $pengajuanTolak = $this->buatPengajuan($pemohon, 'ditolak_wadek2');
 
         $this->actingAs($kepalaKantor)
@@ -415,10 +400,6 @@ class PengajuanApprovalTest extends TestCase
         }
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 4. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
-    // ─────────────────────────────────────────────────────────────
-
     public function test_dekan_and_wadek2_can_view_their_respective_queues_and_details(): void
     {
         $dekan = $this->akun(PeranNama::PIMPINAN_1);
@@ -428,7 +409,6 @@ class PengajuanApprovalTest extends TestCase
         $pengajuanDekan = $this->buatPengajuan($pemohon, 'diajukan');
         $pengajuanWadek = $this->buatPengajuan($pemohon, 'disetujui_dekan');
 
-        // Dekan melihat antrean status 'diajukan'
         $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan'))
             ->assertOk()
@@ -450,7 +430,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('peranPimpinan', 'dekan')
             );
 
-        // Wakil Dekan II melihat antrean status 'disetujui_dekan' / 'ditolak_dekan'
         $this->actingAs($wadek2)
             ->get(route('pimpinan.persetujuan'))
             ->assertOk()
@@ -483,7 +462,6 @@ class PengajuanApprovalTest extends TestCase
         $pengajuanDitolak = $this->buatPengajuan($pemohon, 'ditolak');
         $pengajuanDraft = $this->buatPengajuan($pemohon, 'draft');
 
-        // 1. Tab Menunggu persetujuan Dekan -> status diajukan
         $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
             ->assertOk()
@@ -494,7 +472,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuanMenunggu->id_pengajuan)
             );
 
-        // 2. Tab Riwayat keputusan -> yang sudah melewati keputusan Dekan
         $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'riwayat']))
             ->assertOk()
@@ -504,7 +481,6 @@ class PengajuanApprovalTest extends TestCase
                 ->has('daftarPersetujuan.data', 2)
             );
 
-        // 3. Tab Semua usulan -> seluruh non-draft
         $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'semua']))
             ->assertOk()
@@ -524,7 +500,6 @@ class PengajuanApprovalTest extends TestCase
         $pengajuanDiajukan = $this->buatPengajuan($pemohon, 'diajukan');
         $pengajuanDraft = $this->buatPengajuan($pemohon, 'draft');
 
-        // Tab Antrean Operator -> hanya yang sudah didisposisikan Kasi Aset ('disetujui_pimpinan' / 'diproses')
         $this->actingAs($operator)
             ->get(route('pemeriksaan.index', ['tab' => 'antrean']))
             ->assertOk()
@@ -535,7 +510,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPemeriksaan.data.0.id_pengajuan', $pengajuanSiapEksekusi->id_pengajuan)
             );
 
-        // Tab Semua -> seluruh non-draft
         $this->actingAs($operator)
             ->get(route('pemeriksaan.index', ['tab' => 'semua']))
             ->assertOk()
@@ -562,7 +536,6 @@ class PengajuanApprovalTest extends TestCase
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
 
-        // 1. Dekan menyetujui -> status menjadi 'disetujui_dekan'
         $this->actingAs($dekan)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
@@ -576,7 +549,6 @@ class PengajuanApprovalTest extends TestCase
             'status' => 'disetujui_dekan',
         ]);
 
-        // 2. Wakil Dekan II memverifikasi diterima -> status menjadi 'disetujui_wadek2' (ke Kepala Kantor)
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
@@ -598,7 +570,6 @@ class PengajuanApprovalTest extends TestCase
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
         $pemohon = $this->akun(PeranNama::PEMOHON);
 
-        // Skenario A: Ditolak Dekan -> tetap lewat Wadek II -> tetap lanjut ke Kepala Kantor -> Kakan konfirmasi tolak ke Kadep
         $pengajuanA = $this->buatPengajuan($pemohon, 'diajukan');
 
         $this->actingAs($dekan)
@@ -611,7 +582,6 @@ class PengajuanApprovalTest extends TestCase
 
         $this->assertEquals('ditolak_dekan', $pengajuanA->fresh()->status);
 
-        // Tetap muncul di antrean Wadek II
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuanA->id_pengajuan), [
                 'keputusan' => 'tolak',
@@ -621,7 +591,6 @@ class PengajuanApprovalTest extends TestCase
 
         $this->assertEquals('ditolak_wadek2', $pengajuanA->fresh()->status);
 
-        // Kepala Kantor mengonfirmasi penolakan ke Ketua Departemen
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $pengajuanA->id_pengajuan), [
                 'keputusan' => 'konfirmasi_tolak',
@@ -631,7 +600,6 @@ class PengajuanApprovalTest extends TestCase
 
         $this->assertEquals('ditolak', $pengajuanA->fresh()->status);
 
-        // Skenario B: Disetujui Dekan -> Ditolak Wadek II -> tetap lanjut ke Kepala Kantor -> Kakan kembalikan revisi ke Kadep
         $pengajuanB = $this->buatPengajuan($pemohon, 'disetujui_dekan');
 
         $this->actingAs($wadek2)
@@ -699,10 +667,6 @@ class PengajuanApprovalTest extends TestCase
             ->assertForbidden();
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 5. CROSS-TYPE PROPOSAL SUPPORT
-    // ─────────────────────────────────────────────────────────────
-
     public function test_detail_view_supports_all_proposal_types(): void
     {
         $pemohon = $this->akun(PeranNama::PEMOHON);
@@ -738,7 +702,6 @@ class PengajuanApprovalTest extends TestCase
             'harga_perolehan' => 15000000,
         ]);
 
-        // Perbaikan
         $pengajuanPerbaikan = $this->buatPengajuan($pemohon, 'diajukan', 'perbaikan');
         ItemPerbaikan::query()->create([
             'id_pengajuan' => $pengajuanPerbaikan->id_pengajuan,
@@ -748,7 +711,6 @@ class PengajuanApprovalTest extends TestCase
             'status_perbaikan' => 'menunggu',
         ]);
 
-        // Mutasi
         $pengajuanMutasi = $this->buatPengajuan($pemohon, 'diajukan', 'mutasi');
         ItemMutasi::query()->create([
             'id_pengajuan' => $pengajuanMutasi->id_pengajuan,
@@ -757,7 +719,6 @@ class PengajuanApprovalTest extends TestCase
             'id_pengguna_pj' => $pemohon->id_pengguna,
         ]);
 
-        // Penghapusan
         $pengajuanPenghapusan = $this->buatPengajuan($pemohon, 'diajukan', 'penghapusan');
         ItemPenghapusan::query()->create([
             'id_pengajuan' => $pengajuanPenghapusan->id_pengajuan,
@@ -767,7 +728,6 @@ class PengajuanApprovalTest extends TestCase
             'catatan_tim_penilai' => 'Kondisi rusak berat',
         ]);
 
-        // Cek halaman detail masing-masing jenis
         $this->actingAs($pemohon)
             ->get(route('pemohon.pengajuan.show', $pengajuanPerbaikan->id_pengajuan))
             ->assertOk()
@@ -805,7 +765,6 @@ class PengajuanApprovalTest extends TestCase
 
         $draftPengajuan = $this->buatPengajuan($pemohon, 'draft');
 
-        // Operator tidak melihat draf di antrean
         $this->actingAs($operator)
             ->get(route('pemeriksaan.index', ['tab' => 'semua']))
             ->assertOk()
@@ -814,7 +773,6 @@ class PengajuanApprovalTest extends TestCase
                 ->has('daftarPemeriksaan.data', 0)
             );
 
-        // Kepala Kantor tidak melihat draf di daftar dan ditolak saat akses show
         $this->actingAs($kepalaKantor)
             ->get(route('kepala-kantor.pengajuan'))
             ->assertOk()
@@ -827,7 +785,6 @@ class PengajuanApprovalTest extends TestCase
             ->get(route('kepala-kantor.pengajuan.show', $draftPengajuan->id_pengajuan))
             ->assertNotFound();
 
-        // Pimpinan tidak melihat draf di daftar dan ditolak saat akses show
         $this->actingAs($pimpinan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'semua']))
             ->assertOk()
@@ -846,7 +803,6 @@ class PengajuanApprovalTest extends TestCase
         $pemohon = $this->akun(PeranNama::PEMOHON);
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
 
-        // 1. Draf murni (baru dibuat pemohon)
         $drafMurni = $this->buatPengajuan($pemohon, 'draft');
         $this->assertFalse($drafMurni->is_revisi);
 
@@ -859,7 +815,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('pengajuan.is_revisi', false)
             );
 
-        // 2. Usulan dikembalikan oleh Kepala Kantor ke Ketua Departemen untuk revisi
         $usulanRevisi = $this->buatPengajuan($pemohon, 'ditolak_wadek2');
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $usulanRevisi->id_pengajuan), [
@@ -905,17 +860,14 @@ class PengajuanApprovalTest extends TestCase
             'tanggal_unggah' => now(),
         ]);
 
-        // Pemohon yang memiliki usulan bisa membuka
         $this->actingAs($pemohon)
             ->get(route('dokumen.unduh', $dokumen->id_dokumen))
             ->assertOk();
 
-        // Operator bisa membuka
         $this->actingAs($operator)
             ->get(route('dokumen.unduh', $dokumen->id_dokumen))
             ->assertOk();
 
-        // Pengguna lain yang tidak berhak ditolak (403)
         $this->actingAs($unrelatedUser)
             ->get(route('dokumen.unduh', $dokumen->id_dokumen))
             ->assertForbidden();
@@ -925,11 +877,9 @@ class PengajuanApprovalTest extends TestCase
     {
         $pemohon = $this->akun(PeranNama::PEMOHON);
 
-        // 1. Buat usulan draf
         $pengajuan = $this->buatPengajuan($pemohon, 'draft');
         $kategori = KategoriAset::query()->first();
 
-        // Buka form edit draf
         $this->actingAs($pemohon)
             ->get(route('pemohon.pengajuan.edit', $pengajuan->id_pengajuan))
             ->assertOk()
@@ -940,7 +890,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('pengajuan.is_revisi', false)
             );
 
-        // Simpan perubahan draf (status tetap draft)
         $this->actingAs($pemohon)
             ->put(route('pemohon.pengajuan.update', $pengajuan->id_pengajuan), [
                 'aksi' => 'draft',
@@ -967,10 +916,8 @@ class PengajuanApprovalTest extends TestCase
             'nama_barang' => 'Server GPU RTX 4090 Dual',
             'jumlah' => 2,
         ]);
-        // Memastikan tidak menyisipkan baris baru saat status masih 'draft'
         $this->assertEquals(1, RiwayatStatusPengajuan::where('id_pengajuan', $pengajuan->id_pengajuan)->count());
 
-        // 2. Kirim ulang pengajuan (status -> diajukan)
         Storage::fake('public');
         $this->actingAs($pemohon)
             ->put(route('pemohon.pengajuan.update', $pengajuan->id_pengajuan), [
@@ -997,7 +944,6 @@ class PengajuanApprovalTest extends TestCase
 
         $pengajuan->refresh();
         $this->assertEquals('diajukan', $pengajuan->status);
-        // Baris baru dibuat saat status berubah ke 'diajukan'
         $this->assertEquals(2, RiwayatStatusPengajuan::where('id_pengajuan', $pengajuan->id_pengajuan)->count());
     }
 
@@ -1010,7 +956,6 @@ class PengajuanApprovalTest extends TestCase
         $pengajuanB = $this->buatPengajuan($pemohonB, 'draft');
         $kategori = KategoriAset::query()->first();
 
-        // Tidak bisa mengedit pengajuan yang statusnya bukan draft
         $this->actingAs($pemohonA)
             ->get(route('pemohon.pengajuan.edit', $pengajuanDiajukan->id_pengajuan))
             ->assertForbidden();
@@ -1033,7 +978,6 @@ class PengajuanApprovalTest extends TestCase
             ])
             ->assertForbidden();
 
-        // Tidak bisa mengedit draf milik orang lain
         $this->actingAs($pemohonA)
             ->get(route('pemohon.pengajuan.edit', $pengajuanB->id_pengajuan))
             ->assertForbidden();
@@ -1066,10 +1010,8 @@ class PengajuanApprovalTest extends TestCase
         $kasiAset = $this->akun(PeranNama::KASI_ASET);
         $operator = $this->akun(PeranNama::OPERATOR);
 
-        // 1. Ketua Departemen mengajukan usulan baru langsung ke Dekan ('diajukan')
         $pengajuan = $this->buatPengajuan($pemohon, 'diajukan');
 
-        // Muncul di antrean Dekan, BELUM muncul di Wadek II / Kepala Kantor / Kasi Aset / Operator
         $this->actingAs($dekan)
             ->get(route('pimpinan.persetujuan', ['tab' => 'menunggu']))
             ->assertOk()
@@ -1092,7 +1034,6 @@ class PengajuanApprovalTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('daftarPemeriksaan.data', 0));
 
-        // 2. Dekan menyetujui -> langsung masuk antrean Wadek II
         $this->actingAs($dekan)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
@@ -1106,7 +1047,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPersetujuan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
             );
 
-        // 3. Wadek II memverifikasi diterima -> masuk antrean Kepala Kantor
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
@@ -1120,7 +1060,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPengajuan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
             );
 
-        // 4. Kepala Kantor mengonfirmasi diteruskan ke Kasi Aset -> masuk antrean Disposisi Kasi Aset
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'teruskan_kasi',
@@ -1134,7 +1073,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPemeriksaan.data.0.id_pengajuan', $pengajuan->id_pengajuan)
             );
 
-        // 5. Kasi Aset mendisposisikan ke Operator -> masuk antrean eksekusi Operator
         $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
 
         $this->actingAs($kasiAset)
@@ -1158,7 +1096,6 @@ class PengajuanApprovalTest extends TestCase
             ['nama_kategori' => 'Kategori Pengujian', 'masa_manfaat_tahun' => 5]
         );
 
-        // Store diajukan tanpa lampiran -> gagal validasi
         $this->actingAs($pemohon)
             ->post('/pemohon/pengajuan/pengadaan', [
                 'aksi' => 'diajukan',
@@ -1177,7 +1114,6 @@ class PengajuanApprovalTest extends TestCase
             ])
             ->assertSessionHasErrors(['lampiran']);
 
-        // Update ke diajukan tanpa lampiran dan tanpa dokumen lama -> gagal validasi
         $pengajuan = $this->buatPengajuan($pemohon, 'draft');
 
         $this->actingAs($pemohon)
@@ -1228,7 +1164,6 @@ class PengajuanApprovalTest extends TestCase
             ['nama_kategori' => 'Peralatan Lab', 'masa_manfaat_tahun' => 5]
         );
 
-        // 1. Pegawai membuka halaman usulan ke Kepala Unit
         $this->actingAs($pegawai)
             ->get(route('pegawai.usulan'))
             ->assertOk()
@@ -1237,7 +1172,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('kepalaUnit.nama_lengkap', 'Dr. Andi Pratama')
             );
 
-        // 2. Pegawai menyampaikan usulan pengadaan -> tersimpan sebagai draft (Ditampung Kepala Unit)
         Storage::fake('public');
         $this->actingAs($pegawai)
             ->post(route('pegawai.usulan.pengadaan.store'), [
@@ -1263,7 +1197,6 @@ class PengajuanApprovalTest extends TestCase
         $this->assertEquals('draft', $usulan->status);
         $this->assertEquals($pegawai->id_pengguna, $usulan->id_pemohon);
 
-        // 2b. Pegawai dapat membuka halaman terpisah Riwayat Pengajuan Saya & melihat Detail Pengajuan
         $this->actingAs($pegawai)
             ->get(route('pegawai.riwayat-pengajuan'))
             ->assertOk()
@@ -1281,7 +1214,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('pengajuan.id_pengajuan', $usulan->id_pengajuan)
             );
 
-        // 3. Kepala Unit melihat usulan pegawai di Daftar Pengajuan dengan label "Tampungan Usulan Unit"
         $this->actingAs($kepalaUnit)
             ->get(route('pemohon.pengajuan'))
             ->assertOk()
@@ -1291,7 +1223,6 @@ class PengajuanApprovalTest extends TestCase
                 ->where('daftarPengajuan.data.0.status_label', 'Tampungan Usulan Unit')
             );
 
-        // 4. Kepala Unit melengkapi lampiran berkas & mengajukan resmi ke tingkat Fakultas (mempertahankan foto barang dari Pegawai)
         $fotoBarangPegawai = $usulan->itemPengadaan()->firstOrFail()->foto_barang_path;
         $this->actingAs($kepalaUnit)
             ->put(route('pemohon.pengajuan.update', $usulan->id_pengajuan), [
@@ -1320,7 +1251,6 @@ class PengajuanApprovalTest extends TestCase
         $this->assertEquals($kepalaUnit->id_pengguna, $usulan->id_pemohon);
         $this->assertStringContainsString('Pengusul Awal (Pegawai/Dosen): Dr. Maya Sari', $usulan->keterangan);
 
-        // 5. Alur Fakultas Baru: Dekan -> Wadek II -> Kepala Kantor -> Kasi Aset -> Operator
         $dekan = $this->akun(PeranNama::PIMPINAN_1);
         $wadek2 = $this->akun(PeranNama::PIMPINAN_2);
         $kepalaKantor = $this->akun(PeranNama::KEPALA_KANTOR);
@@ -1358,7 +1288,6 @@ class PengajuanApprovalTest extends TestCase
         $usulan->refresh();
         $this->assertEquals('disetujui_pimpinan', $usulan->status);
 
-        // 6. Pegawai pengusul awal tetap dapat melihat status terbaru ("Didisposisikan ke Operator") di halaman /pegawai/usulan
         $this->actingAs($pegawai)
             ->get(route('pegawai.usulan'))
             ->assertOk()
@@ -1413,7 +1342,6 @@ class PengajuanApprovalTest extends TestCase
             'estimasi_anggaran' => 15000000,
         ]);
 
-        // 1. Dekan mendisposisikan ke Wadek II
         $this->actingAs($dekan)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
@@ -1421,7 +1349,6 @@ class PengajuanApprovalTest extends TestCase
             ])
             ->assertRedirect(route('pimpinan.persetujuan'));
 
-        // 2. Wadek II tidak bisa menyetujui tanpa memilih minimal 1 item jika item_disetujui dikirim kosong
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
@@ -1430,7 +1357,6 @@ class PengajuanApprovalTest extends TestCase
             ])
             ->assertSessionHasErrors('item_disetujui');
 
-        // 3. Wadek II hanya menyetujui item1 (PC Workstation), item2 (Drone) tidak dipilih -> disposisi ke Kepala Kantor
         $this->actingAs($wadek2)
             ->post(route('pimpinan.persetujuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'setujui',
@@ -1443,7 +1369,6 @@ class PengajuanApprovalTest extends TestCase
         $this->assertEquals('disetujui', $item1->fresh()->status_persetujuan);
         $this->assertEquals('ditolak', $item2->fresh()->status_persetujuan);
 
-        // 4. Kepala Kantor meneruskan ke Kasi Aset tanpa mengubah hasil pilihan Wadek II
         $this->actingAs($kepalaKantor)
             ->post(route('kepala-kantor.pengajuan.proses', $pengajuan->id_pengajuan), [
                 'keputusan' => 'teruskan_kasi',
@@ -1455,7 +1380,6 @@ class PengajuanApprovalTest extends TestCase
         $this->assertEquals('disetujui', $item1->fresh()->status_persetujuan);
         $this->assertEquals('ditolak', $item2->fresh()->status_persetujuan);
 
-        // 5. Kasi Aset konfirmasi barang diterima -> Operator hanya melihat item1 di halaman penerimaan
         $this->siapkanVendorDanTerimaKasi($pengajuan, $kasiAset);
 
         $this->actingAs($kasiAset)

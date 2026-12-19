@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\DB;
 
 class PengajuanStatusService
 {
-    /**
-     * Ubah status pengajuan secara umum dan catat riwayat serta log aktivitas.
-     */
     public function ubahStatus(
         Pengajuan $pengajuan,
         string $statusBaru,
@@ -40,9 +37,6 @@ class PengajuanStatusService
         });
     }
 
-    /**
-     * Kirim draf pengajuan oleh Ketua Departemen langsung ke Dekan (draft -> diajukan).
-     */
     public function kirimDraft(
         Pengajuan $pengajuan,
         int $idPengguna,
@@ -69,9 +63,6 @@ class PengajuanStatusService
         });
     }
 
-    /**
-     * Perbarui waktu riwayat draf terakhir tanpa membuat baris baru.
-     */
     public function perbaruiWaktuDraft(Pengajuan $pengajuan, int $idPengguna): void
     {
         $riwayatDraftTerakhir = RiwayatStatusPengajuan::query()
@@ -95,12 +86,6 @@ class PengajuanStatusService
         }
     }
 
-    /**
-     * Tahap 1 Fakultas: Keputusan Dekan (Pimpinan 1).
-     * Baik disetujui maupun ditolak tetap diarahkan ke Wakil Dekan II.
-     *
-     * @param  string  $keputusan  'setujui'|'tolak'
-     */
     public function catatKeputusanDekan(
         Pengajuan $pengajuan,
         int $idPengguna,
@@ -153,13 +138,6 @@ class PengajuanStatusService
         });
     }
 
-    /**
-     * Tahap 2 Fakultas: Verifikasi Wakil Dekan II (Pimpinan 2).
-     * Baik diterima maupun ditolak tetap diteruskan ke Kepala Kantor (Kakan)
-     * karena Kakan yang melakukan konfirmasi ke Kasi Aset atau pengembalian ke Ketua Departemen.
-     *
-     * @param  string  $keputusan  'setujui'|'tolak'
-     */
     public function catatVerifikasiWadek2(
         Pengajuan $pengajuan,
         int $idPengguna,
@@ -213,13 +191,6 @@ class PengajuanStatusService
         });
     }
 
-    /**
-     * Tahap 3 Fakultas: Konfirmasi Kepala Kantor (Kakan).
-     * - Jika diterima: diteruskan ke Kasi Aset ('diteruskan_kasi').
-     * - Jika ditolak/revisi: Kakan mengonfirmasi pengembalian revisi ('draft') atau penolakan ('ditolak') ke Ketua Departemen.
-     *
-     * @param  string  $keputusan  'teruskan_kasi'|'rekomendasikan'|'kembalikan'|'konfirmasi_tolak'
-     */
     public function catatPemeriksaanKepalaKantor(
         Pengajuan $pengajuan,
         int $idPengguna,
@@ -296,9 +267,6 @@ class PengajuanStatusService
         });
     }
 
-    /**
-     * Tahap 4 Fakultas: Disposisi Kasi Aset ke Operator ('disetujui_pimpinan').
-     */
     public function catatDisposisiKasiAset(
         Pengajuan $pengajuan,
         int $idPengguna,
@@ -338,9 +306,6 @@ class PengajuanStatusService
         });
     }
 
-    /**
-     * Kompatibilitas metode lama jika dipanggil dari modul lain.
-     */
     public function catatPemeriksaanOperator(
         Pengajuan $pengajuan,
         int $idPengguna,
@@ -352,9 +317,6 @@ class PengajuanStatusService
         }
     }
 
-    /**
-     * Kompatibilitas metode lama keputusan pimpinan.
-     */
     public function catatKeputusanPimpinan(
         Pengajuan $pengajuan,
         int $idPengguna,

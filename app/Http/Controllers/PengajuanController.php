@@ -35,11 +35,6 @@ class PengajuanController extends Controller
         protected PengajuanStatusService $statusService
     ) {}
 
-    /**
-     * Cek apakah Kepala Unit (role:pemohon) berhak mengakses/menampung pengajuan ini.
-     * Kepala Unit dapat mengakses pengajuan miliknya sendiri ATAU usulan yang dikirim
-     * oleh Pegawai/Dosen dari unit kerja yang sama.
-     */
     protected function berhakAksesKepalaUnit(User $user, Pengajuan $pengajuan): bool
     {
         if ((int) $pengajuan->id_pemohon === (int) $user->id_pengguna) {
@@ -57,25 +52,14 @@ class PengajuanController extends Controller
             return false;
         }
 
-        // Hanya menampung usulan dari akun Pegawai/Dosen (bukan Kepala Unit lain)
         return ! $pembuat->hasRole('pemohon');
     }
 
-    /**
-     * Pembungkus publik untuk pengecekan akses kepala unit dari controller lain.
-     */
     public function bolehAksesUnitPemohon(User $user, Pengajuan $pengajuan): bool
     {
         return $this->berhakAksesKepalaUnit($user, $pengajuan);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 1. KEPALA UNIT (role:pemohon)
-    // ─────────────────────────────────────────────────────────────
-
-    /**
-     * Tampilkan daftar seluruh pengajuan milik Kepala Unit beserta usulan tampungan dari Pegawai unitnya.
-     */
     public function indexPemohon(Request $request): Response
     {
         $user = $request->user();
@@ -145,7 +129,6 @@ class PengajuanController extends Controller
             ];
         });
 
-        // Hitung jumlah usulan tampungan dari pegawai/dosen di unit yang masih menunggu ditindaklanjuti (status: draft)
         $jumlahTampunganMenunggu = Pengajuan::query()
             ->where('status', 'draft')
             ->where(function ($q) use ($user) {
@@ -171,9 +154,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Tampilkan detail pengajuan dan pelacakan status milik Kepala Unit / tampungan unit.
-     */
     public function showPemohon(Request $request, Pengajuan $pengajuan): Response
     {
         if (! $this->berhakAksesKepalaUnit($request->user(), $pengajuan)) {
@@ -187,9 +167,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Kirim draf pengajuan oleh Kepala Unit ke Fakultas (draft -> diajukan).
-     */
     public function kirimDraft(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user();
@@ -299,8 +276,6 @@ class PengajuanController extends Controller
             }
         }
 
-        // Jika berasal dari tampungan usulan pegawai unit, saat Kepala Unit mengirim resmi ke Fakultas
-        // pengajuan diambil alih atas nama Kepala Unit sebagai pengaju resmi unit
         $catatanKirim = null;
         if ((int) $pengajuan->id_pemohon !== (int) $user->id_pengguna) {
             $namaPengusulAwal = $pengajuan->pemohon?->nama_lengkap ?? 'Pegawai Unit';
@@ -314,9 +289,6 @@ class PengajuanController extends Controller
             ->with('status', 'Pengajuan berhasil dikirim.');
     }
 
-    /**
-     * Hapus draf pengajuan milik unit/pemohon (hanya jika status masih draft dan belum masuk alur transaksi).
-     */
     public function destroyDraft(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user();
@@ -371,13 +343,6 @@ class PengajuanController extends Controller
             ->with('status', "Draf pengajuan {$nomor} berhasil dihapus.");
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 1B. USULAN PEGAWAI / DOSEN KE KEPALA UNIT (role:pegawai)
-    // ─────────────────────────────────────────────────────────────
-
-    /**
-     * Halaman Pegawai/Dosen untuk menyampaikan usulan kebutuhan/perbaikan aset agar ditampung Kepala Unit.
-     */
     public function indexPegawai(Request $request): Response
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -530,9 +495,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan usulan kebutuhan pengadaan dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
-     */
     public function storeUsulanPengadaanPegawai(Request $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -681,10 +643,6 @@ class PengajuanController extends Controller
             ->with('status', "Usulan kebutuhan aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung di daftar pengajuan Kepala Unit.");
     }
 
-    /**
-     * Simpan usulan perbaikan aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
-     * Mendukung satu atau banyak barang sekaligus beserta unggah foto bukti kerusakan.
-     */
     public function storeUsulanPerbaikanPegawai(Request $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -840,9 +798,6 @@ class PengajuanController extends Controller
             ->with('status', "Usulan perbaikan aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung oleh Kepala Unit.");
     }
 
-    /**
-     * Simpan usulan mutasi aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
-     */
     public function storeUsulanMutasiPegawai(Request $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -1016,9 +971,6 @@ class PengajuanController extends Controller
             ->with('status', "Usulan mutasi aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung di daftar pengajuan Kepala Unit.");
     }
 
-    /**
-     * Simpan usulan pengembalian aset dari Pegawai/Dosen untuk ditampung oleh Kepala Unit (status: draft).
-     */
     public function storeUsulanPenghapusanPegawai(Request $request): RedirectResponse
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -1144,9 +1096,6 @@ class PengajuanController extends Controller
             ->with('status', "Usulan pengembalian aset ({$pengajuan->nomor_pengajuan}) berhasil dikirim dan telah ditampung di daftar pengajuan Kepala Unit.");
     }
 
-    /**
-     * Halaman terpisah daftar riwayat pengajuan milik Pegawai/Dosen.
-     */
     public function riwayatPegawai(Request $request): Response
     {
         $user = $request->user()->load(['unit', 'subUnit']);
@@ -1214,9 +1163,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Halaman detail pengajuan bagi Pegawai/Dosen untuk melacak progres usulannya.
-     */
     public function showPegawai(Request $request, Pengajuan $pengajuan): Response
     {
         $user = $request->user();
@@ -1240,21 +1186,11 @@ class PengajuanController extends Controller
         ]);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 2. KASI ASET & OPERATOR ASET FAKULTAS (Disposisi & Eksekusi)
-    // ─────────────────────────────────────────────────────────────
-
-    /**
-     * Halaman Disposisi Kasi Aset: meneruskan pengajuan yang dikonfirmasi Kepala Kantor ke Operator.
-     */
     public function disposisiKasiIndex(Request $request): Response
     {
         return $this->renderAntreanKasiAtauOperator($request, true);
     }
 
-    /**
-     * Proses Disposisi oleh Kasi Aset ke Operator ('diteruskan_kasi' -> 'disetujui_pimpinan').
-     */
     public function prosesDisposisiKasi(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         $validated = $request->validate([
@@ -1273,7 +1209,6 @@ class PengajuanController extends Controller
                 abort(403, 'Pengajuan ini tidak sedang menunggu disposisi Kasi Aset.');
             }
 
-            // Blokir "Teruskan ke Operator" pada pengadaan bila vendor belum ditetapkan atau tahap penerimaan Kasi belum selesai
             if ($pengajuanLocked->jenis_pengajuan === 'pengadaan') {
                 $itemAktif = $pengajuanLocked->itemPengadaan
                     ->filter(fn ($it) => ($it->status_persetujuan ?? 'disetujui') !== 'ditolak');
@@ -1335,11 +1270,6 @@ class PengajuanController extends Controller
             ->with('status', $pesanSukses);
     }
 
-    /**
-     * Kasi Aset memilih Eksekusi Langsung untuk pengajuan perbaikan:
-     * mengeluarkan pengajuan dari antrean disposisi ('diteruskan_kasi' -> 'diproses')
-     * lalu mengarahkan ke halaman modul Perbaikan (/perbaikan).
-     */
     public function eksekusiLangsungKasi(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user();
@@ -1377,9 +1307,6 @@ class PengajuanController extends Controller
             ->with('status', "Pengajuan {$pengajuan->nomor_pengajuan} diambil untuk eksekusi langsung. Silakan tugaskan teknisi perbaikan.");
     }
 
-    /**
-     * Catat penerimaan barang per item oleh Kasi Aset (syarat: seluruh item pengajuan sudah punya vendor).
-     */
     public function catatPenerimaanItemKasi(Request $request, ItemPengadaan $itemPengadaan): RedirectResponse
     {
         $itemPengadaan->loadMissing(['pengajuan.itemPengadaan', 'vendor']);
@@ -1448,7 +1375,6 @@ class PengajuanController extends Controller
             'nota_path' => $notaPath,
         ]);
 
-        // Sinkronkan evaluasi penerimaan vendor (Tahap 2) pada tabel evaluasi_vendor jika ada rangkaian pemilihan terkait
         if (! empty($itemPengadaan->id_vendor) && (isset($validated['skor_vendor']) || $notaPath)) {
             $evaluasi = \App\Models\EvaluasiVendor::query()
                 ->where('id_vendor_terpilih', $itemPengadaan->id_vendor)
@@ -1495,9 +1421,6 @@ class PengajuanController extends Controller
             ->with('status', "Penerimaan barang \"{$itemPengadaan->nama_barang}\" berhasil dicatat. Klik Teruskan ke Operator untuk mengirim item ini ke antrean Operator.");
     }
 
-    /**
-     * Teruskan item pengadaan yang sudah dicatat penerimaannya oleh Kasi Aset ke antrean Operator.
-     */
     public function teruskanItemKeOperatorKasi(Request $request, ItemPengadaan $itemPengadaan): RedirectResponse
     {
         $itemPengadaan->loadMissing(['pengajuan.itemPengadaan', 'vendor']);
@@ -1507,7 +1430,6 @@ class PengajuanController extends Controller
             abort(403, 'Item pengadaan ini tidak dapat diteruskan ke Operator.');
         }
 
-        // Proteksi backend: cegah penerusan ulang item yang sudah diteruskan ke Operator
         if (! empty($itemPengadaan->diteruskan_operator_at)) {
             return back()
                 ->with('updated_pengajuan_id', $pengajuan->id_pengajuan)
@@ -1561,9 +1483,6 @@ class PengajuanController extends Controller
             ->with('status', "Item \"{$itemPengadaan->nama_barang}\" berhasil diteruskan ke antrean Monitoring Penerimaan Operator.");
     }
 
-    /**
-     * Tampilkan file Nota / Faktur Pembelian yang diunggah saat pencatatan penerimaan item di Kasi Aset.
-     */
     public function lihatNotaItem(ItemPengadaan $itemPengadaan): BinaryFileResponse
     {
         if (! $itemPengadaan->nota_path || ! Storage::disk('public')->exists($itemPengadaan->nota_path)) {
@@ -1573,10 +1492,6 @@ class PengajuanController extends Controller
         return response()->file(Storage::disk('public')->path($itemPengadaan->nota_path));
     }
 
-    /**
-     * Tetapkan / perbarui vendor untuk item pengadaan oleh Kasi Aset (status diteruskan_kasi)
-     * agar Kasi Aset dapat mengelompokkan pengadaan lintas unit dalam 1 vendor.
-     */
     public function tetapkanVendorKasi(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -1618,10 +1533,6 @@ class PengajuanController extends Controller
         return back()->with('status', "Vendor untuk {$diperbarui} item pengadaan berhasil ditetapkan: {$namaVendor}.");
     }
 
-    /**
-     * Konfirmasi "Barang Diterima" oleh Kasi Aset sekaligus untuk seluruh pengajuan pengadaan
-     * dalam satu grup vendor, lalu meneruskannya ke Operator untuk pengecekan & distribusi.
-     */
     public function terimaBarangGrupVendorKasi(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -1723,9 +1634,6 @@ class PengajuanController extends Controller
             ->with('status', $pesan);
     }
 
-    /**
-     * Tampilkan antrean eksekusi pengajuan masuk bagi Operator (dan Kasi Aset).
-     */
     public function indexOperator(Request $request): Response
     {
         return $this->renderAntreanKasiAtauOperator($request, false);
@@ -2037,9 +1945,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Proses disposisi cepat ke Operator (kompatibilitas endpoint /pemeriksaan/{pengajuan}).
-     */
     public function prosesPemeriksaanOperator(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         if (! $request->user()->isKasiAset()) {
@@ -2049,13 +1954,6 @@ class PengajuanController extends Controller
         return $this->prosesDisposisiKasi($request, $pengajuan);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 3. KEPALA KANTOR (role:kepala-kantor)
-    // ─────────────────────────────────────────────────────────────
-
-    /**
-     * Tampilkan daftar pengajuan dan statistik ringkas bagi Kepala Kantor.
-     */
     public function indexKepalaKantor(Request $request): Response
     {
         $statMenunggu = Pengajuan::query()->whereIn('status', ['disetujui_wadek2', 'ditolak_wadek2'])->count();
@@ -2152,7 +2050,6 @@ class PengajuanController extends Controller
             ->orderBy('nama_vendor')
             ->get(['id_vendor', 'nama_vendor', 'kontak']);
 
-        // Pengelompokan item pengadaan (status disetujui_wadek2) berdasarkan vendor untuk disposisi per vendor
         $pengadaanSiapDisposisi = Pengajuan::query()
             ->with(['pemohon.unit', 'itemPengadaan.kategori', 'itemPengadaan.vendor'])
             ->where('jenis_pengajuan', 'pengadaan')
@@ -2204,7 +2101,6 @@ class PengajuanController extends Controller
             }
         }
 
-        // Urutkan grup: yang sudah punya vendor di atas (alfabetis), 'belum' di paling bawah
         $grupVendorPengadaan = collect($grupMap)
             ->sortBy(fn ($g) => ($g['vendor_key'] === 'belum' ? 'zzzz_' : 'aaaa_') . strtolower($g['nama_vendor']))
             ->values()
@@ -2231,9 +2127,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Tampilkan detail pengajuan untuk konfirmasi Kepala Kantor.
-     */
     public function showKepalaKantor(Pengajuan $pengajuan): Response
     {
         if ($pengajuan->status === 'draft') {
@@ -2251,10 +2144,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Tetapkan / perbarui vendor untuk item pengadaan (status disetujui_wadek2)
-     * agar Kepala Kantor dapat mengelompokkan pengadaan per vendor sebelum didisposisikan.
-     */
     public function tetapkanVendorItem(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -2296,9 +2185,6 @@ class PengajuanController extends Controller
         return back()->with('status', "Vendor untuk {$diperbarui} item pengadaan diperbarui menjadi: {$namaVendor}.");
     }
 
-    /**
-     * Disposisikan sekaligus seluruh pengajuan pengadaan dalam satu grup vendor ke Kasi Aset.
-     */
     public function disposisiGrupVendor(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -2352,11 +2238,6 @@ class PengajuanController extends Controller
             ->with('status', "{$jumlah} pengajuan pengadaan untuk vendor {$vendor->nama_vendor} berhasil didisposisikan ke Kasi Aset.");
     }
 
-    /**
-     * Proses konfirmasi Kepala Kantor:
-     * - Dari 'disetujui_wadek2': 'teruskan_kasi' (atau 'rekomendasikan') -> Kasi Aset, atau 'kembalikan' -> Ketua Departemen.
-     * - Dari 'ditolak_wadek2': 'kembalikan' (revisi ke Ketua Departemen) atau 'konfirmasi_tolak' (tolak final ke Ketua Departemen).
-     */
     public function prosesKepalaKantor(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         if ($pengajuan->status === 'draft') {
@@ -2401,7 +2282,6 @@ class PengajuanController extends Controller
                 $pengajuanLocked->jenis_pengajuan === 'pengadaan'
                 && in_array($validated['keputusan'], ['teruskan_kasi', 'rekomendasikan'], true)
             ) {
-                // Jangan izinkan Kepala Kantor menghidupkan kembali item yang sudah ditolak Wakil Dekan II
                 $semuaItem = $pengajuanLocked->itemPengadaan()
                     ->where(fn ($q) => $q->whereNull('status_persetujuan')->orWhere('status_persetujuan', '!=', 'ditolak'))
                     ->get();
@@ -2469,13 +2349,6 @@ class PengajuanController extends Controller
         return redirect()->route('kepala-kantor.pengajuan')->with('status', $pesan);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 4. PIMPINAN 1 (DEKAN) & PIMPINAN 2 (WAKIL DEKAN II)
-    // ─────────────────────────────────────────────────────────────
-
-    /**
-     * Tampilkan daftar pengajuan yang memerlukan keputusan Dekan atau verifikasi Wakil Dekan II.
-     */
     public function indexPimpinan(Request $request): Response
     {
         $user = $request->user();
@@ -2562,9 +2435,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Tampilkan detail pengajuan dan formulir keputusan Dekan / Wakil Dekan II.
-     */
     public function showPimpinan(Request $request, Pengajuan $pengajuan): Response
     {
         if ($pengajuan->status === 'draft') {
@@ -2587,9 +2457,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan keputusan Dekan (Pimpinan 1) atau verifikasi Wakil Dekan II (Pimpinan 2).
-     */
     public function prosesPimpinan(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         if ($pengajuan->status === 'draft') {
@@ -2790,9 +2657,6 @@ class PengajuanController extends Controller
         return redirect()->route('pimpinan.persetujuan')->with('status', $pesan);
     }
 
-    /**
-     * Cek apakah pengguna berhak mengakses lampiran/foto milik suatu pengajuan.
-     */
     protected function berhakAksesLampiranPengajuan(
         User $user,
         ?Pengajuan $pengajuan,
@@ -2840,9 +2704,6 @@ class PengajuanController extends Controller
         return $user->hasAnyRole(...$roles);
     }
 
-    /**
-     * Tampilkan pratinjau foto kerusakan item perbaikan secara aman (terotorisasi).
-     */
     public function lihatFotoPerbaikan(Request $request, ItemPerbaikan $itemPerbaikan): BinaryFileResponse|StreamedResponse
     {
         $user = $request->user();
@@ -2854,7 +2715,6 @@ class PengajuanController extends Controller
             idTeknisi: $itemPerbaikan->id_teknisi ? (int) $itemPerbaikan->id_teknisi : null,
         );
 
-        // Izinkan juga PJ aset (aktif/riwayat) & Kepala Unit pemilik ruangan aset
         if (! $berhak && $itemPerbaikan->id_aset) {
             $berhak = \App\Models\PenempatanAset::query()
                 ->where('id_aset', $itemPerbaikan->id_aset)
@@ -2889,9 +2749,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Tampilkan pratinjau foto barang item pengadaan secara aman (terotorisasi).
-     */
     public function lihatFotoPengadaan(Request $request, ItemPengadaan $itemPengadaan): BinaryFileResponse|StreamedResponse
     {
         $user = $request->user();
@@ -2923,9 +2780,6 @@ class PengajuanController extends Controller
         ]);
     }
 
-    /**
-     * Unduh atau pratinjau berkas dokumen lampiran pengajuan.
-     */
     public function unduhDokumen(Request $request, Dokumen $dokumen): BinaryFileResponse|StreamedResponse
     {
         $user = $request->user();
@@ -2938,8 +2792,6 @@ class PengajuanController extends Controller
             izinkanSemuaTeknisi: true,
         );
 
-        // Jika dokumen terlampir langsung pada aset (mis. BAST penetapan / faktur aset),
-        // izinkan penanggung jawab aset (aktif/riwayat) dan Kepala Unit pemilik ruangan aset.
         if (! $berhak && $dokumen->id_aset) {
             $berhak = \App\Models\PenempatanAset::query()
                 ->where('id_aset', $dokumen->id_aset)
@@ -2966,7 +2818,6 @@ class PengajuanController extends Controller
         $mimeType = $disk->mimeType($dokumen->path_file) ?: 'application/octet-stream';
         $namaFile = $dokumen->nama_file ?: basename($dokumen->path_file);
 
-        // Buka inline di browser jika PDF atau gambar, selain itu download
         if (str_starts_with($mimeType, 'application/pdf') || str_starts_with($mimeType, 'image/')) {
             return response()->file($fullPath, [
                 'Content-Type' => $mimeType,
@@ -2977,13 +2828,6 @@ class PengajuanController extends Controller
         return response()->download($fullPath, $namaFile);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // HELPER & FORMATTER
-    // ─────────────────────────────────────────────────────────────
-
-    /**
-     * Format rincian item pengajuan sesuai jenisnya.
-     */
     public function formatItems(Pengajuan $pengajuan): \Illuminate\Support\Collection
     {
         return match ($pengajuan->jenis_pengajuan) {
@@ -3066,9 +2910,6 @@ class PengajuanController extends Controller
         };
     }
 
-    /**
-     * Format detail pengajuan lengkap beserta relasi lintas jenis.
-     */
     protected function formatPengajuanDetail(Pengajuan $pengajuan, bool $modePublik = false): array
     {
         $pengajuan->load([
@@ -3132,7 +2973,6 @@ class PengajuanController extends Controller
                 ];
             });
 
-        // Catatan khusus per tahap
         $catatanDekan = $pengajuan->riwayatStatus
             ->whereIn('status_baru', ['disetujui_dekan', 'ditolak_dekan'])
             ->sortByDesc('id_riwayat_status')
@@ -3153,7 +2993,6 @@ class PengajuanController extends Controller
             ->sortByDesc('id_riwayat_status')
             ->first();
 
-        // Ambil catatan pengembalian revisi terakhir jika status draft dengan is_revisi true
         $catatanRevisiTerakhir = null;
         if ($isRevisi) {
             $catatanRevisiTerakhir = $pengajuan->riwayatStatus
@@ -3201,9 +3040,6 @@ class PengajuanController extends Controller
         ];
     }
 
-    /**
-     * Hitung total estimasi anggaran pengajuan secara dinamis.
-     */
     protected function hitungTotalEstimasi(Pengajuan $p): float
     {
         return match ($p->jenis_pengajuan) {
@@ -3216,9 +3052,6 @@ class PengajuanController extends Controller
         };
     }
 
-    /**
-     * Ambil baris perihal dari teks keterangan terstruktur.
-     */
     protected function ambilPerihal(?string $keterangan): string
     {
         if (! $keterangan) {
@@ -3235,11 +3068,6 @@ class PengajuanController extends Controller
         return $lines[0] ?: '-';
     }
 
-    /**
-     * Ekstraksi metadata mutasi dari teks keterangan terstruktur jika jenis mutasi.
-     *
-     * @return array{perihal: string, jenis_mutasi: string, tanggal_mutasi: string, alasan_mutasi: string}|null
-     */
     public function ekstrakMutasiMeta(Pengajuan $pengajuan): ?array
     {
         if ($pengajuan->jenis_pengajuan !== 'mutasi') {
@@ -3269,11 +3097,6 @@ class PengajuanController extends Controller
         ];
     }
 
-    /**
-     * Ekstraksi metadata penghapusan dari teks keterangan terstruktur jika jenis penghapusan.
-     *
-     * @return array{perihal: string, dasar_usulan: string, alasan_penghapusan: string}|null
-     */
     public function ekstrakPenghapusanMeta(Pengajuan $pengajuan): ?array
     {
         if (! in_array($pengajuan->jenis_pengajuan, ['penghapusan', 'pengembalian'], true)) {
@@ -3298,10 +3121,6 @@ class PengajuanController extends Controller
         ];
     }
 
-    /**
-     * Terjemahkan catatan riwayat status pengajuan perbaikan menjadi pesan umum untuk Pemohon & Pegawai
-     * tanpa mengubah catatan audit asli di database.
-     */
     private function sanitasiCatatanRiwayatPublik(?string $statusBaru, ?string $catatanAsli): string
     {
         $teks = strtolower((string) $catatanAsli);
@@ -3362,9 +3181,6 @@ class PengajuanController extends Controller
         return $catatanAsli ?: 'Pembaruan status pengajuan perbaikan.';
     }
 
-    /**
-     * Format rincian item berdasarkan jenis pengajuan.
-     */
     public function formatItemsByJenis(Pengajuan $pengajuan, ?array $mutasiMeta = null, bool $modePublik = false)
     {
         if ($pengajuan->jenis_pengajuan === 'mutasi' && $mutasiMeta === null) {
@@ -3517,11 +3333,6 @@ class PengajuanController extends Controller
         };
     }
 
-    /**
-     * Ambil label dan nada badge untuk status pengajuan.
-     *
-     * @return array{label: string, nada: string}
-     */
     public static function getStatusMeta(string $status, bool $isRevisi = false, ?string $jenisPengajuan = null): array
     {
         if ($status === 'draft' && $isRevisi) {

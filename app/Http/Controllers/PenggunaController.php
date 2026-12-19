@@ -178,7 +178,6 @@ class PenggunaController extends Controller
             ]);
         }
 
-        // Bila sedang aktif dan merupakan satu-satunya pemegang aktif jabatan kritis, wajib pilih pejabat pengganti
         if ($user->is_aktif) {
             $jabatanKritis = $user->jabatanKritisTerakhir();
 
@@ -214,7 +213,6 @@ class PenggunaController extends Controller
                         $idPeranPengganti[] = (int) $peranKritis->id_peran;
                     }
 
-                    // Bila pengganti sebelumnya hanya Pegawai/Dosen biasa, jadikan jabatan kritis pertama sebagai peran utamanya
                     if ($pengganti->peran?->nama_peran === PeranNama::PEGAWAI) {
                         $pengganti->update(['id_peran' => $jabatanKritis[0]->id_peran]);
                     }
@@ -345,10 +343,8 @@ class PenggunaController extends Controller
             'password_hash' => $request->string('password')->toString(),
         ]);
 
-        // Perubahan kolom sandi tidak ikut tercatat oleh observer, jadi dicatat di sini.
         ActivityLogger::record('reset_password', 'pengguna', $user->id_pengguna, 'Kata sandi direset oleh operator');
 
-        // Sesi lama milik akun tersebut tidak boleh tetap berlaku setelah sandinya direset.
         if (! $user->is($request->user()) && config('session.driver') === 'database') {
             DB::table(config('session.table', 'sessions'))
                 ->where('user_id', $user->getAuthIdentifier())
@@ -358,11 +354,6 @@ class PenggunaController extends Controller
         return back()->with('status', 'Kata sandi berhasil direset.');
     }
 
-    /**
-     * Menyimpan seluruh peran akun dan mencatatnya di log (perubahan pivot tidak ditangkap observer).
-     *
-     * @param  array<int, int|string>  $idPeran
-     */
     private function simpanPeran(User $user, array $idPeran): void
     {
         $user->semuaPeran()->sync(array_map('intval', $idPeran));
@@ -376,9 +367,6 @@ class PenggunaController extends Controller
         );
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function formOptions(): array
     {
         return [

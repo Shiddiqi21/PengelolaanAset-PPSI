@@ -17,9 +17,6 @@ export function normalisasiJenisMutasiForm(jenisMutasi) {
     return jenisMutasi;
 }
 
-/**
- * Filter dropdown lokasi ruangan tujuan sesuai jenis_mutasi dan aset terpilih.
- */
 export function filterRuanganTujuan(daftarRuangan, asetTerpilihList, jenisMutasi) {
     if (!Array.isArray(daftarRuangan)) return [];
     if (!Array.isArray(asetTerpilihList) || asetTerpilihList.length === 0) {
@@ -66,9 +63,6 @@ export function filterRuanganTujuan(daftarRuangan, asetTerpilihList, jenisMutasi
     return daftarRuangan;
 }
 
-/**
- * Filter dropdown PJ baru sesuai jenis_mutasi dan aset terpilih.
- */
 export function filterPjTujuan(daftarPengguna, asetTerpilihList, jenisMutasi) {
     if (!Array.isArray(daftarPengguna)) return [];
     if (
@@ -83,9 +77,6 @@ export function filterPjTujuan(daftarPengguna, asetTerpilihList, jenisMutasi) {
     return daftarPengguna;
 }
 
-/**
- * Validasi sisi klien agar pesan error sesuai aturan backend.
- */
 export function validasiAturanMutasi(
     jenisMutasi,
     asetTerpilihList,

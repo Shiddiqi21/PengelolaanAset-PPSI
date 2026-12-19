@@ -31,12 +31,8 @@ class UpdateAsetRequest extends FormRequest
         }
     }
 
-    /**
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
-        /** @var Aset|null $aset */
         $aset = $this->route('aset');
 
         return [
@@ -67,9 +63,6 @@ class UpdateAsetRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array<string, string>
-     */
     public function messages(): array
     {
         return [

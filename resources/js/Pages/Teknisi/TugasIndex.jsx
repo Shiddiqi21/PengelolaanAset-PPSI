@@ -73,7 +73,6 @@ const OPSI_TINDAK_TEKNISI = [
     },
 ];
 
-// Badge kondisi aset
 function KondisiBadge({ kondisi }) {
     const map = {
         baik: { label: 'Baik', nada: 'sukses' },
@@ -275,7 +274,6 @@ export default function TugasIndex({
     const [q, setQ] = useState(filters.q || '');
     const isFirstRender = useRef(true);
 
-    // State & Form Modal Perbaikan
     const [modalPerbaikanBuka, setModalPerbaikanBuka] = useState(false);
     const [targetPerbaikan, setTargetPerbaikan] = useState(null);
     const [formKebutuhanPerbaikanTerbuka, setFormKebutuhanPerbaikanTerbuka] = useState(false);
@@ -290,7 +288,6 @@ export default function TugasIndex({
         kondisi_akhir: 'baik',
     });
 
-    // State & Form Modal Pemeliharaan
     const [modalPemeliharaanBuka, setModalPemeliharaanBuka] = useState(false);
     const [targetPemeliharaan, setTargetPemeliharaan] = useState(null);
     const [formKebutuhanPemeliharaanTerbuka, setFormKebutuhanPemeliharaanTerbuka] = useState(false);
@@ -344,7 +341,6 @@ export default function TugasIndex({
         return () => clearTimeout(timer);
     }, [q]);
 
-    // Handler Modal Perbaikan
     const bukaModalPerbaikan = (item) => {
         setTargetPerbaikan(item);
         formPerbaikan.reset();
@@ -391,7 +387,6 @@ export default function TugasIndex({
         });
     };
 
-    // Handler Modal Pemeliharaan
     const bukaModalPemeliharaan = (item) => {
         setTargetPemeliharaan(item);
         formPemeliharaan.reset();
@@ -447,7 +442,6 @@ export default function TugasIndex({
     const isPerbaikanSelesai = formPerbaikan.data.aksi === 'selesai';
     const isPemeliharaanSelesai = formPemeliharaan.data.aksi === 'selesai';
 
-    // Kolom Tabel 1: Tugas Perbaikan Kerusakan
     const kolomPerbaikan = [
         {
             judul: 'Tiket & Aset',
@@ -519,7 +513,6 @@ export default function TugasIndex({
         },
     ];
 
-    // Kolom Tabel 2: Jadwal Pemeliharaan Aset
     const kolomPemeliharaan = [
         {
             judul: 'Aset',
@@ -612,7 +605,6 @@ export default function TugasIndex({
                 </TautanAksi>
             </PageHeader>
 
-            {/* Tab Navigasi Dua Pekerjaan */}
             <TabNav
                 tab={[
                     {
@@ -628,7 +620,6 @@ export default function TugasIndex({
                 ]}
             />
 
-            {/* Info Panel Berdasarkan Tab */}
             {tabAktif === 'perbaikan' ? (
                 <div className="mb-4 rounded-lg border border-info-200 bg-info-50 px-4 py-3 text-xs text-info-800">
                     <strong>Panduan Pemeriksaan & Perbaikan:</strong> Mulai pemeriksaan aset terlebih dahulu, lalu tentukan apakah dikerjakan sendiri, membutuhkan vendor/pengadaan barang (wajib isi keterangan & unggah bukti), tidak dapat diperbaiki, atau langsung tandai selesai.
@@ -652,7 +643,6 @@ export default function TugasIndex({
                     />
                 </div>
 
-                {/* TAB 1: Tabel Tugas Perbaikan Kerusakan */}
                 {tabAktif === 'perbaikan' && (
                     <Card>
                         <DataTable
@@ -679,7 +669,6 @@ export default function TugasIndex({
                     </Card>
                 )}
 
-                {/* TAB 2: Tabel Jadwal Pemeliharaan Aset */}
                 {tabAktif === 'pemeliharaan' && (
                     <Card>
                         <DataTable
@@ -707,7 +696,6 @@ export default function TugasIndex({
                 )}
             </div>
 
-            {/* Modal 1: Perbarui Progres Tugas Perbaikan */}
             <Modal show={modalPerbaikanBuka} onClose={tutupModalPerbaikan} maxWidth="2xl">
                 {targetPerbaikan && (
                     <div className="p-6 max-h-[90vh] overflow-y-auto">
@@ -725,7 +713,6 @@ export default function TugasIndex({
                         </div>
 
                         <div className="my-5 space-y-4">
-                            {/* Rincian Aset */}
                             <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-3">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
@@ -774,7 +761,6 @@ export default function TugasIndex({
                                 </div>
                             </div>
 
-                            {/* Formulir Update Teknisi */}
                             <form id="form-update-perbaikan" onSubmit={kirimUpdatePerbaikan} className="space-y-4">
                                 <PilihanTindakanTeknisiBertahap
                                     item={targetPerbaikan}
@@ -889,7 +875,6 @@ export default function TugasIndex({
                 )}
             </Modal>
 
-            {/* Modal 2: Perbarui Realisasi Jadwal Pemeliharaan */}
             <Modal show={modalPemeliharaanBuka} onClose={tutupModalPemeliharaan} maxWidth="2xl">
                 {targetPemeliharaan && (
                     <div className="p-6 max-h-[90vh] overflow-y-auto">
@@ -907,7 +892,6 @@ export default function TugasIndex({
                         </div>
 
                         <div className="my-5 space-y-4">
-                            {/* Rincian Aset Terkait Pemeliharaan */}
                             <div className="rounded-lg border border-line bg-surface p-4 text-xs space-y-2">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">

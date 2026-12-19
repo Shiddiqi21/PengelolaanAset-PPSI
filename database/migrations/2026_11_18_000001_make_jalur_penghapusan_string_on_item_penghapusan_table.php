@@ -6,11 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Ubah kolom jalur_penghapusan pada item_penghapusan menjadi varchar(50)
-     * agar mendukung jalur: sharing_internal, hibah_luar, penjualan_lelang,
-     * serta nilai legacy (penjualan, hibah, pemusnahan, lainnya).
-     */
     public function up(): void
     {
         Schema::table('item_penghapusan', function (Blueprint $table) {

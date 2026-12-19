@@ -14,9 +14,6 @@ class PanduanController extends Controller
 {
     private const FILE_PANDUAN = 'panduan_peran.json';
 
-    /**
-     * Tampilkan halaman Panduan Penggunaan sistem untuk seluruh 8 peran resmi.
-     */
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -37,9 +34,6 @@ class PanduanController extends Controller
         ]);
     }
 
-    /**
-     * Perbarui isi panduan untuk salah satu peran (khusus Operator Aset Fakultas).
-     */
     public function update(Request $request, string $peran): RedirectResponse
     {
         $semua = $this->muatSemuaPanduan();
@@ -89,9 +83,6 @@ class PanduanController extends Controller
             ->with('status', "Panduan penggunaan untuk peran {$semua[$peran]['label']} berhasil diperbarui.");
     }
 
-    /**
-     * Kembalikan isi panduan suatu peran ke standar bawaan sistem (khusus Operator).
-     */
     public function resetDefault(Request $request, string $peran): RedirectResponse
     {
         $bawaan = $this->panduanBawaan();
@@ -125,9 +116,6 @@ class PanduanController extends Controller
             ->with('status', "Panduan peran {$bawaan[$peran]['label']} berhasil dikembalikan ke isi standar.");
     }
 
-    /**
-     * @return array<string, array<string, mixed>>
-     */
     private function muatKustom(): array
     {
         if (! Storage::disk('local')->exists(self::FILE_PANDUAN)) {
@@ -140,11 +128,6 @@ class PanduanController extends Controller
         return is_array($decoded) ? $decoded : [];
     }
 
-    /**
-     * Gabungkan panduan bawaan 8 peran dengan hasil suntingan Operator (jika ada).
-     *
-     * @return array<string, array<string, mixed>>
-     */
     private function muatSemuaPanduan(): array
     {
         $bawaan = $this->panduanBawaan();
@@ -167,11 +150,6 @@ class PanduanController extends Controller
         return $bawaan;
     }
 
-    /**
-     * Isi panduan resmi bawaan untuk seluruh 8 peran SIM Aset FTI Universitas Andalas.
-     *
-     * @return array<string, array<string, mixed>>
-     */
     private function panduanBawaan(): array
     {
         return [

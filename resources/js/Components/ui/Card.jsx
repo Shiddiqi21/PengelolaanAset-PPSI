@@ -1,11 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { motion } from 'motion/react';
 
-/**
- * Kotak pembungkus konten dengan judul bergaya desain.
- * tautan: { label: 'Lihat semua', href: '/...' } tampil di samping judul.
- * Contoh: <Card judul="Antrean pekerjaan" tautan={{ label: 'Lihat pemeriksaan', href: route('pemeriksaan.index') }}> ... </Card>
- */
 export default function Card({ judul, deskripsi, tautan, className = '', children }) {
     return (
         <motion.section
@@ -34,9 +29,6 @@ export default function Card({ judul, deskripsi, tautan, className = '', childre
     );
 }
 
-/**
- * Isi kartu dengan jarak dalam standar (untuk konten selain tabel).
- */
 export function IsiKartu({ className = '', children }) {
     return <div className={`px-6 pb-6 pt-4 ${className}`}>{children}</div>;
 }

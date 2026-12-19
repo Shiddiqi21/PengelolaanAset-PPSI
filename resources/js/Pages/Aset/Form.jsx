@@ -443,7 +443,6 @@ export default function Form({
                                         error={errors.harga_perolehan}
                                     />
 
-                                    {/* Bagian Penempatan Ruangan & Penanggung Jawab */}
                                     <div
                                         ref={seksiPenempatanRef}
                                         className={`sm:col-span-2 grid grid-cols-1 gap-4 sm:grid-cols-2 ${
@@ -481,7 +480,6 @@ export default function Form({
                                         </KotakSelect>
                                     </div>
 
-                                    {/* Bagian Unggah Dokumen BAST / Dokumen Sumber */}
                                     <div
                                         ref={seksiDokumenBastRef}
                                         className={`sm:col-span-2 ${

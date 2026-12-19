@@ -34,6 +34,4 @@ class ProfileController extends Controller
         return Redirect::route('profile.edit')->with('status', 'Profil berhasil diperbarui.');
     }
 
-    // Penghapusan akun oleh pemilik sengaja tidak disediakan. Akun yang sudah punya
-    // riwayat pengajuan hanya boleh dinonaktifkan oleh operator.
 }

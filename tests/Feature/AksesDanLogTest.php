@@ -103,13 +103,11 @@ class AksesDanLogTest extends TestCase
         $calonBaru = $this->userWithRole(PeranNama::PEGAWAI);
         $calonBaru->update(['nama_lengkap' => 'Dr. Wadek Baru, M.Kom.', 'nip' => '198505052010051005']);
 
-        // 1. Menonaktifkan Wadek II tunggal TANPA memilih pengganti -> ditolak
         $this->actingAs($operator)
             ->patch(route('pengguna.status', $wadekLama))
             ->assertSessionHasErrors('status');
         $this->assertTrue($wadekLama->refresh()->is_aktif);
 
-        // 2. Mencabut peran Wadek II tunggal via Edit Akun sebelum ada pengganti -> ditolak
         $peranPegawaiId = Peran::where('nama_peran', PeranNama::PEGAWAI)->value('id_peran');
         $this->actingAs($operator)
             ->put(route('pengguna.update', $wadekLama), [
@@ -124,7 +122,6 @@ class AksesDanLogTest extends TestCase
             ])
             ->assertSessionHasErrors('peran');
 
-        // 3. Menonaktifkan Wadek II tunggal DENGAN memilih pengganti -> berhasil, jabatan beralih, dokumen ikut berubah
         $this->actingAs($operator)
             ->patch(route('pengguna.status', $wadekLama), [
                 'id_pengganti' => $calonBaru->id_pengguna,
@@ -140,7 +137,6 @@ class AksesDanLogTest extends TestCase
             'id_data' => $wadekLama->id_pengguna,
         ]);
 
-        // 4. Penandatangan DIR (Kartu Kendali) & BAST otomatis mengikuti pejabat pengganti yang aktif
         $this->actingAs($operator)
             ->get(route('kartu-kendali.index'))
             ->assertOk()

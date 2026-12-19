@@ -429,7 +429,6 @@ export default function Index({ kpi, aset, filter, opsiKategori, opsiLokasi, ops
                 Gunakan kode inventaris unik. Riwayat perubahan, lokasi, dan penanggung jawab tetap tersimpan ketika data aset diperbarui.
             </Alert>
 
-            {/* Bagian CRUD Referensi Kategori Aset */}
             <div ref={kartuKategoriRef} className="mt-6">
                 <Card
                     judul="Referensi kategori aset"

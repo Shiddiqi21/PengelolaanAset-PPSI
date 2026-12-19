@@ -20,7 +20,6 @@ return new class extends Migration
             $table->string('foto_path', 255)->nullable();
             $table->smallInteger('tahun_perolehan')->nullable();
             $table->decimal('harga_perolehan', 15, 2)->nullable();
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('kondisi', ['baik', 'kurang_baik', 'rusak_berat']);
             $table->enum('status_aset', ['aktif', 'dalam_perbaikan', 'dihapus', 'dimutasi']);
 

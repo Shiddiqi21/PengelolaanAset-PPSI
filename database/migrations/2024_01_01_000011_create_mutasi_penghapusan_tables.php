@@ -25,7 +25,6 @@ return new class extends Migration
             $table->id('id_item_penghapusan');
             $table->unsignedBigInteger('id_pengajuan');
             $table->unsignedBigInteger('id_aset');
-            // Nilai ENUM belum tercantum di ERD. Daftar ini menunggu konfirmasi.
             $table->enum('jalur_penghapusan', ['penjualan', 'hibah', 'pemusnahan', 'lainnya'])->nullable();
             $table->text('catatan_tim_penilai')->nullable();
             $table->string('pihak_penerima', 150)->nullable();

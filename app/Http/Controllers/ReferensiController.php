@@ -63,10 +63,6 @@ class ReferensiController extends Controller
         ]);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 1. CRUD VENDOR
-    // ─────────────────────────────────────────────────────────────
-
     public function storeVendor(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -102,10 +98,6 @@ class ReferensiController extends Controller
             ->with('status', "Vendor {$vendor->nama_vendor} berhasil ditambahkan.");
     }
 
-    /**
-     * Tambah vendor baru secara cepat (AJAX/JSON) dari formulir pengajuan pengadaan
-     * oleh Pemohon / Kepala Departemen, Pegawai/Dosen, Kepala Kantor, atau Operator.
-     */
     public function storeVendorCepat(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -188,10 +180,6 @@ class ReferensiController extends Controller
             ->with('status', "Vendor {$nama} berhasil dihapus.");
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 2. CRUD KATEGORI ASET
-    // ─────────────────────────────────────────────────────────────
-
     public function storeKategori(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -253,10 +241,6 @@ class ReferensiController extends Controller
         return back()
             ->with('status', "Kategori aset {$nama} berhasil dihapus.");
     }
-
-    // ─────────────────────────────────────────────────────────────
-    // 3. CRUD GEDUNG
-    // ─────────────────────────────────────────────────────────────
 
     public function storeGedung(Request $request): RedirectResponse
     {

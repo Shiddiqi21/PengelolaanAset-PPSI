@@ -10,9 +10,6 @@ use App\Models\Unit;
 use App\Models\Vendor;
 use Illuminate\Database\Seeder;
 
-/**
- * Data referensi awal Fakultas Teknologi Informasi Universitas Andalas.
- */
 class ReferensiSeeder extends Seeder
 {
     public function run(): void
@@ -94,7 +91,6 @@ class ReferensiSeeder extends Seeder
             }
         }
 
-        // Opsi lokasi khusus untuk aset bergerak / portabel (laptop, kamera, perangkat pinjam pakai pribadi)
         $fakultas = Unit::query()->where('nama_unit', 'Fakultas Teknologi Informasi')->first();
         if ($fakultas) {
             $subTu = SubUnit::query()->firstOrCreate(

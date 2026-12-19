@@ -107,7 +107,6 @@ class MasterAsetTest extends TestCase
             'tanggal_selesai' => null,
         ]);
 
-        // Pindah ruangan dan pembaruan kondisi dengan alasan perubahan
         $this->actingAs($operator)
             ->put(route('aset.update', $aset->id_aset), [
                 'kode_aset' => 'FTI-2023-0042',
@@ -391,7 +390,6 @@ class MasterAsetTest extends TestCase
             'status_aset' => 'aktif',
         ]);
 
-        // 1. Impor .xlsx dengan mode default 'lewati' -> kode duplikat tidak menimpa data lama, data baru masuk
         $xlsxBin = \App\Services\ExcelXlsxExporter::buildXlsxBinary(
             'DAFTAR INVENTARIS ASET TETAP',
             'Total: 2 unit',
@@ -425,7 +423,6 @@ class MasterAsetTest extends TestCase
         $this->assertDatabaseHas('aset', ['kode_aset' => 'FTI-2026-0002', 'nama_barang' => 'Proyektor Baru']);
         @unlink($tmpXlsx);
 
-        // 2. Impor CSV titik koma (;) dengan mode 'perbarui' -> menimpa data lama
         $csvContent = "Kode Aset;Nama Aset;Kategori;Harga\nFTI-2026-0001;Laptop Diperbarui;KMP;12500000\n";
         $tmpCsv = tempnam(sys_get_temp_dir(), 'imp_').'.csv';
         file_put_contents($tmpCsv, $csvContent);
@@ -442,7 +439,6 @@ class MasterAsetTest extends TestCase
         $this->assertDatabaseHas('aset', ['kode_aset' => 'FTI-2026-0001', 'nama_barang' => 'Laptop Diperbarui']);
         @unlink($tmpCsv);
 
-        // 3. Berkas format salah (hanya 1 kolom tanpa header valid) -> ditolak dengan error validasi
         $tmpBad = tempnam(sys_get_temp_dir(), 'bad_').'.csv';
         file_put_contents($tmpBad, "HanyaSatuKolomTanpaPemisah\nBarisLain\n");
         $uploadedBad = new \Illuminate\Http\UploadedFile($tmpBad, 'salah.csv', 'text/csv', null, true);

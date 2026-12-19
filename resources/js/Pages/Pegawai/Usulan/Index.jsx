@@ -70,7 +70,6 @@ export default function Index({
     const [cariAsetMutasi, setCariAsetMutasi] = useState('');
     const [cariAsetPenghapusan, setCariAsetPenghapusan] = useState('');
 
-    // 1. Form Usulan Pengadaan ke Kepala Unit
     const formPengadaan = useForm({
         perihal: '',
         sumber_dana: '',
@@ -90,13 +89,11 @@ export default function Index({
         lampiran: [],
     });
 
-    // 2. Form Usulan Perbaikan ke Kepala Unit (Multi-Aset & Foto Kerusakan)
     const formPerbaikan = useForm({
         items: [{ ...templatePerbaikanItem }],
         keterangan: '',
     });
 
-    // 3. Form Usulan Mutasi ke Kepala Unit
     const hariIni = new Date().toISOString().split('T')[0];
     const formMutasi = useForm({
         perihal: '',
@@ -110,7 +107,6 @@ export default function Index({
         lampiran: [],
     });
 
-    // 4. Form Usulan Penghapusan ke Kepala Unit
     const formPenghapusan = useForm({
         perihal: '',
         dasar_usulan: 'Rusak berat / tidak ekonomis',
@@ -120,9 +116,6 @@ export default function Index({
         lampiran: [],
     });
 
-    // ─────────────────────────────────────────────────────────────
-    // HANDLER PENGADAAN
-    // ─────────────────────────────────────────────────────────────
     const tambahBarang = () => {
         formPengadaan.setData('items', [
             ...formPengadaan.data.items,
@@ -217,9 +210,6 @@ export default function Index({
         });
     };
 
-    // ─────────────────────────────────────────────────────────────
-    // HANDLER PERBAIKAN (MULTI-ASET & FOTO)
-    // ─────────────────────────────────────────────────────────────
     const asetPerbaikanTerpilihIds = useMemo(() => {
         return formPerbaikan.data.items.map((it) => String(it.id_aset)).filter(Boolean);
     }, [formPerbaikan.data.items]);
@@ -327,9 +317,6 @@ export default function Index({
         });
     };
 
-    // ─────────────────────────────────────────────────────────────
-    // HANDLER MUTASI
-    // ─────────────────────────────────────────────────────────────
     const asetUnitTersaringMutasi = useMemo(() => {
         const kw = cariAsetMutasi.trim().toLowerCase();
         if (!kw) return asetUnit;
@@ -447,9 +434,6 @@ export default function Index({
         });
     };
 
-    // ─────────────────────────────────────────────────────────────
-    // HANDLER PENGHAPUSAN
-    // ─────────────────────────────────────────────────────────────
     const asetUnitTersaringPenghapusan = useMemo(() => {
         const kw = cariAsetPenghapusan.trim().toLowerCase();
         if (!kw) return asetUnit;
@@ -510,7 +494,6 @@ export default function Index({
         });
     };
 
-    // Perhitungan ringkasan real-time
     const totalUnit = formPengadaan.data.items.reduce(
         (total, item) => total + (parseInt(item.jumlah, 10) || 0),
         0
@@ -664,7 +647,6 @@ export default function Index({
                 </div>
             )}
 
-            {/* Indikator Sub-Langkah Pengajuan */}
             {jenisForm === 'pengadaan' && (
                 <div className="mb-6 rounded-kartu border border-line bg-white p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -749,11 +731,9 @@ export default function Index({
             )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Formulir Utama (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
                     {jenisForm === 'pengadaan' ? (
                         <form onSubmit={kirimUsulanPengadaan} className="space-y-6">
-                            {/* 1. Kartu Informasi Kebutuhan */}
                             <Card
                                 judul="Informasi kebutuhan"
                             >
@@ -836,7 +816,6 @@ export default function Index({
                                 </IsiKartu>
                             </Card>
 
-                            {/* 2. Kartu Rincian Barang yang Diusulkan */}
                             <Card
                                 judul="Rincian barang yang diusulkan"
                             >
@@ -1038,7 +1017,6 @@ export default function Index({
                                 </IsiKartu>
                             </Card>
 
-                            {/* 3. Kartu Surat Pengajuan */}
                             <Card
                                 judul="Surat Pengajuan *"
                                 deskripsi="Wajib mengunggah berkas Surat Pengajuan resmi."
@@ -1122,7 +1100,6 @@ export default function Index({
                                 </IsiKartu>
                             </Card>
 
-                            {/* Tombol Aksi Bawah */}
                             <div className="flex flex-wrap items-center justify-between gap-4 rounded-kartu border border-line bg-white p-4">
                                 <p className="text-xs text-ink-500">
                                     Usulan ini akan masuk ke daftar tampungan{' '}
@@ -1272,7 +1249,6 @@ export default function Index({
                                                     />
                                                 </Field>
 
-                                                {/* Unggah Foto Kondisi Kerusakan */}
                                                 <div>
                                                     <label className="block text-xs font-semibold text-ink-800 mb-1">
                                                         Foto Kondisi Kerusakan Barang #{idx + 1} (Opsional)
@@ -1362,7 +1338,6 @@ export default function Index({
                                     </ul>
                                 </Alert>
                             )}
-                            {/* Form Usulan Mutasi ke Kepala Unit */}
                             <Card
                                 judul="1. Identitas usulan & pemilihan aset mutasi"
                                 deskripsi={`Sampaikan usulan perpindahan ruangan atau perubahan penanggung jawab aset kepada Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}).`}
@@ -1420,7 +1395,6 @@ export default function Index({
                                         </Field>
                                     </div>
 
-                                    {/* Pemilihan Aset dengan Fitur Search */}
                                     <div className="border-t border-line pt-4 space-y-2.5">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
@@ -1576,7 +1550,6 @@ export default function Index({
                                         />
                                     </Field>
 
-                                    {/* Lampiran Pendukung Mutasi (Opsional) */}
                                     <div>
                                         <label className="block text-xs font-semibold text-ink-800 mb-1">
                                             Dokumen Pendukung Mutasi (Opsional)
@@ -1645,7 +1618,6 @@ export default function Index({
                         </form>
                     ) : (
                         <form onSubmit={kirimUsulanPenghapusan} className="space-y-6">
-                            {/* Form Usulan Penghapusan ke Kepala Unit */}
                             <Card
                                 judul="1. Identitas usulan & pemilihan aset penghapusan"
                                 deskripsi={`Sampaikan usulan penghapusan aset yang rusak berat atau sudah tidak layak pakai kepada Kepala Unit (${kepalaUnit?.nama_lengkap ?? pegawai?.unit_nama}).`}
@@ -1690,7 +1662,6 @@ export default function Index({
                                         </SelectInput>
                                     </Field>
 
-                                    {/* Pemilihan Aset dengan Fitur Search */}
                                     <div className="border-t border-line pt-4 space-y-2.5">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
                                             <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
@@ -1772,7 +1743,6 @@ export default function Index({
                                         />
                                     </Field>
 
-                                    {/* Lampiran Foto / Dokumen Penghapusan (Opsional) */}
                                     <div>
                                         <label className="block text-xs font-semibold text-ink-800 mb-1">
                                             Foto Fisik Aset / Dokumen Pendukung (Opsional)
@@ -1839,7 +1809,6 @@ export default function Index({
                     )}
                 </div>
 
-                {/* Kolom Kanan: Panel Ringkasan & Alur (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
                     <Card
                         judul={

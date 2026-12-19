@@ -48,7 +48,6 @@ class NotifikasiPeranTest extends TestCase
         $ruang = Ruangan::where('nomor_ruangan', 'SI-201')->firstOrFail();
         $vendor = Vendor::firstOrFail();
 
-        // 1. Pengajuan untuk Dekan (diajukan)
         $pgjDekan = Pengajuan::create([
             'id_pemohon' => $kadepSI->id_pengguna,
             'nomor_pengajuan' => 'PGD-NOTIF-DEKAN',
@@ -58,7 +57,6 @@ class NotifikasiPeranTest extends TestCase
             'keterangan' => 'Usulan untuk Dekan',
         ]);
 
-        // 2. Pengajuan untuk Wadek II (disetujui_dekan)
         $pgjWadek = Pengajuan::create([
             'id_pemohon' => $kadepSI->id_pengguna,
             'nomor_pengajuan' => 'PGD-NOTIF-WADEK',
@@ -68,7 +66,6 @@ class NotifikasiPeranTest extends TestCase
             'keterangan' => 'Usulan untuk Wadek II',
         ]);
 
-        // 3. Pengajuan untuk Kepala Kantor (disetujui_wadek2)
         $pgjKakan = Pengajuan::create([
             'id_pemohon' => $kadepSI->id_pengguna,
             'nomor_pengajuan' => 'PGD-NOTIF-KAKAN',
@@ -78,7 +75,6 @@ class NotifikasiPeranTest extends TestCase
             'keterangan' => 'Usulan untuk Kepala Kantor',
         ]);
 
-        // 4. Pengajuan untuk Kasi Aset (diteruskan_kasi) + Penerimaan menunggu monitoring
         $pgjKasi = Pengajuan::create([
             'id_pemohon' => $kadepSI->id_pengguna,
             'nomor_pengajuan' => 'PGD-NOTIF-KASI',
@@ -98,7 +94,6 @@ class NotifikasiPeranTest extends TestCase
             'status_monitoring_kasi' => 'menunggu',
         ]);
 
-        // 5. Pengajuan siap eksekusi Operator (disetujui_pimpinan)
         $pgjOp = Pengajuan::create([
             'id_pemohon' => $kadepSI->id_pengguna,
             'nomor_pengajuan' => 'PGD-NOTIF-OP',
@@ -108,7 +103,6 @@ class NotifikasiPeranTest extends TestCase
             'keterangan' => 'Siap dieksekusi Operator',
         ]);
 
-        // 6. Usulan tampungan dari Pegawai SI untuk Kepala Unit SI
         $pgjTampung = Pengajuan::create([
             'id_pemohon' => $pegawaiSI->id_pengguna,
             'nomor_pengajuan' => 'PGD-NOTIF-TAMPUNG',
@@ -118,7 +112,6 @@ class NotifikasiPeranTest extends TestCase
             'keterangan' => 'Usulan pegawai SI',
         ]);
 
-        // Pembaruan status usulan pegawai oleh Kepala Unit
         RiwayatStatusPengajuan::create([
             'id_pengajuan' => $pgjTampung->id_pengajuan,
             'id_pengguna' => $kadepSI->id_pengguna,
@@ -127,7 +120,6 @@ class NotifikasiPeranTest extends TestCase
             'waktu' => now(),
         ]);
 
-        // 7. Aset + Tugas Perbaikan & Jadwal Pemeliharaan untuk Teknisi
         $aset = Aset::create([
             'id_kategori' => $kat->id_kategori,
             'kode_aset' => 'FTI-NOTIF-01',
@@ -165,7 +157,6 @@ class NotifikasiPeranTest extends TestCase
             'uraian' => 'Pembersihan lensa',
         ]);
 
-        // Verifikasi isolasi peran + validitas 100% semua href yang dikirim ke setiap peran
         $skenario = [
             ['user' => $dekan, 'harusAda' => 'PGD-NOTIF-DEKAN', 'tidakBolehAda' => 'PGD-NOTIF-WADEK'],
             ['user' => $wadek2, 'harusAda' => 'PGD-NOTIF-WADEK', 'tidakBolehAda' => 'PGD-NOTIF-DEKAN'],
@@ -187,7 +178,6 @@ class NotifikasiPeranTest extends TestCase
             $this->assertStringContainsString($s['harusAda'], $teksGabungan);
             $this->assertStringNotContainsString($s['tidakBolehAda'], $teksGabungan);
 
-            // Pastikan SETIAP tautan notifikasi dapat dibuka tanpa 403/404/500 oleh peran tersebut
             foreach ($notif['items'] as $item) {
                 $this->actingAs($s['user'])
                     ->get($item['href'])
@@ -195,7 +185,6 @@ class NotifikasiPeranTest extends TestCase
             }
         }
 
-        // Pastikan Inertia shared prop 'notifikasi' terkirim pada halaman dashboard
         $this->actingAs($dekan)
             ->get(route('pimpinan.dashboard'))
             ->assertOk()

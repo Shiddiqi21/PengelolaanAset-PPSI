@@ -255,9 +255,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
             </PageHeader>
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Detail & Form Keputusan Pimpinan (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* 1. Informasi Usulan */}
                     <Card
                         judul="Informasi usulan & pemohon"
                     >
@@ -290,7 +288,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                         </IsiKartu>
                     </Card>
 
-                    {/* 2. Rincian Kebutuhan & Anggaran */}
                     {pengajuan.jenis_pengajuan === 'mutasi' ? (
                         <Card
                             judul="Rincian aset & tujuan mutasi"
@@ -653,7 +650,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                         </Card>
                     )}
 
-                    {/* 3. Dokumen Pendukung (Hanya tampil jika bukan perbaikan) */}
                     {pengajuan.jenis_pengajuan !== 'perbaikan' && (
                         <Card
                             judul="Dokumen pendukung & spesifikasi teknis"
@@ -699,7 +695,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                         </Card>
                     )}
 
-                    {/* 4. Keputusan Dekan / Verifikasi Wakil Dekan II */}
                     {bolehMemutuskan ? (
                         <Card
                             judul={isWadek2 ? 'Formulir Verifikasi Wakil Dekan II' : 'Formulir Persetujuan Dekan'}
@@ -862,9 +857,7 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                     )}
                 </div>
 
-                {/* Kolom Kanan: Rekomendasi Kepala Kantor & Timeline (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
-                    {/* Ringkasan Anggaran / Usulan */}
                     <Card
                         judul={
                             pengajuan.jenis_pengajuan === 'mutasi'
@@ -941,7 +934,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                         </IsiKartu>
                     </Card>
 
-                    {/* Catatan Dekan */}
                     {pengajuan.catatan_dekan && (
                         <Card judul="Keputusan Dekan">
                             <IsiKartu>
@@ -955,7 +947,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                         </Card>
                     )}
 
-                    {/* Catatan Wakil Dekan II */}
                     {pengajuan.catatan_wadek2 && (
                         <Card judul="Verifikasi Wakil Dekan II">
                             <IsiKartu>
@@ -969,7 +960,6 @@ export default function PimpinanShow({ pengajuan, dapatDiputuskan = false, peran
                         </Card>
                     )}
 
-                    {/* Riwayat Proses */}
                     <Card judul="Riwayat proses">
                         <IsiKartu>
                             <Timeline item={timelineItems} />

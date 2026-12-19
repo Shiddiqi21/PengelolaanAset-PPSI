@@ -1,12 +1,6 @@
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import { motion } from 'motion/react';
 
-/**
- * Layout halaman sebelum login: panel hijau di kiri (dengan foto kampus bila tersedia) dan area form di kanan.
- *
- * Foto latar panel kiri: taruh file di public/images/login-kampus.jpg. Bila belum ada,
- * panel memakai warna hijau polos.
- */
 export default function GuestLayout({ children }) {
     return (
         <div className="min-h-screen lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

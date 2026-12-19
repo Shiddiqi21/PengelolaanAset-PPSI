@@ -64,19 +64,16 @@ export default function MutasiIndex({
 }) {
     const { flash } = usePage().props;
 
-    const [tabAktif, setTabAktif] = useState('antrean'); // 'antrean' | 'riwayat'
+    const [tabAktif, setTabAktif] = useState('antrean');
     const [q, setQ] = useState(filters.q || '');
     const isFirstRender = useRef(true);
 
-    // Modal Eksekusi
     const [modalEksekusiBuka, setModalEksekusiBuka] = useState(false);
     const [pengajuanEksekusi, setPengajuanEksekusi] = useState(null);
 
-    // Modal Detail Riwayat
     const [modalDetailBuka, setModalDetailBuka] = useState(false);
     const [detailPengajuan, setDetailPengajuan] = useState(null);
 
-    // Form Eksekusi Inertia
     const formEksekusi = useForm({
         tanggal_eksekusi: new Date().toISOString().slice(0, 10),
         nomor_disposisi: '',
@@ -84,7 +81,6 @@ export default function MutasiIndex({
         items: [],
     });
 
-    // Debounced search tabel riwayat
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
@@ -106,7 +102,6 @@ export default function MutasiIndex({
         return () => clearTimeout(timer);
     }, [q]);
 
-    // Buka Modal Eksekusi
     const handleBukaModalEksekusi = (pengajuan) => {
         setPengajuanEksekusi(pengajuan);
         formEksekusi.setData({
@@ -122,7 +117,6 @@ export default function MutasiIndex({
         setModalEksekusiBuka(true);
     };
 
-    // Update item override di formulir eksekusi
     const handleItemChange = (idItemMutasi, field, val) => {
         const baru = formEksekusi.data.items.map((it) => {
             if (it.id_item_mutasi === idItemMutasi) {
@@ -133,7 +127,6 @@ export default function MutasiIndex({
         formEksekusi.setData('items', baru);
     };
 
-    // Submit eksekusi mutasi
     const handleSubmitEksekusi = (e) => {
         e.preventDefault();
         if (!pengajuanEksekusi) return;
@@ -147,7 +140,6 @@ export default function MutasiIndex({
         });
     };
 
-    // Buka modal detail riwayat
     const handleBukaDetail = (pengajuan) => {
         setDetailPengajuan(pengajuan);
         setModalDetailBuka(true);
@@ -163,14 +155,12 @@ export default function MutasiIndex({
                 deskripsi="Verifikasi ruangan & penanggung jawab tujuan serta eksekusi pemindahan aset yang telah disetujui Pimpinan."
             />
 
-            {/* Flash Status */}
             {flash?.status && (
                 <div className="mb-6">
                     <Alert nada="sukses">{flash.status}</Alert>
                 </div>
             )}
 
-            {/* StatGrid KPI */}
             <div className="mb-6">
                 <StatGrid kolom={4}>
                     <StatCard
@@ -200,7 +190,6 @@ export default function MutasiIndex({
                 </StatGrid>
             </div>
 
-            {/* Tab Navigasi Meja Kerja */}
             <div className="mb-6 flex border-b border-line">
                 <button
                     type="button"
@@ -231,7 +220,6 @@ export default function MutasiIndex({
                 </button>
             </div>
 
-            {/* Konten Tab 1: Antrean Mutasi Siap Diproses */}
             {tabAktif === 'antrean' && (
                 <div className="space-y-6">
                     {antreanMutasi.length === 0 ? (
@@ -290,7 +278,6 @@ export default function MutasiIndex({
                                             </div>
                                         </div>
 
-                                        {/* Tabel Rincian Aset */}
                                         <div className="overflow-x-auto rounded-lg border border-line">
                                             <table className="min-w-full text-xs">
                                                 <thead>
@@ -343,7 +330,6 @@ export default function MutasiIndex({
                                             </table>
                                         </div>
 
-                                        {/* Dokumen Terlampir */}
                                         {pengajuan.dokumen && pengajuan.dokumen.length > 0 && (
                                             <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
                                                 <span className="text-ink-500">Dokumen pendukung:</span>
@@ -368,7 +354,6 @@ export default function MutasiIndex({
                 </div>
             )}
 
-            {/* Konten Tab 2: Riwayat Mutasi Selesai */}
             {tabAktif === 'riwayat' && (
                 <div className="space-y-4">
                     <Card>
@@ -474,7 +459,6 @@ export default function MutasiIndex({
                 </div>
             )}
 
-            {/* Modal Eksekusi Perpindahan Aset */}
             <Modal
                 show={modalEksekusiBuka}
                 onClose={() => setModalEksekusiBuka(false)}
@@ -504,7 +488,6 @@ export default function MutasiIndex({
                         </div>
 
                         <div className="mt-4 space-y-4 max-h-[70vh] overflow-y-auto pr-1">
-                            {/* Verifikasi Ruangan & PIC Tujuan Per Item */}
                             <div>
                                 <label className="text-xs font-semibold uppercase tracking-wider text-ink-700">
                                     Verifikasi Ruangan & Penanggung Jawab Tujuan Aset:
@@ -582,7 +565,6 @@ export default function MutasiIndex({
                                 </div>
                             </div>
 
-                            {/* Data Tanggal & Dokumen Eksekusi */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-line pt-4">
                                 <Field
                                     label="Tanggal efektif eksekusi"
@@ -623,7 +605,6 @@ export default function MutasiIndex({
                                 />
                             </Field>
 
-                            {/* Peringatan Konfirmasi */}
                             <div className="rounded-lg border border-warn-200 bg-warn-50 p-3 text-xs text-warn-800 leading-relaxed">
                                 <strong>Peringatan Eksekusi:</strong> Tombol di bawah ini akan menutup penempatan aset lama, mencatat lokasi penempatan baru, serta mengubah status pengajuan menjadi <strong>Selesai</strong>.
                             </div>
@@ -649,7 +630,6 @@ export default function MutasiIndex({
                 )}
             </Modal>
 
-            {/* Modal Detail Riwayat Mutasi */}
             <Modal
                 show={modalDetailBuka}
                 onClose={() => setModalDetailBuka(false)}
@@ -690,7 +670,6 @@ export default function MutasiIndex({
                             </div>
 
                             <div className="mt-4 space-y-4 max-h-[72vh] overflow-y-auto pr-1 text-xs">
-                                {/* Ringkasan Informasi Usulan */}
                                 <div className="rounded-lg border border-line bg-surface/40 p-3.5 space-y-3">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
                                         <div>
@@ -722,7 +701,6 @@ export default function MutasiIndex({
                                         </div>
                                     </div>
 
-                                    {/* Alasan Mutasi */}
                                     <div className="border-t border-line/60 pt-2.5">
                                         <span className="text-ink-500 font-medium">Alasan & Manfaat Pemindahan:</span>
                                         <p className="mt-1 whitespace-pre-line text-ink-700 bg-white p-2.5 rounded border border-line text-[11px] leading-relaxed">
@@ -730,7 +708,6 @@ export default function MutasiIndex({
                                         </p>
                                     </div>
 
-                                    {/* Status BAST */}
                                     <div className="border-t border-line/60 pt-2.5 flex items-center justify-between">
                                         <span className="text-ink-500">Berita Acara Serah Terima (BAST):</span>
                                         {bastList.length > 0 ? (
@@ -752,7 +729,6 @@ export default function MutasiIndex({
                                     </div>
                                 </div>
 
-                                {/* Rincian Aset Termutasi */}
                                 <div>
                                     <div className="flex items-center justify-between mb-2">
                                         <p className="font-bold text-ink-900 uppercase tracking-wider text-[11px]">
@@ -780,7 +756,6 @@ export default function MutasiIndex({
                                                     key={it.id_item_mutasi || idx}
                                                     className="rounded-lg border border-line bg-white shadow-xs overflow-hidden"
                                                 >
-                                                    {/* Header Item Aset */}
                                                     <div className="bg-surface/70 px-4 py-2.5 border-b border-line flex flex-wrap items-center justify-between gap-2">
                                                         <div className="flex items-center gap-2">
                                                             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-800">
@@ -805,9 +780,7 @@ export default function MutasiIndex({
                                                         </div>
                                                     </div>
 
-                                                    {/* Rincian Pemindahan Asal -> Tujuan */}
                                                     <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                        {/* Asal */}
                                                         <div className="rounded-md border border-line/80 bg-surface/30 p-3 space-y-2">
                                                             <div className="flex items-center gap-1.5 text-ink-500 font-semibold uppercase tracking-wider text-[10px]">
                                                                 <span>📍</span>
@@ -837,7 +810,6 @@ export default function MutasiIndex({
                                                             </div>
                                                         </div>
 
-                                                        {/* Tujuan */}
                                                         <div className="rounded-md border border-brand-200 bg-brand-50/40 p-3 space-y-2">
                                                             <div className="flex items-center gap-1.5 text-brand-700 font-semibold uppercase tracking-wider text-[10px]">
                                                                 <span>➡️</span>
@@ -873,7 +845,6 @@ export default function MutasiIndex({
                                     </div>
                                 </div>
 
-                                {/* Dokumen Terlampir */}
                                 {detailPengajuan.dokumen && detailPengajuan.dokumen.length > 0 && (
                                     <div className="border-t border-line pt-3">
                                         <p className="font-semibold uppercase tracking-wider text-ink-500 text-[11px] mb-2">

@@ -36,10 +36,6 @@ function ekstrakOpsi(children, hasil = []) {
     return hasil;
 }
 
-/**
- * Dropdown yang mendukung pencarian ketik langsung (Searchable Combobox).
- * Tetap kompatibel penuh dengan sintaks <SelectInput value={...} onChange={...}><option ... /></SelectInput>.
- */
 export default forwardRef(function SelectInput(
     {
         className = '',
@@ -176,7 +172,6 @@ export default forwardRef(function SelectInput(
                 isFullWidth ? 'block w-full' : hasResponsiveWidth ? 'w-full sm:w-auto' : 'inline-block'
             }`}
         >
-            {/* Input tersembunyi untuk validasi HTML5 required & atribut id/name */}
             <input
                 ref={ref}
                 type="text"
@@ -229,7 +224,6 @@ export default forwardRef(function SelectInput(
 
             {terbuka && (
                 <div className="absolute left-0 z-50 mt-1.5 w-full min-w-[15rem] overflow-hidden rounded-xl border border-line bg-white shadow-xl ring-1 ring-black/5">
-                    {/* Kotak Pencarian Ketik Langsung */}
                     <div className="border-b border-line bg-surface/60 p-2">
                         <div className="relative flex items-center">
                             <svg
@@ -272,7 +266,6 @@ export default forwardRef(function SelectInput(
                         </div>
                     </div>
 
-                    {/* Daftar Pilihan */}
                     <ul
                         ref={daftarRef}
                         role="listbox"

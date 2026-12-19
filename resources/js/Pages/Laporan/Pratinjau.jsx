@@ -74,7 +74,6 @@ export default function Pratinjau({
 
                 <div id="lembar-pratinjau-laporan">
                     <div className="rounded-2xl border border-line bg-white p-8 sm:p-12 md:p-14 shadow-xs">
-                        {/* Kop Dokumen Resmi */}
                         <div className="flex items-start gap-4 pb-3">
                             <div className="flex-shrink-0 pt-1">
                                 <img
@@ -112,7 +111,6 @@ export default function Pratinjau({
                             </div>
                         </div>
 
-                        {/* Tabel Rekap Per Kategori */}
                         <div className="mt-6 overflow-x-auto rounded-lg border-2 border-line bg-white">
                             <table className="w-full text-left text-xs border-collapse">
                                 <thead>
@@ -158,7 +156,6 @@ export default function Pratinjau({
                             </table>
                         </div>
 
-                        {/* Blok Tanda Tangan Sejajar */}
                         <div className="mt-14 flex flex-row items-start justify-between gap-8 text-xs text-ink-900">
                             <div className="w-1/2 max-w-[260px]">
                                 <p className="font-semibold text-ink-700">Mengetahui, Dekan FTI,</p>

@@ -5,9 +5,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// Satu akun dapat memiliki beberapa peran (misalnya Pegawai/Dosen sekaligus Pemohon).
-// Kolom pengguna.id_peran tetap dipakai sebagai peran utama; tabel ini memuat SEMUA peran akun,
-// termasuk peran utama.
 return new class extends Migration
 {
     public function up(): void
@@ -21,7 +18,6 @@ return new class extends Migration
             $table->foreign('id_peran')->references('id_peran')->on('peran')->restrictOnDelete();
         });
 
-        // Akun yang sudah ada: peran utamanya menjadi baris pertama.
         DB::table('pengguna_peran')->insertUsing(
             ['id_pengguna', 'id_peran'],
             DB::table('pengguna')->select('id_pengguna', 'id_peran')

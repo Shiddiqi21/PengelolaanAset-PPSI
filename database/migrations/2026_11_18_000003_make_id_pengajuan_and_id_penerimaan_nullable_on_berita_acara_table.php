@@ -6,11 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Jadikan kolom id_pengajuan dan id_penerimaan pada tabel berita_acara nullable.
-     * BAST Penerimaan mengikat id_penerimaan (id_pengajuan nullable).
-     * BAST Mutasi & Penghapusan mengikat id_pengajuan (id_penerimaan nullable).
-     */
     public function up(): void
     {
         $driver = Schema::getConnection()->getDriverName();

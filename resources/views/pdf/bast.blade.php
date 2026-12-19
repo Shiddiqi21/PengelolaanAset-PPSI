@@ -223,7 +223,6 @@
         $mengetahuiJabatan = $mengetahuiJabatan ?? ($bast->mengetahui_jabatan ?: 'Wakil Dekan II Fakultas Teknologi Informasi Universitas Andalas');
     @endphp
 
-    <!-- KOP SURAT RESMI UNIVERSITAS ANDALAS / FTI -->
     <div class="header">
         <div class="header-inner">
             <table class="kop-table">
@@ -246,7 +245,6 @@
         </div>
     </div>
 
-    <!-- JUDUL DOKUMEN -->
     <div class="doc-title">
         <h2>{{ $judulDokumen }}</h2>
         <p>Nomor: {{ $bast->nomor_bast }}</p>
@@ -257,7 +255,6 @@
             Pada hari ini <strong>{{ $namaHari }}</strong> tanggal <strong>{{ $tanggalAngka }}</strong> bulan <strong>{{ $namaBulan }}</strong> tahun <strong>{{ $tahunTeks }}</strong> ({{ $tanggalFormatLengkap }}), kami yang bertanda tangan di bawah ini:
         </p>
 
-        <!-- PIHAK PERTAMA -->
         <table class="parties-table">
             <tr>
                 <td class="col-label">Nama</td>
@@ -290,7 +287,6 @@
             Dalam hal ini bertindak untuk dan atas nama {{ $selakuP1 }} yang selanjutnya disebut <strong>PIHAK PERTAMA</strong>.
         </p>
 
-        <!-- PIHAK KEDUA -->
         <table class="parties-table">
             <tr>
                 <td class="col-label">Nama</td>
@@ -323,7 +319,6 @@
             Dalam hal ini bertindak untuk dan atas nama {{ $selakuP2 }} yang selanjutnya disebut <strong>PIHAK KEDUA</strong>.
         </p>
 
-        <!-- DASAR HUKUM & KESEPAKATAN -->
         <p>{{ $dasarHukum }}</p>
 
         <p>
@@ -334,7 +329,6 @@
             1. <strong>PIHAK PERTAMA</strong> menyerahkan Barang Milik UNAND kepada <strong>PIHAK KEDUA</strong> berupa:
         </p>
 
-        <!-- TABEL RINCIAN BARANG -->
         <table class="items-table">
             <thead>
                 <tr>
@@ -403,7 +397,6 @@
             Demikian Berita Acara Serah Terima Barang Milik UNAND ini dibuat dan ditandatangani untuk dipergunakan sebagaimana mestinya.
         </p>
 
-        <!-- TANDA TANGAN PIHAK PERTAMA & PIHAK KEDUA -->
         <table class="signatures">
             <tr>
                 <td>
@@ -439,7 +432,6 @@
             </div>
         @endif
     @else
-        <!-- FORMAT 2: TRANSFER KELUAR DAN TRANSFER MASUK -->
         <p>
             Pada hari <strong>{{ $namaHari }}</strong> tanggal <strong>{{ $tanggalHari }}</strong> bulan <strong>{{ $namaBulan }}</strong> tahun <strong>{{ ucwords($tahunTeks) }}</strong> bertempat di Padang, kami yang bertanda tangan di bawah ini:
         </p>
@@ -544,7 +536,6 @@
             </tr>
         </table>
 
-        <!-- LAMPIRAN DAFTAR BARANG MILIK UNAND (Halaman 2) -->
         <div class="page-break"></div>
 
         <table style="font-size: 10pt; margin-bottom: 10pt; border-collapse: collapse;">

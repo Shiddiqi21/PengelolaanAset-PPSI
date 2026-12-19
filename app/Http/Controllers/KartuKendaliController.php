@@ -17,9 +17,6 @@ use Inertia\Response;
 
 class KartuKendaliController extends Controller
 {
-    /**
-     * Tampilkan lembar Daftar Inventaris Ruangan (DIR) / Kartu Kendali Ruangan resmi FTI UNAND.
-     */
     public function index(Request $request): Response
     {
         $data = $this->siapkanDataDir($request);
@@ -27,9 +24,6 @@ class KartuKendaliController extends Controller
         return Inertia::render('KartuKendali/Index', $data);
     }
 
-    /**
-     * Unduh / cetak PDF resmi Daftar Inventaris Ruangan (DIR) siap tempel di ruangan.
-     */
     public function cetakPdf(Request $request): HttpResponse
     {
         $data = $this->siapkanDataDir($request);
@@ -51,9 +45,6 @@ class KartuKendaliController extends Controller
         return $pdf->stream($namaFile);
     }
 
-    /**
-     * Perbarui Kode UPB dan Unit Pemakai Barang (UPB) ruangan langsung dari halaman DIR.
-     */
     public function updateIdentitas(Request $request, Ruangan $ruangan): RedirectResponse
     {
         if (
@@ -81,11 +72,6 @@ class KartuKendaliController extends Controller
             ->with('status', "Identitas DIR untuk ruangan {$ruangan->nama_ruangan} berhasil diperbarui.");
     }
 
-    /**
-     * Siapkan seluruh data DIR (baik mode agregat DIR resmi maupun rincian per kode aset).
-     *
-     * @return array<string, mixed>
-     */
     private function siapkanDataDir(Request $request): array
     {
         $daftarRuangan = Ruangan::query()
@@ -136,17 +122,13 @@ class KartuKendaliController extends Controller
                 ?? $daftarRuangan->first();
         }
 
-        // Tanggal posisi DIR (default hari ini). Dipakai juga sebagai titik waktu "snapshot" riwayat.
         $tanggalCarbon = $request->filled('tanggal')
             ? Carbon::parse($request->query('tanggal'))
             : Carbon::now();
 
-        // Mode arsip aktif bila tanggal yang dipilih sudah lewat (sebelum hari ini).
         $modeArsip = $tanggalCarbon->copy()->startOfDay()->lt(Carbon::today());
         $batasWaktu = $modeArsip ? $tanggalCarbon->copy()->endOfDay() : Carbon::now();
 
-        // Snapshot riwayat penempatan: aset yang SUDAH masuk ruangan pada tanggal tsb
-        // dan BELUM keluar (tanggal_selesai kosong atau setelah tanggal tsb).
         $penempatan = $ruanganAktif
             ? PenempatanAset::query()
                 ->where('id_ruangan', $ruanganAktif['id_ruangan'])
@@ -169,9 +151,6 @@ class KartuKendaliController extends Controller
                 ->first();
         $namaPj = $pjUser?->nama_lengkap ?? '-';
 
-        // Pejabat penandatangan resmi DIR FTI UNAND (hanya ambil pejabat yang sedang aktif):
-        // Kiri: Penanggung Jawab UAKPB (Wakil Dekan II)
-        // Kanan: Penanggung Jawab Ruangan (Kepala Seksi Keuangan & Aset)
         $wadek2 = User::query()
             ->where('is_aktif', true)
             ->where(function ($q) {
@@ -219,18 +198,15 @@ class KartuKendaliController extends Controller
         $nomorKodeRuang = $ruanganAktif ? ($ruanganAktif['kode_ruangan'] ?? 'FTI-201') : 'FTI-201';
         $nomorDokumen = "DIR/{$nomorKodeRuang}/{$bulanRomawi}/{$tanggalCarbon->year}";
 
-        // 1. Format rincian per kode aset
         $daftarAset = $penempatan->map(function ($p) use ($modeArsip, $batasWaktu) {
             $aset = $p->aset;
             $nama = $aset?->nama_barang ?? '-';
 
-            // Status perbaikan/mutasi saat ini tidak relevan untuk arsip masa lalu.
             $sedangDiperbaiki = ! $modeArsip && (
                 $aset?->status_aset === 'dalam_perbaikan'
                 || ($aset && $aset->perbaikan->whereIn('status_perbaikan', StatusPekerjaanTeknisi::STATUS_PERBAIKAN_AKTIF)->isNotEmpty())
             );
 
-            // Pada mode arsip, tandai aset yang kemudian dipindahkan keluar setelah tanggal tsb.
             $keluarSetelahnya = $modeArsip && $p->tanggal_selesai && $p->tanggal_selesai->gt($batasWaktu);
 
             $kondisiLabel = match ($aset?->kondisi) {
@@ -264,7 +240,6 @@ class KartuKendaliController extends Controller
             ];
         })->values();
 
-        // 2. Format DIR resmi (agregat per Nama Barang + Merk/Type + Tahun Perolehan + Kondisi)
         $daftarAsetDir = $daftarAset
             ->groupBy(function ($item) {
                 return mb_strtolower(trim($item['nama_barang']))

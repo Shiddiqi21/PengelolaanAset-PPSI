@@ -5,9 +5,6 @@ use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use Illuminate\Support\Facades\Route;
 
-// Lupa kata sandi lewat email sengaja tidak dibuka: kata sandi direset oleh operator
-// lewat menu Akun pengguna. Registrasi publik juga tidak dibuka.
-
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');

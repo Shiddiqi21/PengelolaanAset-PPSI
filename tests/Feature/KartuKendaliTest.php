@@ -103,7 +103,6 @@ class KartuKendaliTest extends TestCase
         $ruangan = Ruangan::firstOrFail();
         $kategori = KategoriAset::firstOrFail();
 
-        // Aset lama: masuk 10 Jan 2025, dipindah keluar 15 Jun 2025
         $asetLama = Aset::create([
             'id_kategori' => $kategori->id_kategori,
             'kode_aset' => 'FTI-SNAP-LAMA',
@@ -122,7 +121,6 @@ class KartuKendaliTest extends TestCase
             'keterangan' => 'Penempatan awal',
         ]);
 
-        // Aset baru: baru masuk 20 Jun 2025, masih aktif sampai sekarang
         $asetBaru = Aset::create([
             'id_kategori' => $kategori->id_kategori,
             'kode_aset' => 'FTI-SNAP-BARU',
@@ -141,7 +139,6 @@ class KartuKendaliTest extends TestCase
             'keterangan' => 'Penempatan baru',
         ]);
 
-        // 1. Cek posisi riwayat per 1 Maret 2025 -> asetLama ADA, asetBaru BELUM ADA
         $this->actingAs($operator)
             ->get(route('kartu-kendali.index', ['ruangan' => $ruangan->id_ruangan, 'tanggal' => '2025-03-01']))
             ->assertOk()
@@ -153,7 +150,6 @@ class KartuKendaliTest extends TestCase
                 })
             );
 
-        // 2. Cek posisi terkini (hari ini) -> asetBaru ADA, asetLama SUDAH KELUAR
         $this->actingAs($operator)
             ->get(route('kartu-kendali.index', ['ruangan' => $ruangan->id_ruangan]))
             ->assertOk()

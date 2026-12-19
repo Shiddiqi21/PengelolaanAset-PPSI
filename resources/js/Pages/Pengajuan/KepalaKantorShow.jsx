@@ -164,9 +164,7 @@ export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
             )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Detail & Form Rekomendasi (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* 1. Informasi Usulan */}
                     <Card
                         judul="Informasi usulan & pemohon"
                     >
@@ -199,7 +197,6 @@ export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* 2. Rincian Kebutuhan & Spesifikasi */}
                     {pengajuan.jenis_pengajuan === 'mutasi' ? (
                         <Card
                             judul="Rincian aset & tujuan mutasi"
@@ -528,7 +525,6 @@ export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
                         </Card>
                     )}
 
-                    {/* 3. Dokumen Terlampir (Hanya tampil untuk jenis pengajuan yang membutuhkan dokumen pendukung) */}
                     {pengajuan.jenis_pengajuan !== 'perbaikan' && (
                         <Card
                             judul="Dokumen pendukung / RAB"
@@ -574,7 +570,6 @@ export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
                         </Card>
                     )}
 
-                    {/* 4. Formulir Konfirmasi Kepala Kantor */}
                     {bisaDiproses ? (
                         <Card
                             judul="Formulir Konfirmasi Kepala Kantor"
@@ -735,9 +730,7 @@ export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
                     )}
                 </div>
 
-                {/* Kolom Kanan: Catatan Operator & Timeline (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
-                    {/* Ringkasan Anggaran / Usulan */}
                     <Card
                         judul={
                             pengajuan.jenis_pengajuan === 'mutasi'
@@ -814,7 +807,6 @@ export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Catatan Dekan & Wakil Dekan II */}
                     {pengajuan.catatan_dekan && (
                         <Card judul="Keputusan Dekan">
                             <IsiKartu>
@@ -837,7 +829,6 @@ export default function KepalaKantorShow({ pengajuan, daftarVendor = [] }) {
                         </Card>
                     )}
 
-                    {/* Riwayat Proses */}
                     <Card judul="Riwayat proses">
                         <IsiKartu>
                             <Timeline item={timelineItems} />

@@ -2,10 +2,6 @@ import { Transition } from '@headlessui/react';
 import { usePage } from '@inertiajs/react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
-/**
- * Tentukan judul kontekstual berdasarkan isi pesan aksi agar pengguna
- * langsung memahami apa yang baru saja dikerjakan oleh sistem.
- */
 function tentukanJudul(tipe, isi = '') {
     const teks = String(isi).toLowerCase();
 
@@ -105,10 +101,6 @@ function IkonTipe({ tipe }) {
     );
 }
 
-/**
- * Pop-up notifikasi global (toast) untuk seluruh aksi di dalam sistem:
- * tambah, ubah, hapus, setujui, tolak, arsip, peringatan, dan error.
- */
 export default function FlashMessage() {
     const { flash, errors } = usePage().props;
 
@@ -253,7 +245,6 @@ export default function FlashMessage() {
                         </button>
                     </div>
 
-                    {/* Progress bar hitung mundur (berhenti saat kursor diarahkan ke pop-up) */}
                     <div className="h-1 w-full bg-surface">
                         <div
                             key={pesanAktif.kunci}

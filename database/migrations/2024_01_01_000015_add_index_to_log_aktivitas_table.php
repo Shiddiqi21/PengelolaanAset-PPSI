@@ -4,7 +4,6 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Log aktivitas terus bertambah dan selalu dibaca urut waktu serta difilter. Index ini menjaga halaman log tetap cepat.
 return new class extends Migration
 {
     public function up(): void

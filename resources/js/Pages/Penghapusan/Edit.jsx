@@ -184,7 +184,6 @@ export default function Edit({
                 deskripsi="Perbaiki daftar aset, penjelasan kondisi fisik, atau berkas pendukung usulan sebelum dikirim ke Dekan."
             />
 
-            {/* Kotak Catatan Revisi jika is_revisi */}
             {pengajuan.is_revisi && (
                 <div className="mb-6 rounded-kartu border border-amber-200 bg-amber-50 p-4">
                     <p className="text-sm font-bold text-amber-900">
@@ -196,7 +195,6 @@ export default function Edit({
                 </div>
             )}
 
-            {/* Banner Error Validasi Klien */}
             {daftarError.length > 0 && (
                 <div ref={bannerErrorRef} className="mb-6">
                     <Alert nada="bahaya">
@@ -210,7 +208,6 @@ export default function Edit({
                 </div>
             )}
 
-            {/* Error Server */}
             {Object.keys(errors).length > 0 && (
                 <div className="mb-6">
                     <Alert nada="bahaya">
@@ -225,9 +222,7 @@ export default function Edit({
             )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Formulir Utama (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* Kartu 1: Aset */}
                     <Card
                         judul="1. Aset yang diusulkan"
                     >
@@ -270,7 +265,6 @@ export default function Edit({
                                 </SelectInput>
                             </Field>
 
-                            {/* Pilihan Aset */}
                             <div className="border-t border-line pt-4 space-y-2.5">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
@@ -333,7 +327,6 @@ export default function Edit({
                                 </div>
                             </div>
 
-                            {/* Rincian Terpilih */}
                             {asetTerpilihList.length > 0 && (
                                 <div className="space-y-2 pt-2">
                                     <p className="text-xs font-semibold text-ink-700">Aset terpilih untuk diusulkan:</p>
@@ -365,7 +358,6 @@ export default function Edit({
                         </IsiKartu>
                     </Card>
 
-                    {/* Kartu 2: Alasan dan Bukti */}
                     <Card
                         judul="2. Alasan dan bukti kondisi aset"
                     >
@@ -384,7 +376,6 @@ export default function Edit({
                                 />
                             </Field>
 
-                            {/* Dokumen Eksisting */}
                             {pengajuan.dokumen && pengajuan.dokumen.length > 0 && (
                                 <div className="space-y-2">
                                     <p className="text-xs font-semibold text-ink-700">Berkas tersimpan sebelumnya:</p>
@@ -443,7 +434,6 @@ export default function Edit({
                                 </div>
                             )}
 
-                            {/* Unggah Berkas Baru */}
                             <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-line p-5 text-center hover:border-brand-400">
                                 <label
                                     htmlFor="file-upload-edit-penghapusan"
@@ -496,7 +486,6 @@ export default function Edit({
                         </IsiKartu>
                     </Card>
 
-                    {/* Tombol Aksi Bawah */}
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-kartu border border-line bg-white p-4">
                         <SecondaryButton
                             type="button"
@@ -530,7 +519,6 @@ export default function Edit({
                     </div>
                 </div>
 
-                {/* Kolom Kanan: Ringkasan & Info (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
                     <Card judul="Ringkasan usulan">
                         <IsiKartu className="space-y-3 text-xs">
@@ -568,7 +556,6 @@ export default function Edit({
                 </div>
             </div>
 
-            {/* Modal Error */}
             <Modal
                 show={modalErrorBuka}
                 onClose={() => setModalErrorBuka(false)}

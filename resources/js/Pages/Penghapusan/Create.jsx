@@ -45,7 +45,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
         perihal: '',
         dasar_usulan: 'Rusak berat / tidak ekonomis',
         alasan_penghapusan: '',
-        selected_assets: [], // array of id_aset
+        selected_assets: [],
         items: [],
         lampiran: [],
     });
@@ -64,7 +64,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
         return asetTerpilihList.reduce((acc, a) => acc + (a.harga_perolehan || 0), 0);
     }, [asetTerpilihList]);
 
-    // Stepper dinamis
     const tahapProgres = useMemo(() => {
         const step1 = data.selected_assets.length > 0 && data.perihal && data.alasan_penghapusan;
         const step2 = data.lampiran.length > 0;
@@ -168,7 +167,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                 deskripsi="Barang yang rusak parah atau tidak terpakai dikembalikan ke Fakultas melalui Ketua Departemen lalu ke Dekan untuk ditentukan tindak lanjutnya (dihapus, diperbaiki, disimpan di gudang, atau dilelang)."
             />
 
-            {/* Stepper Progres Dinamis */}
             <div className="mb-6 rounded-kartu border border-line bg-surface p-4 shadow-sm">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <div className="flex items-center gap-3">
@@ -219,7 +217,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                 </div>
             </div>
 
-            {/* Banner Error Validasi Klien */}
             {daftarError.length > 0 && (
                 <div ref={bannerErrorRef} className="mb-6">
                     <Alert nada="bahaya">
@@ -233,7 +230,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                 </div>
             )}
 
-            {/* Error Server */}
             {Object.keys(errors).length > 0 && (
                 <div className="mb-6">
                     <Alert nada="bahaya">
@@ -248,9 +244,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
             )}
 
             <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-                {/* Kolom Kiri: Formulir Utama (8 Kolom) */}
                 <div className="space-y-6 lg:col-span-8">
-                    {/* Kartu 1: Aset yang Diusulkan */}
                     <Card
                         judul="1. Aset yang diusulkan"
                     >
@@ -293,7 +287,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                 </SelectInput>
                             </Field>
 
-                            {/* Pilihan Aset Unit */}
                             <div className="border-t border-line pt-4 space-y-2.5">
                                 <div className="flex items-center justify-between">
                                     <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
@@ -365,7 +358,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                 )}
                             </div>
 
-                            {/* Kartu Rincian Aset Terpilih */}
                             {asetTerpilihList.length > 0 && (
                                 <div className="space-y-2 pt-2">
                                     <p className="text-xs font-semibold text-ink-700">Aset terpilih untuk diusulkan:</p>
@@ -399,7 +391,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Kartu 2: Alasan dan Bukti Kondisi */}
                     <Card
                         judul="2. Alasan dan bukti kondisi aset"
                     >
@@ -418,7 +409,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                 />
                             </Field>
 
-                            {/* Unggah Foto Fisik & Surat */}
                             <div>
                                 <label className="text-xs font-semibold uppercase tracking-wider text-ink-600">
                                     Foto fisik aset dan surat usulan <span className="text-bahaya-600">*</span>
@@ -493,7 +483,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                                 </div>
                             )}
 
-                            {/* Blok Catatan Tindak Lanjut */}
                             <div className="rounded-lg border border-line bg-surface/70 p-3.5 text-xs text-ink-600">
                                 <p className="font-semibold text-ink-900">
                                     ℹ Penentuan Jalur Tindak Lanjut Aset:
@@ -505,7 +494,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Tombol Aksi Bawah */}
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-kartu border border-line bg-white p-4">
                         <SecondaryButton
                             type="button"
@@ -535,9 +523,7 @@ export default function Create({ pemohon, daftarAset = [] }) {
                     </div>
                 </div>
 
-                {/* Kolom Kanan: Ringkasan & Alur (4 Kolom) */}
                 <div className="space-y-6 lg:col-span-4">
-                    {/* Kotak Peringatan Status Aset */}
                     <div className="rounded-kartu border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900 leading-relaxed shadow-sm">
                         <p className="font-bold text-amber-900 flex items-center gap-1.5 mb-1.5">
                             <span>⚠</span> Perhatian Prosedur Pengembalian Aset
@@ -545,7 +531,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         Usulan ini tidak langsung menghapus aset dari master data. Aset fisik tetap harus disimpan dan diamankan di unit sampai persetujuan Fakultas selesai dan berita acara serah terima/tindak lanjut ditetapkan.
                     </div>
 
-                    {/* Ringkasan Usulan */}
                     <Card judul="Ringkasan usulan">
                         <IsiKartu className="space-y-3 text-xs">
                             <InfoList
@@ -571,7 +556,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Alur Persetujuan Pengembalian */}
                     <Card judul="Alur pengembalian aset">
                         <IsiKartu className="space-y-3 text-xs">
                             <div className="space-y-2.5">
@@ -606,7 +590,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                         </IsiKartu>
                     </Card>
 
-                    {/* Info Kepala Unit */}
                     <Card judul="Informasi kepala unit">
                         <IsiKartu className="space-y-3">
                             <InfoList
@@ -622,7 +605,6 @@ export default function Create({ pemohon, daftarAset = [] }) {
                 </div>
             </div>
 
-            {/* Modal Pop-up Error Validasi */}
             <Modal
                 show={modalErrorBuka}
                 onClose={() => setModalErrorBuka(false)}

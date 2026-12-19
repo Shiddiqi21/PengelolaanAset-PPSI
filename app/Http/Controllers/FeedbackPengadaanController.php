@@ -14,12 +14,6 @@ use Inertia\Response;
 
 class FeedbackPengadaanController extends Controller
 {
-    /**
-     * Ambil daftar pengadaan berstatus 'selesai' milik pengusul (Kepala Unit atau Pegawai pengusul awal)
-     * yang belum diisi feedback oleh pengguna tersebut.
-     *
-     * @return Collection<int, Pengajuan>
-     */
     public static function pengadaanBelumFeedbackUntuk(User $user): Collection
     {
         return Pengajuan::query()
@@ -41,9 +35,6 @@ class FeedbackPengadaanController extends Controller
             ->get();
     }
 
-    /**
-     * Halaman Feedback Pengadaan (menampilkan pengadaan selesai yang wajib diisi feedback + riwayat feedback).
-     */
     public function index(Request $request): Response
     {
         $user = $request->user();
@@ -110,9 +101,6 @@ class FeedbackPengadaanController extends Controller
         ]);
     }
 
-    /**
-     * Simpan feedback dari pengusul untuk pengadaan yang sudah selesai.
-     */
     public function store(Request $request, Pengajuan $pengajuan): RedirectResponse
     {
         $user = $request->user();

@@ -19,11 +19,6 @@ const NADA = {
     bahaya: 'text-bahaya-600',
 };
 
-/**
- * Kartu indikator: label, angka besar, dan keterangan berwarna.
- * Jika diberi prop `href` (atau `onClick`), kartu menjadi tautan interaktif
- * yang langsung mengarahkan pengguna ke halaman / filter terkait.
- */
 export default function StatCard({ label, nilai, keterangan, nada = 'netral', href, onClick }) {
     const interaktif = Boolean(href || onClick);
 
@@ -73,7 +68,6 @@ export default function StatCard({ label, nilai, keterangan, nada = 'netral', hr
         kartu = <div className={kelasDasar}>{isi}</div>;
     }
 
-    // Muncul bertahap (stagger) saja bila berada di dalam <StatGrid>; tanpa grid tampil biasa.
     return (
         <motion.div variants={VARIAN_KARTU} className="h-full">
             {kartu}
@@ -81,9 +75,6 @@ export default function StatCard({ label, nilai, keterangan, nada = 'netral', hr
     );
 }
 
-/**
- * Baris empat kartu indikator. Contoh: <StatGrid>{kpi.map((k) => <StatCard key={k.label} {...k} />)}</StatGrid>
- */
 export function StatGrid({ children }) {
     return (
         <motion.div

@@ -121,7 +121,6 @@ export default function VendorCombobox({
 
             {terbuka && (
                 <div className="absolute left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-line bg-white shadow-lg">
-                    {/* Input Pencarian */}
                     <div className="border-b border-line bg-surface/60 p-2">
                         <div className="relative">
                             <svg
@@ -157,7 +156,6 @@ export default function VendorCombobox({
                         </div>
                     </div>
 
-                    {/* Daftar Vendor */}
                     <ul
                         role="listbox"
                         aria-labelledby={id}
@@ -200,7 +198,6 @@ export default function VendorCombobox({
                         )}
                     </ul>
 
-                    {/* Opsi Tambah Vendor Baru di bagian bawah dropdown */}
                     <div className="border-t border-line bg-surface/80 p-1.5">
                         <button
                             type="button"

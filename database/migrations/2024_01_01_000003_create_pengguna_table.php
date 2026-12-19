@@ -21,7 +21,6 @@ return new class extends Migration
             $table->string('username', 50)->unique();
             $table->string('password_hash', 255);
             $table->boolean('is_aktif');
-            // Bukan kolom ERD. Dibutuhkan Laravel Auth (remember me dan timestamps Eloquent).
             $table->rememberToken();
             $table->timestamps();
 

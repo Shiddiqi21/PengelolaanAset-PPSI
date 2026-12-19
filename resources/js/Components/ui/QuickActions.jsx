@@ -1,8 +1,5 @@
 import { Link } from '@inertiajs/react';
 
-/**
- * Deretan tombol pintasan (mis. jenis pengajuan). item: [{ label, href }]
- */
 export default function QuickActions({ item = [] }) {
     return (
         <div className="flex flex-wrap gap-3">

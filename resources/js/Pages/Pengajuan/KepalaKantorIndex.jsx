@@ -34,7 +34,7 @@ export default function KepalaKantorIndex({
 }) {
     const { flash } = usePage().props;
 
-    const [modeTampilan, setModeTampilan] = useState('daftar'); // 'daftar' | 'grup_vendor'
+    const [modeTampilan, setModeTampilan] = useState('daftar');
     const [q, setQ] = useState(filters.q || '');
     const [jenis, setJenis] = useState(filters.jenis || '');
     const [status, setStatus] = useState(filters.status || '');
@@ -62,7 +62,6 @@ export default function KepalaKantorIndex({
         );
     };
 
-    // Live search dengan debounce ~350ms
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
@@ -202,7 +201,6 @@ export default function KepalaKantorIndex({
             <div className="space-y-6">
                 {flash?.status && <Alert nada="sukses">{flash.status}</Alert>}
 
-                {/* Kartu Indikator KPI Kepala Kantor */}
                 <StatGrid>
                     <StatCard
                         label="Menunggu konfirmasi"
@@ -230,7 +228,6 @@ export default function KepalaKantorIndex({
                     />
                 </StatGrid>
 
-                {/* Tab Mode: Semua Pengajuan vs Kelompokkan Pengadaan per Vendor */}
                 <div className="flex flex-wrap items-center gap-2 border-b border-line pb-2">
                     <button
                         type="button"
@@ -269,7 +266,6 @@ export default function KepalaKantorIndex({
 
                 {modeTampilan === 'daftar' ? (
                     <>
-                        {/* Filter dan Pencarian */}
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <form onSubmit={handleSearch} className="w-full lg:max-w-xs">
                                 <SearchInput
@@ -340,7 +336,6 @@ export default function KepalaKantorIndex({
                             </div>
                         </div>
 
-                        {/* Tabel Data Pengajuan */}
                         <Card>
                             <DataTable
                                 kolom={kolom}

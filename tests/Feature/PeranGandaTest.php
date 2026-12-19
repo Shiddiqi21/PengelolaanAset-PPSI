@@ -204,10 +204,6 @@ class PeranGandaTest extends TestCase
             }));
     }
 
-    /**
-     * @param  list<int>  $idPeran
-     * @return array<string, mixed>
-     */
     private function payloadUbahPeran(User $user, array $idPeran, int $utama): array
     {
         return [
@@ -227,9 +223,6 @@ class PeranGandaTest extends TestCase
         return Peran::query()->firstOrCreate(['nama_peran' => $nama], ['deskripsi' => $nama]);
     }
 
-    /**
-     * @param  list<string>  $peranTambahan
-     */
     private function akun(string $namaPeran, array $peranTambahan = []): User
     {
         $user = User::factory()->create(['id_peran' => $this->peran($namaPeran)->id_peran]);
